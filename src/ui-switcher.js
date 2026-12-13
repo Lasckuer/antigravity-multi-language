@@ -220,6 +220,9 @@ function syncUpdaterUi() {
             if (agyUpdateState.status === 'installing') {
                 updBtn.textContent = isRu ? 'Обновление…' : 'Updating…';
                 updBtn.disabled = true;
+            } else if (agyUpdateState.status === 'restarting') {
+                updBtn.textContent = isRu ? 'Перезапуск…' : 'Restarting…';
+                updBtn.disabled = true;
             } else {
                 updBtn.textContent = `↑ ${agyUpdateState.latestTag}`;
                 updBtn.disabled = false;
@@ -282,7 +285,7 @@ async function checkForAgyUpdates(opts) {
         return { ok: false, unavailable: true };
     }
 
-    if (agyUpdateState.status === 'checking' || agyUpdateState.status === 'installing') {
+    if (agyUpdateState.status === 'checking' || agyUpdateState.status === 'installing' || agyUpdateState.status === 'restarting') {
         return { ok: false, busy: true };
     }
 
@@ -353,7 +356,19 @@ async function triggerAgyUpdateInstall() {
         const res = await bridge.install(agyUpdateState.latestTag);
         const isRu = isPanelRu();
         if (res && res.ok) {
-            if (updBtn) updBtn.textContent = isRu ? 'Перезапуск…' : 'Restarting…';
+            agyUpdateState.status = 'restarting';
+            syncUpdaterUi();
+            // Safety recovery if download/network fails silently and IDE never restarts
+            clearTimeout(agyUpdateResetTimer);
+            agyUpdateResetTimer = setTimeout(() => {
+                if (agyUpdateState.status === 'restarting') {
+                    agyUpdateState.status = 'available';
+                    syncUpdaterUi();
+                }
+            }, 60000);
+            if (agyUpdateResetTimer && typeof agyUpdateResetTimer.unref === 'function') {
+                agyUpdateResetTimer.unref();
+            }
             return res;
         }
         // Local .git dev repo or missing update.cjs -> open GitHub Release page cleanly

@@ -8,6 +8,15 @@
 
 ---
 
+## [1.7.4] — 2026-12-13
+
+### Исправлено
+- **Исправлен запуск фонового апдейтера из кнопки `↑ vX.Y.Z` на Windows (`patcher.cjs`, `src/ui-switcher.js`):**
+  - В `v1.7.2` запуск `powershell.exe` с `detached: true` (`DETACHED_PROCESS`) приводил к тому, что Windows PowerShell 5.1 молча завершал `Start-Process` с кодом `0` без старта `node.exe update.cjs`.
+  - Теперь IPC-обработчик запускает `powershell.exe` через `execFile` с `windowsHide: true` и `Start-Process ... -PassThru`, дожидается реального PID запущенного `node.exe` (или падает на прямой `spawn` фоллбэк), а UI-кнопка корректно держит статус `Перезапуск…` и автоматически восстанавливается через 60 сек при сетевом сбое.
+
+---
+
 ## [1.7.3] — 2026-12-13
 
 ### Добавлено

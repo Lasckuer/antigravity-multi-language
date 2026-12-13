@@ -62,7 +62,7 @@ irm https://github.com/Lasckuer/antigravity-ru/releases/latest/download/install.
 curl -fsSL https://github.com/Lasckuer/antigravity-ru/releases/latest/download/install.sh | bash
 ```
 
-*(You can pin a specific release tag: `install.ps1 -Tag v1.7.3` or `install.sh --tag v1.7.3`. Press **`Alt+Shift+L`** once after launch to switch both Antigravity and the settings panel to **English**.)*
+*(You can pin a specific release tag: `install.ps1 -Tag v1.7.4` or `install.sh --tag v1.7.4`. Press **`Alt+Shift+L`** once after launch to switch both Antigravity and the settings panel to **English**.)*
 
 > [!TIP]
 > **Enjoying the visuals and tools?** Drop a ⭐ **Star** at the top right of the repo — it helps others discover the project and motivates new updates!  

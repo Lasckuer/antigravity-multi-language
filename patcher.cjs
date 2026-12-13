@@ -183,42 +183,53 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
             if (safeTag) args.push('--tag', safeTag);
             if (isDevRepo) args.push('--allow-git');
             args.push('--relaunch');
-            let launched = false;
+            let launchedPid = 0;
             if (process.platform === 'win32') {
-                // Break completely out of Antigravity.exe's process tree via Start-Process
-                // so closing Antigravity can never terminate the updater mid-patch.
-                const __agQuoteWinArg = (s) => '"' + String(s).replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1') + '"';
-                try {
-                    const ps = __agCp.spawn('powershell.exe', [
-                        '-NoProfile',
-                        '-NonInteractive',
-                        '-WindowStyle', 'Hidden',
-                        '-Command', 'Start-Process -FilePath $env:AG_UPD_NODE -ArgumentList $env:AG_UPD_ARGSTR -WorkingDirectory $env:AG_UPD_DIR -WindowStyle Hidden'
-                    ], {
-                        cwd: __AG_INSTALL_DIR,
-                        detached: true,
-                        windowsHide: true,
-                        stdio: 'ignore',
-                        env: Object.assign({}, process.env, {
-                            AG_UPD_NODE: nodeCmd,
-                            AG_UPD_ARGSTR: args.map(__agQuoteWinArg).join(' '),
-                            AG_UPD_DIR: __AG_INSTALL_DIR
-                        })
-                    });
-                    ps.unref();
-                    launched = true;
-                } catch {}
+                // Break completely out of Antigravity.exe's process tree via Start-Process -PassThru.
+                // IMPORTANT: Do NOT set detached:true on powershell.exe itself — Windows PowerShell 5.1
+                // silently aborts Start-Process under DETACHED_PROCESS. execFile with windowsHide:true
+                // lets Start-Process spawn node.exe detached and verify a real PID in ~250ms.
+                const __agBs = String.fromCharCode(92);
+                const __agQuoteWinArg = (s) => '"' + String(s).split('"').join(__agBs + '"') + '"';
+                launchedPid = await new Promise((resolve) => {
+                    try {
+                        __agCp.execFile('powershell.exe', [
+                            '-NoProfile',
+                            '-NonInteractive',
+                            '-WindowStyle', 'Hidden',
+                            '-Command',
+                            '$p = Start-Process -FilePath $env:AG_UPD_NODE -ArgumentList $env:AG_UPD_ARGSTR -WorkingDirectory $env:AG_UPD_DIR -WindowStyle Hidden -PassThru; if ($p) { Write-Output $p.Id }'
+                        ], {
+                            cwd: __AG_INSTALL_DIR,
+                            windowsHide: true,
+                            timeout: 8000,
+                            encoding: 'utf8',
+                            env: Object.assign({}, process.env, {
+                                AG_UPD_NODE: nodeCmd,
+                                AG_UPD_ARGSTR: args.map(__agQuoteWinArg).join(' '),
+                                AG_UPD_DIR: __AG_INSTALL_DIR
+                            })
+                        }, (err, stdout) => {
+                            if (err) { resolve(0); return; }
+                            const pid = parseInt(String(stdout || '').trim(), 10);
+                            resolve(Number.isFinite(pid) && pid > 0 ? pid : 0);
+                        });
+                    } catch {
+                        resolve(0);
+                    }
+                });
             }
-            if (!launched) {
+            if (!launchedPid) {
                 const child = __agCp.spawn(nodeCmd, args, {
                     cwd: __AG_INSTALL_DIR,
                     detached: true,
                     windowsHide: true,
                     stdio: 'ignore'
                 });
+                launchedPid = child && child.pid ? child.pid : 0;
                 child.unref();
             }
-            return { ok: true, started: true, tag: safeTag || 'latest', releaseUrl, viaGit: isDevRepo };
+            return { ok: true, started: true, pid: launchedPid, tag: safeTag || 'latest', releaseUrl, viaGit: isDevRepo };
         });
 
         __agElectron.ipcMain.handle('antigravity-ru:open-release', async (_ev, opts) => {

@@ -1106,6 +1106,8 @@ async function runAsyncTests() {
         assert.ok(ipcCode.includes('--allow-git'), 'updater IPC should support clean .git clones via --allow-git');
         assert.ok(ipcCode.includes('--relaunch'), 'updater IPC should request guaranteed IDE relaunch');
         assert.ok(ipcCode.includes('Start-Process'), 'Windows updater IPC should break out of Antigravity process tree');
+        assert.ok(ipcCode.includes('-PassThru'), 'Windows updater IPC should verify spawned updater PID via Start-Process -PassThru');
+        assert.ok(ipcCode.includes("execFile('powershell.exe'"), 'Windows updater IPC must use execFile (never detached:true on powershell.exe)');
         const patcherSrc = fs.readFileSync(path.join(__dirname, 'patcher.cjs'), 'utf8');
         assert.strictEqual(patcherSrc.includes("'/T', '/F'"), false, 'stopAntigravity must never pass /T to taskkill (would kill updater tree)');
 
