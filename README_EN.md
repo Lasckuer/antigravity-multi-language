@@ -22,9 +22,9 @@ Neural Matrix · Optical Prism & 5 Themes · Ambient FX · Secret Guard · Priva
 
 <br />
 
-<img src="./assets/demo-hero.webp" width="100%" alt="Antigravity Visual Suite Demo — Optical Prism, glass settings panel, Liquid Prism, Fireflies, Constellation, Prism Composer Aura, and Secret Guard" />
+<img src="./assets/demo-hero.webp" width="100%" alt="Antigravity Visual & Security Suite v1.7.5 Demo — Neural Matrix digital rain, glass EN/RU settings panel, Privacy Curtain, Prompt Token Meter, and Secret Guard" />
 
-<sub><i>Recorded directly from the local bundle: <b>Optical Prism</b> with click ripples · glass themes &amp; <b>Liquid Prism</b> · <b>Fireflies</b> &amp; <b>Constellation</b> · <b>Prism Composer Aura</b> · <b>Secret Guard</b>.</i></sub>
+<sub><i>Recorded directly from the local v1.7.5 bundle: <b>Neural Matrix</b> (Matrix rain synced to AI streaming) + <b>AI Command Shield</b> · <b>Liquid Prism</b> &amp; glass themes · instant <b>EN ↔ RU</b> full panel switch · <b>Privacy Curtain (Alt+Shift+H)</b> · <b>Token Meter</b> &amp; <b>Secret Guard</b>.</i></sub>
 
 </div>
 
@@ -41,9 +41,30 @@ Neural Matrix · Optical Prism & 5 Themes · Ambient FX · Secret Guard · Priva
 | :--- | :--- | :--- |
 | **5 dark glass themes**, **6 accent palettes**, interactive **Neural Matrix** (Matrix digital rain synced to AI streaming), **Optical Prism**, **Liquid Prism**, **Deep Nebula**, **Synth Grid**, custom local **PNG/GIF/MP4** wallpapers, and ambient particle FX — **0% CPU when off**. | **Secret Guard** catches leaked API keys & passwords (`AIza*`, `ghp_*`, `sk-*`, `AKIA*`, `JWT`, `PEM`, `postgres://user:pass@`) before they hit the LLM; **Privacy Curtain (`Alt+Shift+H`)** blurs paths, emails, IPs & `.env` values via native `CSS.highlights` with zero React DOM mutations. | **0 network calls** inside the UI bundle, **0 open HTTP/CDP ports**, **0 background daemons**, **0 `eval`**. Single dependency (`@electron/asar`), `SHA256SUMS.txt`-verified installers, V8 `vm.Script` validation, and clean 1-command factory rollback. |
 
-<div align="center">
-<img src="./assets/preview-secret-guard.png" width="100%" alt="Secret Guard detecting and redacting API keys and credentials before sending to the model" />
-</div>
+<table>
+  <tr>
+    <th width="50%">✨ Full English Settings Panel &amp; Neural Matrix</th>
+    <th width="50%">🔒 Privacy Curtain (Alt+Shift+H) &amp; AI Command Shield</th>
+  </tr>
+  <tr>
+    <td>
+      <img src="./assets/preview-ui-panel-en.png" width="100%" alt="Antigravity Suite English 5-tab settings panel with Neural Matrix live backdrop and AI Command Shield" />
+      <p><sub>Press <code>Alt+Shift+L</code> once after install — the entire 5-tab glass settings panel, wallpaper/theme/FX cards, and security alerts switch to crisp English (saved across restarts).</sub></p>
+    </td>
+    <td>
+      <img src="./assets/preview-neural-matrix.png" width="100%" alt="Neural Matrix digital rain with Smart Privacy Curtain blurring usernames/IPs/emails and expanded AI Command Shield warning" />
+      <p><sub>Live Matrix rain around a clear reading corridor, zero-DOM <code>CSS.highlights</code> selective blur (keeping <code>127.0.0.1</code> readable), and local warnings for destructive shell/Git commands.</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <th colspan="2">🛡 Local Secret Guard + Prompt Token Meter &amp; 1-Click Log Compressor (−70%)</th>
+  </tr>
+  <tr>
+    <td colspan="2">
+      <img src="./assets/preview-secret-guard.png" width="100%" alt="Secret Guard detecting API keys & URL passwords alongside Prompt Token Meter and 1-click noisy log compression" />
+    </td>
+  </tr>
+</table>
 
 ---
 
