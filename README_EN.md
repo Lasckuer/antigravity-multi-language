@@ -62,7 +62,7 @@ irm https://github.com/Lasckuer/antigravity-ru/releases/latest/download/install.
 curl -fsSL https://github.com/Lasckuer/antigravity-ru/releases/latest/download/install.sh | bash
 ```
 
-*(You can pin a specific release tag: `install.ps1 -Tag v1.7.4` or `install.sh --tag v1.7.4`. Press **`Alt+Shift+L`** once after launch to switch both Antigravity and the settings panel to **English**.)*
+*(You can pin a specific release tag: `install.ps1 -Tag v1.7.5` or `install.sh --tag v1.7.5`. Press **`Alt+Shift+L`** once after launch to switch both Antigravity and the settings panel to **English**.)*
 
 > [!TIP]
 > **Enjoying the visuals and tools?** Drop a ⭐ **Star** at the top right of the repo — it helps others discover the project and motivates new updates!  
@@ -93,7 +93,7 @@ curl -fsSL https://github.com/Lasckuer/antigravity-ru/releases/latest/download/i
 - **Glassmorphic 5-Tab Settings Panel & 1-Click Updates:**
   - Click **`⚙`** (or right-click the `EN` / `RU` pill) to customize everything live, export/import your full config as JSON, reset to defaults in 1 click, or install verified GitHub Releases directly from the panel header.
 - **Optional Russian Localization (`RU` ↔ `EN`):**
-  - Includes a full Russian UI & native menu translation pack (8,950+ entries + `Dev-Russian` mode) that can be toggled on or off instantly anytime with **`Alt+Shift+L`**.
+  - Includes a full Russian UI & native menu translation pack (9,590+ entries + `Dev-Russian` mode) that can be toggled on or off instantly anytime with **`Alt+Shift+L`**.
 
 ---
 
