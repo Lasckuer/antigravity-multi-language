@@ -10,6 +10,7 @@ const AGY_ACCENT_PALETTES = Object.freeze({
     blue: Object.freeze({
         id: 'blue',
         label: 'Синий',
+        labelEn: 'Blue',
         hex: '#8ab4f8',
         solid: '#2563eb',
         rgb: '138, 180, 248',
@@ -20,6 +21,7 @@ const AGY_ACCENT_PALETTES = Object.freeze({
     violet: Object.freeze({
         id: 'violet',
         label: 'Фиолетовый',
+        labelEn: 'Violet',
         hex: '#c4b5fd',
         solid: '#7c3aed',
         rgb: '167, 139, 250',
@@ -30,6 +32,7 @@ const AGY_ACCENT_PALETTES = Object.freeze({
     emerald: Object.freeze({
         id: 'emerald',
         label: 'Изумруд',
+        labelEn: 'Emerald',
         hex: '#6ee7b7',
         solid: '#059669',
         rgb: '52, 211, 153',
@@ -40,6 +43,7 @@ const AGY_ACCENT_PALETTES = Object.freeze({
     amber: Object.freeze({
         id: 'amber',
         label: 'Янтарь',
+        labelEn: 'Amber',
         hex: '#fcd34d',
         solid: '#d97706',
         rgb: '251, 191, 36',
@@ -50,6 +54,7 @@ const AGY_ACCENT_PALETTES = Object.freeze({
     rose: Object.freeze({
         id: 'rose',
         label: 'Розовый',
+        labelEn: 'Rose',
         hex: '#fda4af',
         solid: '#e11d48',
         rgb: '251, 113, 133',
@@ -60,6 +65,7 @@ const AGY_ACCENT_PALETTES = Object.freeze({
     cyan: Object.freeze({
         id: 'cyan',
         label: 'Циан',
+        labelEn: 'Cyan',
         hex: '#67e8f9',
         solid: '#0891b2',
         rgb: '34, 211, 238',
@@ -73,7 +79,9 @@ const AGY_THEME_PRESETS = Object.freeze({
     default: Object.freeze({
         id: 'default',
         label: 'Стандарт',
+        labelEn: 'Default',
         hint: 'Родной стиль',
+        hintEn: 'Native style',
         bg: '#0c0d10',
         surface: 'rgba(20, 22, 28, 0.90)',
         surfaceSolid: '#15171d',
@@ -85,7 +93,9 @@ const AGY_THEME_PRESETS = Object.freeze({
     'obsidian-glass': Object.freeze({
         id: 'obsidian-glass',
         label: 'Obsidian Glass',
+        labelEn: 'Obsidian Glass',
         hint: 'Матовое стекло',
+        hintEn: 'Frosted glass',
         bg: '#08090d',
         surface: 'rgba(17, 19, 27, 0.74)',
         surfaceSolid: '#11131b',
@@ -97,7 +107,9 @@ const AGY_THEME_PRESETS = Object.freeze({
     'midnight-nebula': Object.freeze({
         id: 'midnight-nebula',
         label: 'Midnight Nebula',
+        labelEn: 'Midnight Nebula',
         hint: 'Космос и неон',
+        hintEn: 'Deep space',
         bg: '#070a15',
         surface: 'rgba(15, 20, 38, 0.78)',
         surfaceSolid: '#0f1426',
@@ -109,7 +121,9 @@ const AGY_THEME_PRESETS = Object.freeze({
     'emerald-terminal': Object.freeze({
         id: 'emerald-terminal',
         label: 'Emerald Dark',
+        labelEn: 'Emerald Dark',
         hint: 'Изумрудный',
+        hintEn: 'Emerald glow',
         bg: '#060f0c',
         surface: 'rgba(11, 24, 20, 0.80)',
         surfaceSolid: '#0b1814',
@@ -121,7 +135,9 @@ const AGY_THEME_PRESETS = Object.freeze({
     'warm-night': Object.freeze({
         id: 'warm-night',
         label: 'Warm Night',
+        labelEn: 'Warm Night',
         hint: 'Тёплый ночной',
+        hintEn: 'Warm amber',
         bg: '#120f0c',
         surface: 'rgba(28, 23, 19, 0.82)',
         surfaceSolid: '#1c1713',
@@ -135,13 +151,13 @@ const AGY_THEME_PRESETS = Object.freeze({
 const AGY_WALLPAPER_STORAGE_KEY = 'antigravity_ru_wallpaper_v1';
 
 const AGY_WALLPAPER_PRESETS = Object.freeze([
-    Object.freeze({ id: 'none', label: 'Нет', hint: 'Чистый фон' }),
-    Object.freeze({ id: 'optical-prism', label: 'Призма-матрица', hint: 'Матрица и аура' }),
-    Object.freeze({ id: 'neural-matrix', label: 'Нейро-матрица', hint: 'Живой ритм ИИ' }),
-    Object.freeze({ id: 'prism-waves', label: 'Жидкая призма', hint: 'Шёлковый неон' }),
-    Object.freeze({ id: 'deep-nebula', label: 'Космос 4K', hint: 'Туманность' }),
-    Object.freeze({ id: 'synth-grid', label: 'Кибер-горизонт', hint: 'Неоновая сетка' }),
-    Object.freeze({ id: 'custom', label: 'Свой файл', hint: 'Фото / GIF / MP4' })
+    Object.freeze({ id: 'none', label: 'Нет', labelEn: 'None', hint: 'Чистый фон', hintEn: 'Clean backdrop' }),
+    Object.freeze({ id: 'optical-prism', label: 'Призма-матрица', labelEn: 'Optical Prism', hint: 'Матрица и аура', hintEn: 'Matrix & aura' }),
+    Object.freeze({ id: 'neural-matrix', label: 'Нейро-матрица', labelEn: 'Neural Matrix', hint: 'Живой ритм ИИ', hintEn: 'Live AI pulse' }),
+    Object.freeze({ id: 'prism-waves', label: 'Жидкая призма', labelEn: 'Liquid Prism', hint: 'Шёлковый неон', hintEn: 'Silk neon' }),
+    Object.freeze({ id: 'deep-nebula', label: 'Космос 4K', labelEn: 'Deep Nebula', hint: 'Туманность', hintEn: '4K cosmos' }),
+    Object.freeze({ id: 'synth-grid', label: 'Кибер-горизонт', labelEn: 'Synth Grid', hint: 'Неоновая сетка', hintEn: 'Neon horizon' }),
+    Object.freeze({ id: 'custom', label: 'Свой файл', labelEn: 'Custom File', hint: 'Фото / GIF / MP4', hintEn: 'Image / GIF / MP4' })
 ]);
 
 const agyWallpaperState = {
@@ -173,12 +189,12 @@ const agyWallpaperState = {
 };
 
 const AGY_FX_MODES = Object.freeze([
-    Object.freeze({ id: 'none', label: 'Выкл', hint: '0% CPU' }),
-    Object.freeze({ id: 'fireflies', label: 'Светлячки', hint: 'Огоньки со шлейфом' }),
-    Object.freeze({ id: 'stardust', label: 'Невесомость', hint: 'Космическая пыль' }),
-    Object.freeze({ id: 'constellation', label: 'Созвездия', hint: 'Нити и звёзды' }),
-    Object.freeze({ id: 'sakura', label: 'Лепестки', hint: 'Неоновый ветер' }),
-    Object.freeze({ id: 'aurora', label: 'Аврора', hint: 'Северное сияние' })
+    Object.freeze({ id: 'none', label: 'Выкл', labelEn: 'Off', hint: '0% CPU', hintEn: '0% CPU' }),
+    Object.freeze({ id: 'fireflies', label: 'Светлячки', labelEn: 'Fireflies', hint: 'Огоньки со шлейфом', hintEn: 'Glowing trails' }),
+    Object.freeze({ id: 'stardust', label: 'Невесомость', labelEn: 'Stardust', hint: 'Космическая пыль', hintEn: 'Zero-G dust' }),
+    Object.freeze({ id: 'constellation', label: 'Созвездия', labelEn: 'Constellation', hint: 'Нити и звёзды', hintEn: 'Star threads' }),
+    Object.freeze({ id: 'sakura', label: 'Лепестки', labelEn: 'Petals', hint: 'Неоновый ветер', hintEn: 'Neon breeze' }),
+    Object.freeze({ id: 'aurora', label: 'Аврора', labelEn: 'Aurora', hint: 'Северное сияние', hintEn: 'Northern lights' })
 ]);
 
 const AGY_CANVAS_AMBIENT_MODES = new Set(['fireflies', 'stardust', 'constellation', 'sakura']);

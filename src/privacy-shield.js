@@ -476,6 +476,12 @@ function updatePrivacyPillUi() {
 
     const isRu = typeof isEnglishMode === 'function' ? !isEnglishMode() : true;
     const n = agyShieldState.maskedCount;
+    if (agyShieldState.pillEl) {
+        agyShieldState.pillEl.setAttribute('aria-label', isRu ? 'Выключить шторку приватности' : 'Disable Privacy Curtain');
+        agyShieldState.pillEl.title = isRu
+            ? 'Шторка приватности активна — нажмите или Alt+Shift+H, чтобы выключить'
+            : 'Privacy Curtain active — click or press Alt+Shift+H to disable';
+    }
     if (agyShieldState.pillTextEl) {
         agyShieldState.pillTextEl.textContent = isRu
             ? (n > 0 ? `Приватность · скрыто ${n} · Alt+Shift+H` : 'Приватность · Alt+Shift+H')

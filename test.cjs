@@ -279,12 +279,28 @@ test('RU <-> EN switcher toggles mode, persists to localStorage, and updates pil
     assert.strictEqual(win.__store.get('antigravity_ru_lang'), 'en');
     assert.strictEqual(pill.textContent, 'EN');
     assert.strictEqual(tr('Stop'), 'Stop');
+    // Settings panel, tabs, wallpaper/FX cards & footer buttons must switch cleanly to English
+    assert.strictEqual(win.__elementsById.get('agy-ru-panel-title').textContent, 'Antigravity Suite');
+    assert.strictEqual(win.__elementsById.get('agy-ru-tab-lang').textContent, 'Lang');
+    assert.strictEqual(win.__elementsById.get('agy-ru-tab-wallpaper').textContent, 'Backdrop');
+    assert.strictEqual(win.__elementsById.get('agy-ru-tab-visual').textContent, 'Effects');
+    assert.strictEqual(win.__elementsById.get('agy-ru-tab-appearance').textContent, 'View');
+    assert.strictEqual(win.__elementsById.get('agy-ru-tab-chat').textContent, 'Chat');
+    assert.strictEqual(win.__elementsById.get('agy-ru-export-cfg').textContent, 'Export');
+    assert.strictEqual(win.__elementsById.get('agy-ru-import-cfg').textContent, 'Import');
+    assert.strictEqual(win.__elementsById.get('agy-ru-reset-cfg').textContent, 'Reset');
+    assert.strictEqual(win.__elementsById.get('agy-ru-wp-neural-matrix').querySelector('.agy-p-card-name').textContent, 'Neural Matrix');
+    assert.strictEqual(win.__elementsById.get('agy-ru-fx-fireflies').querySelector('.agy-p-card-name').textContent, 'Fireflies');
 
     win.__antigravity_toggle_lang();
     assert.strictEqual(win.__antigravity_get_lang(), 'ru');
     assert.strictEqual(win.__store.get('antigravity_ru_lang'), 'ru');
     assert.strictEqual(pill.textContent, 'RU');
     assert.strictEqual(tr('Stop'), 'Остановить');
+    assert.strictEqual(win.__elementsById.get('agy-ru-panel-title').textContent, 'Antigravity RU');
+    assert.strictEqual(win.__elementsById.get('agy-ru-tab-wallpaper').textContent, 'Фон');
+    assert.strictEqual(win.__elementsById.get('agy-ru-export-cfg').textContent, 'Экспорт');
+    assert.strictEqual(win.__elementsById.get('agy-ru-wp-neural-matrix').querySelector('.agy-p-card-name').textContent, 'Нейро-матрица');
 });
 
 test('Dev-Russian preset keeps Git/IDE terms in English while translating normal UI', () => {

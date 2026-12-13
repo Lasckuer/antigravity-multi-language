@@ -54,6 +54,9 @@ function applyLanguageMode(nextLang, persist) {
     if (typeof updatePulseDom === 'function') {
         updatePulseDom();
     }
+    if (typeof inspectPromptTokenTarget === 'function' && typeof agyTokenMeterState !== 'undefined' && agyTokenMeterState.activeInput) {
+        inspectPromptTokenTarget(agyTokenMeterState.activeInput);
+    }
 
     updateLangSwitcherPill();
     syncSettingsPanelUi();
@@ -91,12 +94,40 @@ function closeSettingsPanel() {
     if (wrap) wrap.setAttribute('data-panel-open', '0');
 }
 
+const agyPanelI18nBindings = [];
+function isPanelRu() {
+    return typeof isEnglishMode === 'function' ? !isEnglishMode() : true;
+}
+function bindPanelText(el, ru, en) {
+    if (!el) return el;
+    el.textContent = isPanelRu() ? ru : en;
+    agyPanelI18nBindings.push({ el, attr: null, ru, en });
+    return el;
+}
+function bindPanelAttr(el, attr, ru, en) {
+    if (!el) return el;
+    const val = isPanelRu() ? ru : en;
+    if (attr === 'title') el.title = val;
+    else if (typeof el.setAttribute === 'function') el.setAttribute(attr, val);
+    agyPanelI18nBindings.push({ el, attr, ru, en });
+    return el;
+}
+function applyPanelI18n(isRu) {
+    for (let i = 0; i < agyPanelI18nBindings.length; i++) {
+        const b = agyPanelI18nBindings[i];
+        const val = isRu ? b.ru : b.en;
+        if (!b.attr) b.el.textContent = val;
+        else if (b.attr === 'title') b.el.title = val;
+        else if (typeof b.el.setAttribute === 'function') b.el.setAttribute(b.attr, val);
+    }
+}
+
 const AGY_PANEL_TABS = [
-    { id: 'lang', label: 'Язык' },
-    { id: 'wallpaper', label: 'Фон' },
-    { id: 'visual', label: 'Эффекты' },
-    { id: 'appearance', label: 'Вид' },
-    { id: 'chat', label: 'Чат' }
+    { id: 'lang', label: 'Язык', labelEn: 'Lang' },
+    { id: 'wallpaper', label: 'Фон', labelEn: 'Backdrop' },
+    { id: 'visual', label: 'Эффекты', labelEn: 'Effects' },
+    { id: 'appearance', label: 'Вид', labelEn: 'View' },
+    { id: 'chat', label: 'Чат', labelEn: 'Chat' }
 ];
 let activeSettingsTab = 'lang';
 
@@ -166,6 +197,7 @@ let agyUpdatePollTimer = null;
 
 function syncUpdaterUi() {
     if (typeof document === 'undefined') return;
+    const isRu = isPanelRu();
     const checkBtn = document.getElementById('agy-ru-check-update');
     const updBtn = document.getElementById('agy-ru-update-btn');
     const gearBtn = document.getElementById('antigravity-ru-gear');
@@ -173,23 +205,31 @@ function syncUpdaterUi() {
     if (gearBtn) {
         gearBtn.setAttribute('data-has-update', agyUpdateState.hasUpdate ? '1' : '0');
         const verSuffix = typeof AGY_RU_VERSION === 'string' && AGY_RU_VERSION ? ` (v${AGY_RU_VERSION})` : '';
-        gearBtn.title = agyUpdateState.hasUpdate && agyUpdateState.latestTag
-            ? `Настройки Antigravity RU${verSuffix} — доступно обновление ${agyUpdateState.latestTag}`
-            : `Настройки Antigravity RU${verSuffix}`;
+        gearBtn.title = isRu
+            ? (agyUpdateState.hasUpdate && agyUpdateState.latestTag
+                ? `Настройки Antigravity RU${verSuffix} — доступно обновление ${agyUpdateState.latestTag}`
+                : `Настройки Antigravity RU${verSuffix}`)
+            : (agyUpdateState.hasUpdate && agyUpdateState.latestTag
+                ? `Antigravity Suite Settings${verSuffix} — update ${agyUpdateState.latestTag} available`
+                : `Antigravity Suite Settings${verSuffix}`);
     }
 
     if (updBtn) {
         if (agyUpdateState.hasUpdate && agyUpdateState.latestTag) {
             updBtn.style.display = 'inline-flex';
             if (agyUpdateState.status === 'installing') {
-                updBtn.textContent = 'Обновление…';
+                updBtn.textContent = isRu ? 'Обновление…' : 'Updating…';
                 updBtn.disabled = true;
             } else {
                 updBtn.textContent = `↑ ${agyUpdateState.latestTag}`;
                 updBtn.disabled = false;
-                updBtn.title = agyUpdateState.canSelfUpdate
-                    ? `Доступна новая версия ${agyUpdateState.latestTag} — нажмите, чтобы обновить и перезапустить`
-                    : `Доступна новая версия ${agyUpdateState.latestTag} — открыть релиз на GitHub`;
+                updBtn.title = isRu
+                    ? (agyUpdateState.canSelfUpdate
+                        ? `Доступна новая версия ${agyUpdateState.latestTag} — нажмите, чтобы обновить и перезапустить`
+                        : `Доступна новая версия ${agyUpdateState.latestTag} — открыть релиз на GitHub`)
+                    : (agyUpdateState.canSelfUpdate
+                        ? `New version ${agyUpdateState.latestTag} available — click to update & restart`
+                        : `New version ${agyUpdateState.latestTag} available — open GitHub Release`);
             }
         } else {
             updBtn.style.display = 'none';
@@ -202,19 +242,19 @@ function syncUpdaterUi() {
         checkBtn.setAttribute('data-state', agyUpdateState.status);
         if (agyUpdateState.status === 'checking') {
             checkBtn.textContent = '↻';
-            checkBtn.title = 'Проверка обновлений на GitHub…';
+            checkBtn.title = isRu ? 'Проверка обновлений на GitHub…' : 'Checking GitHub for updates…';
             checkBtn.disabled = true;
         } else if (agyUpdateState.status === 'up-to-date') {
             checkBtn.textContent = '✓';
-            checkBtn.title = 'Установлена последняя версия';
+            checkBtn.title = isRu ? 'Установлена последняя версия' : 'Up to date';
             checkBtn.disabled = false;
         } else if (agyUpdateState.status === 'error') {
             checkBtn.textContent = '!';
-            checkBtn.title = agyUpdateState.error || 'Не удалось проверить обновления';
+            checkBtn.title = agyUpdateState.error || (isRu ? 'Не удалось проверить обновления' : 'Could not check for updates');
             checkBtn.disabled = false;
         } else {
             checkBtn.textContent = '↻';
-            checkBtn.title = 'Проверить обновления на GitHub';
+            checkBtn.title = isRu ? 'Проверить обновления на GitHub' : 'Check GitHub for updates';
             checkBtn.disabled = false;
         }
     }
@@ -227,7 +267,9 @@ async function checkForAgyUpdates(opts) {
     if (!bridge || typeof bridge.check !== 'function') {
         if (manual) {
             agyUpdateState.status = 'error';
-            agyUpdateState.error = 'Перепатчите IDE для проверки обновлений';
+            agyUpdateState.error = isPanelRu()
+                ? 'Перепатчите IDE для проверки обновлений'
+                : 'Re-patch the IDE to enable update checks';
             syncUpdaterUi();
             clearTimeout(agyUpdateResetTimer);
             agyUpdateResetTimer = setTimeout(() => {
@@ -309,8 +351,9 @@ async function triggerAgyUpdateInstall() {
     syncUpdaterUi();
     try {
         const res = await bridge.install(agyUpdateState.latestTag);
+        const isRu = isPanelRu();
         if (res && res.ok) {
-            if (updBtn) updBtn.textContent = 'Перезапуск…';
+            if (updBtn) updBtn.textContent = isRu ? 'Перезапуск…' : 'Restarting…';
             return res;
         }
         // Local .git dev repo or missing update.cjs -> open GitHub Release page cleanly
@@ -320,7 +363,9 @@ async function triggerAgyUpdateInstall() {
         agyUpdateState.status = 'available';
         syncUpdaterUi();
         if (updBtn) {
-            updBtn.textContent = (res && res.dirtyRepo) ? 'Грязный git ↗' : 'Релиз ↗';
+            updBtn.textContent = (res && res.dirtyRepo)
+                ? (isRu ? 'Грязный git ↗' : 'Dirty git ↗')
+                : (isRu ? 'Релиз ↗' : 'Release ↗');
             setTimeout(() => syncUpdaterUi(), 2400);
         }
         return res || { ok: false };
@@ -410,10 +455,11 @@ function syncSettingsPanelUi() {
     const wpFileStatus = document.getElementById('agy-ru-wp-file-status');
     const wpClearBtn = document.getElementById('agy-ru-wp-clear');
     const customMeta = typeof readStoredCustomWallpaper === 'function' ? readStoredCustomWallpaper() : null;
+    const isRu = isPanelRu();
     if (wpFileStatus) {
         wpFileStatus.textContent = customMeta && customMeta.name
-            ? `Файл: ${customMeta.name}`
-            : 'Локально, 0 сети (PNG/JPG/WebP/GIF/MP4)';
+            ? (isRu ? `Файл: ${customMeta.name}` : `File: ${customMeta.name}`)
+            : (isRu ? 'Локально, 0 сети (PNG/JPG/WebP/GIF/MP4)' : 'Local only, 0 network (PNG/JPG/WebP/GIF/MP4)');
     }
     if (wpClearBtn) {
         wpClearBtn.style.display = customMeta ? 'inline-flex' : 'none';
@@ -460,10 +506,12 @@ function syncSettingsPanelUi() {
         b.setAttribute('data-active', b.getAttribute('data-set-lang') === curLang ? '1' : '0');
     }
 
+    applyPanelI18n(isRu);
     syncUpdaterUi();
 }
 
 function buildSettingsPanel() {
+    agyPanelI18nBindings.length = 0;
     const panel = document.createElement('div');
     panel.id = 'antigravity-ru-panel';
     panel.setAttribute('data-open', '0');
@@ -477,7 +525,7 @@ function buildSettingsPanel() {
     const title = document.createElement('h2');
     title.id = 'agy-ru-panel-title';
     title.className = 'agy-p-title';
-    title.textContent = 'Antigravity RU';
+    bindPanelText(title, 'Antigravity RU', 'Antigravity Suite');
     titleWrap.appendChild(title);
     const ver = typeof AGY_RU_VERSION === 'string' && AGY_RU_VERSION ? AGY_RU_VERSION : '';
     if (ver) {
@@ -485,7 +533,7 @@ function buildSettingsPanel() {
         verBadge.id = 'agy-ru-version';
         verBadge.className = 'agy-p-ver';
         verBadge.textContent = 'v' + ver;
-        verBadge.title = 'Версия Antigravity RU';
+        bindPanelAttr(verBadge, 'title', 'Версия Antigravity RU', 'Antigravity Suite version');
         titleWrap.appendChild(verBadge);
     }
     const checkUpdBtn = document.createElement('button');
@@ -493,8 +541,8 @@ function buildSettingsPanel() {
     checkUpdBtn.id = 'agy-ru-check-update';
     checkUpdBtn.className = 'agy-p-upd-check';
     checkUpdBtn.textContent = '↻';
-    checkUpdBtn.title = 'Проверить обновления на GitHub';
-    checkUpdBtn.setAttribute('aria-label', 'Проверить обновления');
+    bindPanelAttr(checkUpdBtn, 'title', 'Проверить обновления на GitHub', 'Check GitHub for updates');
+    bindPanelAttr(checkUpdBtn, 'aria-label', 'Проверить обновления', 'Check for updates');
     checkUpdBtn.addEventListener('click', (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
@@ -517,8 +565,8 @@ function buildSettingsPanel() {
     closeBtn.type = 'button';
     closeBtn.className = 'agy-p-close';
     closeBtn.textContent = '✕';
-    closeBtn.title = 'Закрыть (Esc)';
-    closeBtn.setAttribute('aria-label', 'Закрыть настройки');
+    bindPanelAttr(closeBtn, 'title', 'Закрыть (Esc)', 'Close (Esc)');
+    bindPanelAttr(closeBtn, 'aria-label', 'Закрыть настройки', 'Close settings');
     closeBtn.addEventListener('click', (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
@@ -532,7 +580,7 @@ function buildSettingsPanel() {
     const tablist = document.createElement('div');
     tablist.className = 'agy-p-tabs';
     tablist.setAttribute('role', 'tablist');
-    tablist.setAttribute('aria-label', 'Разделы настроек Antigravity RU');
+    bindPanelAttr(tablist, 'aria-label', 'Разделы настроек Antigravity RU', 'Antigravity Suite settings tabs');
 
     const panes = {};
     for (let i = 0; i < AGY_PANEL_TABS.length; i++) {
@@ -547,7 +595,7 @@ function buildSettingsPanel() {
         tabBtn.setAttribute('aria-selected', isInitial ? 'true' : 'false');
         tabBtn.setAttribute('data-tab-id', tabDef.id);
         tabBtn.tabIndex = isInitial ? 0 : -1;
-        tabBtn.textContent = tabDef.label;
+        bindPanelText(tabBtn, tabDef.label, tabDef.labelEn || tabDef.label);
         tabBtn.addEventListener('click', (ev) => {
             ev.preventDefault();
             ev.stopPropagation();
@@ -592,17 +640,17 @@ function buildSettingsPanel() {
     }
     panel.appendChild(panesWrap);
 
-    const addSwitchRow = (container, id, label, hint, onToggle) => {
+    const addSwitchRow = (container, id, label, hint, onToggle, labelEn, hintEn) => {
         const row = document.createElement('div');
         row.className = 'agy-p-row';
         const left = document.createElement('div');
         left.className = 'agy-p-text';
         const l = document.createElement('div');
         l.className = 'agy-p-lbl';
-        l.textContent = label;
+        bindPanelText(l, label, labelEn || label);
         const h = document.createElement('div');
         h.className = 'agy-p-hint';
-        h.textContent = hint;
+        bindPanelText(h, hint, hintEn || hint);
         left.appendChild(l);
         left.appendChild(h);
 
@@ -623,7 +671,7 @@ function buildSettingsPanel() {
         container.appendChild(row);
     };
 
-    // --- Tab 1: Язык ---
+    // --- Tab 1: Язык / Lang ---
     const langPane = panes.lang.inner;
 
     const langRow = document.createElement('div');
@@ -632,10 +680,10 @@ function buildSettingsPanel() {
     langText.className = 'agy-p-text';
     const langLbl = document.createElement('div');
     langLbl.className = 'agy-p-lbl';
-    langLbl.textContent = 'Язык интерфейса';
+    bindPanelText(langLbl, 'Язык интерфейса', 'Interface language');
     const langHint = document.createElement('div');
     langHint.className = 'agy-p-hint';
-    langHint.textContent = 'Быстрое переключение: Alt+Shift+L';
+    bindPanelText(langHint, 'Быстрое переключение: Alt+Shift+L', 'Quick switch: Alt+Shift+L');
     langText.appendChild(langLbl);
     langText.appendChild(langHint);
     const langSeg = document.createElement('div');
@@ -657,7 +705,9 @@ function buildSettingsPanel() {
         'agy-ru-opt-devru',
         'Dev-русский',
         'Оставлять Commit/Push/Branch/Workspace на EN',
-        () => updateAgySettings({ devRussian: !getAgySettings().devRussian }, true)
+        () => updateAgySettings({ devRussian: !getAgySettings().devRussian }, true),
+        'Dev-Russian',
+        'Keep Commit/Push/Branch/Workspace in English (RU mode)'
     );
 
     addSwitchRow(
@@ -665,17 +715,19 @@ function buildSettingsPanel() {
         'agy-ru-opt-autoupdate',
         'Автопроверка обновлений',
         'Проверять новые релизы на GitHub раз в 30 мин',
-        () => updateAgySettings({ autoCheckUpdates: getAgySettings().autoCheckUpdates === false }, true)
+        () => updateAgySettings({ autoCheckUpdates: getAgySettings().autoCheckUpdates === false }, true),
+        'Auto-check updates',
+        'Check GitHub Releases every 30 min'
     );
 
-    // --- Tab 2: Фон (Обои, тема, акцент) ---
+    // --- Tab 2: Фон / Backdrop ---
     const bgPane = panes.wallpaper.inner;
 
     const wpSection = document.createElement('div');
     wpSection.className = 'agy-p-row agy-p-row-col';
     const wpLbl = document.createElement('div');
     wpLbl.className = 'agy-p-lbl';
-    wpLbl.textContent = 'Живые обои и фон';
+    bindPanelText(wpLbl, 'Живые обои и фон', 'Live wallpapers & backdrop');
     wpSection.appendChild(wpLbl);
 
     const wpFileInput = document.createElement('input');
@@ -723,10 +775,10 @@ function buildSettingsPanel() {
         meta.className = 'agy-p-card-meta';
         const name = document.createElement('span');
         name.className = 'agy-p-card-name';
-        name.textContent = wp.label;
+        bindPanelText(name, wp.label, wp.labelEn || wp.label);
         const hint = document.createElement('span');
         hint.className = 'agy-p-card-hint';
-        hint.textContent = wp.hint;
+        bindPanelText(hint, wp.hint, wp.hintEn || wp.hint);
         meta.appendChild(name);
         meta.appendChild(hint);
 
@@ -760,7 +812,7 @@ function buildSettingsPanel() {
     wpPickBtn.type = 'button';
     wpPickBtn.id = 'agy-ru-wp-upload';
     wpPickBtn.className = 'agy-p-io-btn';
-    wpPickBtn.textContent = 'Выбрать фото / GIF / MP4';
+    bindPanelText(wpPickBtn, 'Выбрать фото / GIF / MP4', 'Choose image / GIF / MP4');
     wpPickBtn.addEventListener('click', (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
@@ -770,7 +822,7 @@ function buildSettingsPanel() {
     wpClearBtn.type = 'button';
     wpClearBtn.id = 'agy-ru-wp-clear';
     wpClearBtn.className = 'agy-p-io-btn agy-p-io-reset agy-p-wp-clear-btn';
-    wpClearBtn.textContent = 'Удалить';
+    bindPanelText(wpClearBtn, 'Удалить', 'Remove');
     wpClearBtn.style.display = 'none';
     wpClearBtn.addEventListener('click', (ev) => {
         ev.preventDefault();
@@ -797,7 +849,7 @@ function buildSettingsPanel() {
     wpOpCol.className = 'agy-p-row agy-p-row-col';
     const wpOpLbl = document.createElement('div');
     wpOpLbl.className = 'agy-p-lbl';
-    wpOpLbl.textContent = 'Яркость фона';
+    bindPanelText(wpOpLbl, 'Яркость фона', 'Backdrop opacity');
     const wpOpSeg = document.createElement('div');
     wpOpSeg.className = 'agy-p-seg agy-p-seg-full';
     [['20', '20%'], ['35', '35%'], ['50', '50%'], ['65', '65%']].forEach(([val, text]) => {
@@ -816,7 +868,7 @@ function buildSettingsPanel() {
     wpBlurCol.className = 'agy-p-row agy-p-row-col';
     const wpBlurLbl = document.createElement('div');
     wpBlurLbl.className = 'agy-p-lbl';
-    wpBlurLbl.textContent = 'Размытие фона';
+    bindPanelText(wpBlurLbl, 'Размытие фона', 'Backdrop blur');
     const wpBlurSeg = document.createElement('div');
     wpBlurSeg.className = 'agy-p-seg agy-p-seg-full';
     [['0', '0px'], ['4', '4px'], ['10', '10px'], ['18', '18px']].forEach(([val, text]) => {
@@ -836,7 +888,7 @@ function buildSettingsPanel() {
     themeSection.className = 'agy-p-row agy-p-row-col';
     const themeLbl = document.createElement('div');
     themeLbl.className = 'agy-p-lbl';
-    themeLbl.textContent = 'Тема интерфейса';
+    bindPanelText(themeLbl, 'Тема интерфейса', 'Interface theme');
     themeSection.appendChild(themeLbl);
 
     const themeGrid = document.createElement('div');
@@ -870,10 +922,10 @@ function buildSettingsPanel() {
         meta.className = 'agy-p-card-meta';
         const name = document.createElement('span');
         name.className = 'agy-p-card-name';
-        name.textContent = preset.label;
+        bindPanelText(name, preset.label, preset.labelEn || preset.label);
         const hint = document.createElement('span');
         hint.className = 'agy-p-card-hint';
-        hint.textContent = preset.hint;
+        bindPanelText(hint, preset.hint, preset.hintEn || preset.hint);
         meta.appendChild(name);
         meta.appendChild(hint);
 
@@ -899,26 +951,26 @@ function buildSettingsPanel() {
     accentRow.className = 'agy-p-row';
     const accentLbl = document.createElement('div');
     accentLbl.className = 'agy-p-lbl';
-    accentLbl.textContent = 'Акцентный цвет';
+    bindPanelText(accentLbl, 'Акцентный цвет', 'Accent color');
     const swatchWrap = document.createElement('div');
     swatchWrap.className = 'agy-p-swatches';
     swatchWrap.setAttribute('role', 'group');
-    swatchWrap.setAttribute('aria-label', 'Выбор акцентного цвета');
+    bindPanelAttr(swatchWrap, 'aria-label', 'Выбор акцентного цвета', 'Choose accent color');
     const accentIds = typeof AGY_ACCENT_PALETTES !== 'undefined'
         ? Object.keys(AGY_ACCENT_PALETTES)
         : ['blue', 'violet', 'emerald', 'amber', 'rose', 'cyan'];
     accentIds.forEach((aid) => {
         const pal = typeof getAccentPalette === 'function'
             ? getAccentPalette(aid)
-            : { id: aid, label: aid, hex: '#8ab4f8', solid: '#2563eb' };
+            : { id: aid, label: aid, labelEn: aid, hex: '#8ab4f8', solid: '#2563eb' };
         const sw = document.createElement('button');
         sw.type = 'button';
         sw.id = `agy-ru-accent-${aid}`;
         sw.className = 'agy-p-swatch';
         sw.setAttribute('data-set-accent', aid);
-        sw.setAttribute('aria-label', pal.label);
+        bindPanelAttr(sw, 'aria-label', pal.label, pal.labelEn || pal.label);
         sw.setAttribute('aria-pressed', 'false');
-        sw.title = pal.label;
+        bindPanelAttr(sw, 'title', pal.label, pal.labelEn || pal.label);
         sw.style.background = pal.solid;
         if (typeof sw.style.setProperty === 'function') {
             sw.style.setProperty('--swatch-ring', pal.hex);
@@ -934,14 +986,14 @@ function buildSettingsPanel() {
     accentRow.appendChild(swatchWrap);
     bgPane.appendChild(accentRow);
 
-    // --- Tab 3: Эффекты (Живая атмосфера, призма, курсор, искры) ---
+    // --- Tab 3: Эффекты / Effects ---
     const visualPane = panes.visual.inner;
 
     const fxSection = document.createElement('div');
     fxSection.className = 'agy-p-row agy-p-row-col';
     const fxLbl = document.createElement('div');
     fxLbl.className = 'agy-p-lbl';
-    fxLbl.textContent = 'Живая атмосфера (FX)';
+    bindPanelText(fxLbl, 'Живая атмосфера (FX)', 'Ambient atmosphere (FX)');
     fxSection.appendChild(fxLbl);
 
     const fxGrid = document.createElement('div');
@@ -972,10 +1024,10 @@ function buildSettingsPanel() {
         meta.className = 'agy-p-card-meta';
         const name = document.createElement('span');
         name.className = 'agy-p-card-name';
-        name.textContent = fx.label;
+        bindPanelText(name, fx.label, fx.labelEn || fx.label);
         const hint = document.createElement('span');
         hint.className = 'agy-p-card-hint';
-        hint.textContent = fx.hint;
+        bindPanelText(hint, fx.hint, fx.hintEn || fx.hint);
         meta.appendChild(name);
         meta.appendChild(hint);
 
@@ -1002,14 +1054,14 @@ function buildSettingsPanel() {
     intensityRow.className = 'agy-p-row agy-p-row-col';
     const intensityLbl = document.createElement('div');
     intensityLbl.className = 'agy-p-lbl';
-    intensityLbl.textContent = 'Интенсивность FX';
+    bindPanelText(intensityLbl, 'Интенсивность FX', 'FX intensity');
     const intensitySeg = document.createElement('div');
     intensitySeg.className = 'agy-p-seg agy-p-seg-full';
-    [['subtle', 'Тихо'], ['medium', 'Средне'], ['vivid', 'Ярко']].forEach(([val, text]) => {
+    [['subtle', 'Тихо', 'Subtle'], ['medium', 'Средне', 'Medium'], ['vivid', 'Ярко', 'Vivid']].forEach(([val, ruText, enText]) => {
         const b = document.createElement('button');
         b.type = 'button';
         b.setAttribute('data-fx-intensity', val);
-        b.textContent = text;
+        bindPanelText(b, ruText, enText);
         b.addEventListener('click', () => updateAgySettings({ ambientIntensity: val }, true));
         intensitySeg.appendChild(b);
     });
@@ -1022,7 +1074,9 @@ function buildSettingsPanel() {
         'agy-ru-opt-glow',
         'Призма поля ввода',
         'Бегущая неоновая аура вокруг рамки промпта',
-        () => updateAgySettings({ composerGlow: !getAgySettings().composerGlow }, true)
+        () => updateAgySettings({ composerGlow: !getAgySettings().composerGlow }, true),
+        'Prism Composer Aura',
+        'Animated neon aura around the prompt box'
     );
 
     addSwitchRow(
@@ -1030,7 +1084,9 @@ function buildSettingsPanel() {
         'agy-ru-opt-cursorglow',
         'Сияние курсора',
         'Мягкий световой шлейф и волны при клике',
-        () => updateAgySettings({ cursorGlow: !getAgySettings().cursorGlow }, true)
+        () => updateAgySettings({ cursorGlow: !getAgySettings().cursorGlow }, true),
+        'Cursor Glow',
+        'Soft light trail and expanding click ripples'
     );
 
     addSwitchRow(
@@ -1038,24 +1094,26 @@ function buildSettingsPanel() {
         'agy-ru-opt-typingsparks',
         'Искры при печати',
         'Деликатные искры в чате при наборе и Enter',
-        () => updateAgySettings({ typingSparks: !getAgySettings().typingSparks }, true)
+        () => updateAgySettings({ typingSparks: !getAgySettings().typingSparks }, true),
+        'Typing Sparks',
+        'Subtle sparks while typing and pressing Enter'
     );
 
-    // --- Tab 3: Оформление ---
+    // --- Tab 4: Вид / View ---
     const appearPane = panes.appearance.inner;
 
     const widthRow = document.createElement('div');
     widthRow.className = 'agy-p-row agy-p-row-col';
     const widthLbl = document.createElement('div');
     widthLbl.className = 'agy-p-lbl';
-    widthLbl.textContent = 'Ширина чата';
+    bindPanelText(widthLbl, 'Ширина чата', 'Chat width');
     const widthSeg = document.createElement('div');
     widthSeg.className = 'agy-p-seg agy-p-seg-full';
-    [['default', 'Авто'], ['wide', 'Широкий'], ['full', 'Во всю']].forEach(([val, text]) => {
+    [['default', 'Авто', 'Auto'], ['wide', 'Широкий', 'Wide'], ['full', 'Во всю', 'Full']].forEach(([val, ruText, enText]) => {
         const b = document.createElement('button');
         b.type = 'button';
         b.setAttribute('data-chat-width', val);
-        b.textContent = text;
+        bindPanelText(b, ruText, enText);
         b.addEventListener('click', () => updateAgySettings({ chatWidth: val }, true));
         widthSeg.appendChild(b);
     });
@@ -1067,7 +1125,7 @@ function buildSettingsPanel() {
     scaleRow.className = 'agy-p-row agy-p-row-col';
     const scaleLbl = document.createElement('div');
     scaleLbl.className = 'agy-p-lbl';
-    scaleLbl.textContent = 'Шрифт чата';
+    bindPanelText(scaleLbl, 'Шрифт чата', 'Chat font scale');
     const scaleSeg = document.createElement('div');
     scaleSeg.className = 'agy-p-seg agy-p-seg-full';
     [['90', '90%'], ['100', '100%'], ['110', '110%'], ['120', '120%']].forEach(([val, text]) => {
@@ -1087,7 +1145,9 @@ function buildSettingsPanel() {
         'agy-ru-opt-ligatures',
         'Лигатуры в коде',
         'Отображать составные символы (===, =>)',
-        () => updateAgySettings({ codeLigatures: !getAgySettings().codeLigatures }, true)
+        () => updateAgySettings({ codeLigatures: !getAgySettings().codeLigatures }, true),
+        'Code ligatures',
+        'Render combined font ligatures (===, =>)'
     );
 
     addSwitchRow(
@@ -1095,7 +1155,9 @@ function buildSettingsPanel() {
         'agy-ru-opt-upgrade',
         'Скрыть Upgrade',
         'Убрать промо-баннер тарифа (квоты остаются)',
-        () => updateAgySettings({ hideUpgradeBanner: !getAgySettings().hideUpgradeBanner }, true)
+        () => updateAgySettings({ hideUpgradeBanner: !getAgySettings().hideUpgradeBanner }, true),
+        'Hide Upgrade banner',
+        'Hide promo banner (usage quotas stay visible)'
     );
 
     addSwitchRow(
@@ -1103,10 +1165,12 @@ function buildSettingsPanel() {
         'agy-ru-opt-autohide',
         'Скрывать капсулу RU',
         'Приглушать кнопку в углу до наведения',
-        () => updateAgySettings({ autoHidePill: !getAgySettings().autoHidePill }, true)
+        () => updateAgySettings({ autoHidePill: !getAgySettings().autoHidePill }, true),
+        'Auto-hide corner pill',
+        'Dim the corner button until hovered'
     );
 
-    // --- Tab 4: Чат и защита ---
+    // --- Tab 5: Чат / Chat ---
     const chatPane = panes.chat.inner;
 
     addSwitchRow(
@@ -1114,7 +1178,9 @@ function buildSettingsPanel() {
         'agy-ru-opt-secret',
         'Секрет-щит',
         'Предупреждать о ключах и токенах в промпте',
-        () => updateAgySettings({ secretGuard: !getAgySettings().secretGuard }, true)
+        () => updateAgySettings({ secretGuard: !getAgySettings().secretGuard }, true),
+        'Secret Guard',
+        'Warn on leaked API keys and tokens in prompts'
     );
 
     addSwitchRow(
@@ -1122,7 +1188,9 @@ function buildSettingsPanel() {
         'agy-ru-opt-cmdshield',
         'Щит опасных команд ИИ',
         'Подсвечивать рискованные команды в блоках кода',
-        () => updateAgySettings({ commandShield: getAgySettings().commandShield === false }, true)
+        () => updateAgySettings({ commandShield: getAgySettings().commandShield === false }, true),
+        'AI Command Shield',
+        'Highlight risky shell/SQL commands in code blocks'
     );
 
     addSwitchRow(
@@ -1130,7 +1198,9 @@ function buildSettingsPanel() {
         'agy-ru-opt-tokens',
         'Токенометр промпта',
         'Оценка токенов и сжатие шумных логов в 1 клик',
-        () => updateAgySettings({ promptTokens: getAgySettings().promptTokens === false }, true)
+        () => updateAgySettings({ promptTokens: getAgySettings().promptTokens === false }, true),
+        'Prompt Token Meter',
+        'Live token count & 1-click noisy log compression'
     );
 
     addSwitchRow(
@@ -1138,7 +1208,9 @@ function buildSettingsPanel() {
         'agy-ru-opt-privacy',
         'Шторка приватности',
         'Alt+Shift+H — размыть пути, ключи, IP и email',
-        () => updateAgySettings({ privacyCurtain: !getAgySettings().privacyCurtain }, true)
+        () => updateAgySettings({ privacyCurtain: !getAgySettings().privacyCurtain }, true),
+        'Privacy Curtain',
+        'Alt+Shift+H — blur paths, keys, IPs & emails'
     );
 
     addSwitchRow(
@@ -1146,7 +1218,9 @@ function buildSettingsPanel() {
         'agy-ru-opt-codefold',
         'Сворачивать код',
         'Липкая кнопка для блоков от 48 строк',
-        () => updateAgySettings({ codeFolding: !getAgySettings().codeFolding }, true)
+        () => updateAgySettings({ codeFolding: !getAgySettings().codeFolding }, true),
+        'Fold long code',
+        'Sticky fold button for blocks >= 48 lines'
     );
 
     addSwitchRow(
@@ -1154,7 +1228,9 @@ function buildSettingsPanel() {
         'agy-ru-opt-turnnav',
         'Навигация по чату',
         'Alt+↑ / Alt+↓ переход между промптами',
-        () => updateAgySettings({ turnNav: !getAgySettings().turnNav }, true)
+        () => updateAgySettings({ turnNav: !getAgySettings().turnNav }, true),
+        'Prompt navigation',
+        'Alt+↑ / Alt+↓ jump between prompts'
     );
 
     // Persistent footer: JSON backup/restore + Reset defaults
@@ -1165,8 +1241,8 @@ function buildSettingsPanel() {
     exportBtn.type = 'button';
     exportBtn.id = 'agy-ru-export-cfg';
     exportBtn.className = 'agy-p-io-btn';
-    exportBtn.textContent = 'Экспорт';
-    exportBtn.title = 'Сохранить настройки в JSON';
+    bindPanelText(exportBtn, 'Экспорт', 'Export');
+    bindPanelAttr(exportBtn, 'title', 'Сохранить настройки в JSON', 'Export settings to JSON');
     exportBtn.addEventListener('click', (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
@@ -1181,8 +1257,8 @@ function buildSettingsPanel() {
                 a.click();
                 setTimeout(() => URL.revokeObjectURL(url), 1000);
             }
-            exportBtn.textContent = 'Сохранено ✓';
-            setTimeout(() => { exportBtn.textContent = 'Экспорт'; }, 1500);
+            exportBtn.textContent = isPanelRu() ? 'Сохранено ✓' : 'Saved ✓';
+            setTimeout(() => { exportBtn.textContent = isPanelRu() ? 'Экспорт' : 'Export'; }, 1500);
         } catch {}
     });
 
@@ -1196,8 +1272,9 @@ function buildSettingsPanel() {
         const reader = new FileReader();
         reader.onload = () => {
             const res = importAgySettingsJson(String(reader.result || ''));
-            importBtn.textContent = res.ok ? 'Загружено ✓' : 'Ошибка JSON';
-            setTimeout(() => { importBtn.textContent = 'Импорт'; }, 1800);
+            const ru = isPanelRu();
+            importBtn.textContent = res.ok ? (ru ? 'Загружено ✓' : 'Loaded ✓') : (ru ? 'Ошибка JSON' : 'Invalid JSON');
+            setTimeout(() => { importBtn.textContent = isPanelRu() ? 'Импорт' : 'Import'; }, 1800);
         };
         reader.readAsText(file);
         importInput.value = '';
@@ -1207,8 +1284,8 @@ function buildSettingsPanel() {
     importBtn.type = 'button';
     importBtn.id = 'agy-ru-import-cfg';
     importBtn.className = 'agy-p-io-btn';
-    importBtn.textContent = 'Импорт';
-    importBtn.title = 'Загрузить настройки из JSON';
+    bindPanelText(importBtn, 'Импорт', 'Import');
+    bindPanelAttr(importBtn, 'title', 'Загрузить настройки из JSON', 'Import settings from JSON');
     importBtn.addEventListener('click', (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
@@ -1219,16 +1296,16 @@ function buildSettingsPanel() {
     resetBtn.type = 'button';
     resetBtn.id = 'agy-ru-reset-cfg';
     resetBtn.className = 'agy-p-io-btn agy-p-io-reset';
-    resetBtn.textContent = 'Сброс';
-    resetBtn.title = 'Сбросить все настройки по умолчанию';
+    bindPanelText(resetBtn, 'Сброс', 'Reset');
+    bindPanelAttr(resetBtn, 'title', 'Сбросить все настройки по умолчанию', 'Reset all settings to defaults');
     resetBtn.addEventListener('click', (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
         if (typeof updateAgySettings === 'function' && typeof AGY_DEFAULT_SETTINGS !== 'undefined') {
             updateAgySettings(AGY_DEFAULT_SETTINGS, true);
         }
-        resetBtn.textContent = 'Сброшено ✓';
-        setTimeout(() => { resetBtn.textContent = 'Сброс'; }, 1400);
+        resetBtn.textContent = isPanelRu() ? 'Сброшено ✓' : 'Reset ✓';
+        setTimeout(() => { resetBtn.textContent = isPanelRu() ? 'Сброс' : 'Reset'; }, 1400);
     });
 
     ioRow.appendChild(exportBtn);

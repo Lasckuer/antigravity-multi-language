@@ -231,13 +231,17 @@ function showSecretBanner(findings, targetEl) {
 
     hideSecretBanner();
 
+    const isRu = typeof isEnglishMode === 'function' ? !isEnglishMode() : true;
     const banner = document.createElement('div');
     banner.id = 'antigravity-ru-secret-banner';
     banner.setAttribute('role', 'alert');
+    banner.setAttribute('data-agy-no-translate', '1');
 
     const title = document.createElement('div');
     title.className = 'agy-sec-title';
-    title.textContent = 'Секрет-щит: обнаружены ключи или токены в тексте';
+    title.textContent = isRu
+        ? 'Секрет-щит: обнаружены ключи или токены в тексте'
+        : 'Secret Guard: API keys or tokens detected in prompt';
 
     const list = document.createElement('div');
     list.className = 'agy-sec-list';
@@ -249,7 +253,7 @@ function showSecretBanner(findings, targetEl) {
     const redactBtn = document.createElement('button');
     redactBtn.type = 'button';
     redactBtn.className = 'agy-sec-redact';
-    redactBtn.textContent = 'Маскировать [REDACTED]';
+    redactBtn.textContent = isRu ? 'Маскировать [REDACTED]' : 'Mask [REDACTED]';
     redactBtn.addEventListener('click', (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
@@ -264,7 +268,7 @@ function showSecretBanner(findings, targetEl) {
 
     const dismissBtn = document.createElement('button');
     dismissBtn.type = 'button';
-    dismissBtn.textContent = 'Пропустить';
+    dismissBtn.textContent = isRu ? 'Пропустить' : 'Dismiss';
     dismissBtn.addEventListener('click', (ev) => {
         ev.preventDefault();
         ev.stopPropagation();

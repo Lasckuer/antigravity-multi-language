@@ -31,7 +31,7 @@ Neural Matrix · Optical Prism & 5 Themes · Ambient FX · Secret Guard · Priva
 ---
 
 > [!NOTE]
-> **Using Antigravity in English?** Everything works seamlessly with the native English UI! After installation, just click the **`RU`** pill once (or press **`Alt+Shift+L`**) to switch to **`EN`** mode — your choice is saved across restarts, while all wallpapers, themes, visual effects, Secret Guard, Privacy Curtain, and chat tools stay active.
+> **Using Antigravity in English?** Everything — including the entire 5-tab settings panel, wallpaper/theme/FX cards, Secret Guard, and Privacy Curtain — automatically switches to **English**! After installation, just click the **`RU`** pill once (or press **`Alt+Shift+L`**) to switch to **`EN`** mode; your choice is saved across restarts.
 
 ---
 
@@ -62,7 +62,7 @@ irm https://github.com/Lasckuer/antigravity-ru/releases/latest/download/install.
 curl -fsSL https://github.com/Lasckuer/antigravity-ru/releases/latest/download/install.sh | bash
 ```
 
-*(You can pin a specific release tag: `install.ps1 -Tag v1.7.2` or `install.sh --tag v1.7.2`. Press **`Alt+Shift+L`** once after launch to keep Antigravity's native **English** interface while enjoying all visual & security features.)*
+*(You can pin a specific release tag: `install.ps1 -Tag v1.7.3` or `install.sh --tag v1.7.3`. Press **`Alt+Shift+L`** once after launch to switch both Antigravity and the settings panel to **English**.)*
 
 > [!TIP]
 > **Enjoying the visuals and tools?** Drop a ⭐ **Star** at the top right of the repo — it helps others discover the project and motivates new updates!  
