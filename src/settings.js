@@ -28,6 +28,12 @@ const AGY_DEFAULT_SETTINGS = Object.freeze({
     promptTokens: true,
     commandShield: true,
     privacyCurtain: false,
+    sidebarBeam: true,
+    timeOfDayTheme: false,
+    chatBookmarks: true,
+    ruSearch: true,
+    liveTranslate: true,
+    sessionStats: true,
     autoHidePill: false,
     autoCheckUpdates: true
 });
@@ -161,6 +167,12 @@ function sanitizeAgySettings(raw) {
         promptTokens: src.promptTokens === undefined ? true : Boolean(src.promptTokens),
         commandShield: src.commandShield === undefined ? true : Boolean(src.commandShield),
         privacyCurtain: Boolean(src.privacyCurtain),
+        sidebarBeam: src.sidebarBeam === undefined ? true : Boolean(src.sidebarBeam),
+        timeOfDayTheme: Boolean(src.timeOfDayTheme),
+        chatBookmarks: src.chatBookmarks === undefined ? true : Boolean(src.chatBookmarks),
+        ruSearch: src.ruSearch === undefined ? true : Boolean(src.ruSearch),
+        liveTranslate: src.liveTranslate === undefined ? true : Boolean(src.liveTranslate),
+        sessionStats: src.sessionStats === undefined ? true : Boolean(src.sessionStats),
         autoHidePill: Boolean(src.autoHidePill),
         autoCheckUpdates: src.autoCheckUpdates === undefined ? true : Boolean(src.autoCheckUpdates)
     };
@@ -224,6 +236,21 @@ function updateAgySettings(patch, persist = true) {
     }
     if (typeof syncPrivacyShieldState === 'function') {
         syncPrivacyShieldState(currentAgySettings.commandShield !== false, Boolean(currentAgySettings.privacyCurtain));
+    }
+    if (typeof syncSidebarPulseState === 'function') {
+        syncSidebarPulseState(currentAgySettings.sidebarBeam !== false);
+    }
+    if (typeof syncChatToolsState === 'function') {
+        syncChatToolsState(currentAgySettings.chatBookmarks !== false);
+    }
+    if (typeof syncRuSearchState === 'function') {
+        syncRuSearchState(currentAgySettings.ruSearch !== false);
+    }
+    if (typeof syncLiveTranslateState === 'function') {
+        syncLiveTranslateState(currentAgySettings.liveTranslate !== false);
+    }
+    if (typeof syncSessionStatsState === 'function') {
+        syncSessionStatsState(currentAgySettings.sessionStats !== false);
     }
     if (typeof syncSettingsPanelUi === 'function') {
         syncSettingsPanelUi();

@@ -87,6 +87,12 @@ function createSandboxWindow(initialLang, sharedNativeMap, sharedCookieJar) {
                 if (child && child.id) elementsById.set(child.id, child);
                 return child;
             },
+            removeChild(child) {
+                const idx = this.childNodes.indexOf(child);
+                if (idx >= 0) this.childNodes.splice(idx, 1);
+                if (child && child.id) elementsById.delete(child.id);
+                return child;
+            },
             insertBefore(child, ref) {
                 const idx = this.childNodes.indexOf(ref);
                 if (idx >= 0) this.childNodes.splice(idx, 0, child);
@@ -681,6 +687,12 @@ test('settings & language persist across IDE restarts with new random localhost 
         promptTokens: true,
         commandShield: true,
         privacyCurtain: false,
+        sidebarBeam: true,
+        timeOfDayTheme: false,
+        chatBookmarks: true,
+        ruSearch: true,
+        liveTranslate: true,
+        sessionStats: true,
         autoHidePill: false,
         autoCheckUpdates: true
     };
@@ -1087,6 +1099,172 @@ test('AI Command Shield & Smart Privacy Curtain (Alt+Shift+H): detection, zero f
     assert.strictEqual(privEl.getAttribute('data-agy-privacy-blur'), null);
 });
 
+test('Sidebar Running Beam, Taskbar Unread (N) Badge & Time-of-Day Atmosphere', () => {
+    const s = createSandboxWindow();
+    s.document.title = 'Antigravity';
+    const sb = s.__antigravity_ru_sidebar;
+    const fx = s.__antigravity_ru_fx;
+    assert.ok(sb && fx, 'sidebar & fx APIs should be exported');
+
+    // Time-of-day palette mapping across 24h cycle
+    assert.strictEqual(fx.resolveTimeOfDayPalette(8).period, 'morning');
+    assert.strictEqual(fx.resolveTimeOfDayPalette(8).accent, 'cyan');
+    assert.strictEqual(fx.resolveTimeOfDayPalette(14).period, 'day');
+    assert.strictEqual(fx.resolveTimeOfDayPalette(20).theme, 'warm-night');
+    assert.strictEqual(fx.resolveTimeOfDayPalette(2).theme, 'midnight-nebula');
+
+    // Sidebar beam classifies running & attention rows and tracks background completion -> (1) title
+    const aside = s.document.createElement('ASIDE');
+    const rowRun = s.document.createElement('A');
+    rowRun.setAttribute('data-conversation-id', 'conv-bg-1');
+    rowRun.setAttribute('data-status', 'running');
+    rowRun.textContent = 'Refactor API';
+    const rowAttn = s.document.createElement('A');
+    rowAttn.setAttribute('data-conversation-id', 'conv-bg-2');
+    rowAttn.textContent = 'Needs attention: deploy';
+    aside.appendChild(rowRun);
+    aside.appendChild(rowAttn);
+    aside.querySelectorAll = () => [rowRun, rowAttn];
+    const origQSA = s.document.querySelectorAll;
+    s.document.querySelectorAll = (sel) => (sel.includes('aside') ? [aside] : []);
+
+    try {
+        sb.scan();
+        assert.strictEqual(rowRun.getAttribute('data-agy-sidebar-beam'), 'running');
+        assert.strictEqual(rowAttn.getAttribute('data-agy-sidebar-beam'), 'attention');
+
+        // Background chat finishes -> unread count increments and document.title shows (1)
+        rowRun.setAttribute('data-status', 'idle');
+        sb.scan();
+        assert.strictEqual(sb.getUnreadCount(), 1);
+        assert.strictEqual(s.document.title, '(1) Antigravity');
+        assert.strictEqual(rowRun.getAttribute('data-agy-sidebar-unread'), '1');
+
+        sb.clearUnread();
+        assert.strictEqual(s.document.title, 'Antigravity');
+    } finally {
+        s.document.querySelectorAll = origQSA;
+    }
+});
+
+test('Local Chat Bookmarks (🔖) & 1-Click Markdown (.md) Export', () => {
+    const s = createSandboxWindow();
+    const chat = s.__antigravity_ru_chat;
+    assert.ok(chat, 'chat tools API should be exported');
+
+    const uMsg = s.document.createElement('DIV');
+    uMsg.setAttribute('data-testid', 'user-message-content');
+    uMsg.appendChild({ nodeType: 3, nodeValue: 'Explain JWT refresh rotation' });
+
+    const aMsg = s.document.createElement('DIV');
+    aMsg.setAttribute('data-testid', 'agent-response');
+    aMsg.appendChild({ nodeType: 3, nodeValue: 'Use short-lived access tokens:' });
+    const pre = s.document.createElement('PRE');
+    const code = s.document.createElement('CODE');
+    code.className = 'language-js';
+    code.appendChild({ nodeType: 3, nodeValue: 'const ttl = 900;' });
+    pre.appendChild(code);
+    aMsg.appendChild(pre);
+
+    const origQSA = s.document.querySelectorAll;
+    s.document.querySelectorAll = (sel) => (sel.includes('user-message-content') ? [uMsg, aMsg] : []);
+
+    try {
+        chat.sync();
+        assert.strictEqual(chat.toggleBookmark(aMsg, 'agent', 1), true);
+        assert.strictEqual(chat.getBookmarks().length, 1);
+        const fab = s.__elementsById.get('antigravity-ru-bm-fab');
+        assert.strictEqual(fab.textContent, '🔖 1');
+
+        let scrolled = false;
+        aMsg.scrollIntoView = () => { scrolled = true; };
+        const jumped = chat.jumpToBookmark(chat.getBookmarks()[0].id);
+        assert.strictEqual(jumped, aMsg);
+        assert.strictEqual(scrolled, true);
+
+        const exp = chat.exportMarkdown();
+        assert.strictEqual(exp.messageCount, 2);
+        assert.ok(exp.markdown.includes('Explain JWT refresh rotation'));
+        assert.ok(exp.markdown.includes('```js\nconst ttl = 900;\n```'));
+
+        assert.strictEqual(chat.toggleBookmark(aMsg, 'agent', 1), false);
+        assert.strictEqual(chat.getBookmarks().length, 0);
+    } finally {
+        s.document.querySelectorAll = origQSA;
+    }
+});
+
+test('Reverse RU->EN Search & Alt+Shift+Click Live Point Translation Editor', () => {
+    const s = createSandboxWindow();
+    const rs = s.__antigravity_ru_search;
+    const ld = s.__antigravity_ru_live_dict;
+    assert.ok(rs && ld, 'ru-search and live-dict APIs should be exported');
+
+    // Reverse RU -> EN search returns curated & dictionary hits
+    const themeHits = rs.query('тема', 4);
+    assert.ok(themeHits.length > 0 && themeHits[0].en === 'theme');
+    const fontHits = rs.query('шрифт', 4);
+    assert.ok(fontHits.some((h) => h.en === 'font'));
+    assert.strictEqual(rs.query('theme', 4).length, 0, 'Latin input must not trigger RU->EN bar');
+
+    const searchInput = s.document.createElement('INPUT');
+    searchInput.type = 'search';
+    searchInput.value = 'терминал';
+    rs.apply(searchInput, 'terminal');
+    assert.strictEqual(searchInput.value, 'terminal');
+
+    // Alt+Shift+Click Live Translate sets, persists, applies to __antigravity_translate_string, and resets cleanly
+    assert.strictEqual(s.__antigravity_translate_string('Hyperdrive Core'), 'Hyperdrive Core');
+    assert.strictEqual(ld.set('Hyperdrive Core', 'Гипердвигатель'), true);
+    assert.strictEqual(s.__antigravity_translate_string('Hyperdrive Core'), 'Гипердвигатель');
+    assert.strictEqual(ld.getCount(), 1);
+    assert.strictEqual(ld.remove('Hyperdrive Core'), true);
+    assert.strictEqual(s.__antigravity_translate_string('Hyperdrive Core'), 'Hyperdrive Core');
+    assert.strictEqual(ld.getCount(), 0);
+});
+
+test('Real Session Telemetry UI (0 CDP) renders tok/s, cache hit %, latency & switches RU<->EN', () => {
+    const s = createSandboxWindow();
+    const tel = s.__antigravity_ru_telemetry;
+    assert.ok(tel, 'session telemetry API should be exported');
+
+    tel.setData({
+        ok: true,
+        convId: '11111111-2222-3333-4444-555555555555',
+        updatedAtMs: Date.now(),
+        last: {
+            inputTokens: 9000,
+            cacheReadTokens: 391000,
+            outputTokens: 640,
+            contextTokens: 400000,
+            cacheHitPct: 97.8,
+            durationSec: 4.0,
+            tokPerSec: 160,
+            toolCalls: 2
+        },
+        session: {
+            turns: 12,
+            inputTokens: 95000,
+            cacheReadTokens: 4100000,
+            outputTokens: 7800,
+            toolCalls: 19,
+            avgCacheHitPct: 97.7,
+            avgTokPerSec: 145
+        }
+    });
+
+    const pill = s.__elementsById.get('antigravity-ru-stats-pill');
+    const pillTxt = () => s.__elementsById.get('agy-ru-stats-text').textContent;
+    assert.ok(pill, 'telemetry pill should mount');
+    assert.strictEqual(pill.hasAttribute('hidden'), false);
+    assert.ok(pillTxt().includes('160 tok/s'));
+    assert.ok(pillTxt().includes('Кэш 97.8%'));
+
+    s.__antigravity_set_lang('en');
+    assert.ok(pillTxt().includes('Cache 97.8%'));
+    s.__antigravity_set_lang('ru');
+});
+
 test('all CLI scripts have valid JS syntax', () => {
     for (const script of ['build.cjs', 'lint-dict.cjs', 'patcher.cjs', 'launch.cjs', 'update.cjs']) {
         const code = fs.readFileSync(path.join(__dirname, script), 'utf8');
@@ -1108,6 +1286,7 @@ async function runAsyncTests() {
         assert.ok(ipcCode.includes('Start-Process'), 'Windows updater IPC should break out of Antigravity process tree');
         assert.ok(ipcCode.includes('-PassThru'), 'Windows updater IPC should verify spawned updater PID via Start-Process -PassThru');
         assert.ok(ipcCode.includes("execFile('powershell.exe'"), 'Windows updater IPC must use execFile (never detached:true on powershell.exe)');
+        assert.ok(ipcCode.includes('antigravity-ru:session-stats'), 'IPC block should expose read-only transcript session-stats handler');
         const patcherSrc = fs.readFileSync(path.join(__dirname, 'patcher.cjs'), 'utf8');
         assert.strictEqual(patcherSrc.includes("'/T', '/F'"), false, 'stopAntigravity must never pass /T to taskkill (would kill updater tree)');
 

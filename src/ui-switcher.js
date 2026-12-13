@@ -57,6 +57,12 @@ function applyLanguageMode(nextLang, persist) {
     if (typeof inspectPromptTokenTarget === 'function' && typeof agyTokenMeterState !== 'undefined' && agyTokenMeterState.activeInput) {
         inspectPromptTokenTarget(agyTokenMeterState.activeInput);
     }
+    if (typeof syncBookmarkUi === 'function') {
+        syncBookmarkUi();
+    }
+    if (typeof renderSessionStatsUi === 'function') {
+        renderSessionStatsUi();
+    }
 
     updateLangSwitcherPill();
     syncSettingsPanelUi();
@@ -419,6 +425,12 @@ function syncSettingsPanelUi() {
     syncToggle('agy-ru-opt-tokens', cfg.promptTokens !== false);
     syncToggle('agy-ru-opt-cmdshield', cfg.commandShield !== false);
     syncToggle('agy-ru-opt-privacy', Boolean(cfg.privacyCurtain));
+    syncToggle('agy-ru-opt-sidebarbeam', cfg.sidebarBeam !== false);
+    syncToggle('agy-ru-opt-tod', Boolean(cfg.timeOfDayTheme));
+    syncToggle('agy-ru-opt-bookmarks', cfg.chatBookmarks !== false);
+    syncToggle('agy-ru-opt-rusearch', cfg.ruSearch !== false);
+    syncToggle('agy-ru-opt-livetr', cfg.liveTranslate !== false);
+    syncToggle('agy-ru-opt-stats', cfg.sessionStats !== false);
     syncToggle('agy-ru-opt-autohide', Boolean(cfg.autoHidePill));
 
     const curTheme = cfg.theme || 'default';
@@ -727,6 +739,26 @@ function buildSettingsPanel() {
 
     addSwitchRow(
         langPane,
+        'agy-ru-opt-rusearch',
+        'Обратный RU → EN поиск',
+        'Подсказки английских ключей в Настройках и палитре',
+        () => updateAgySettings({ ruSearch: getAgySettings().ruSearch === false }, true),
+        'Reverse RU → EN search',
+        'English query chips when typing Cyrillic in Settings'
+    );
+
+    addSwitchRow(
+        langPane,
+        'agy-ru-opt-livetr',
+        'Свой перевод (Alt+Shift+Click)',
+        'Клик по любой фразе в UI для правки на лету',
+        () => updateAgySettings({ liveTranslate: getAgySettings().liveTranslate === false }, true),
+        'Live edit (Alt+Shift+Click)',
+        'Click any UI phrase to customize its translation live'
+    );
+
+    addSwitchRow(
+        langPane,
         'agy-ru-opt-autoupdate',
         'Автопроверка обновлений',
         'Проверять новые релизы на GitHub раз в 30 мин',
@@ -1001,6 +1033,16 @@ function buildSettingsPanel() {
     accentRow.appendChild(swatchWrap);
     bgPane.appendChild(accentRow);
 
+    addSwitchRow(
+        bgPane,
+        'agy-ru-opt-tod',
+        'Атмосфера по времени суток',
+        'Авто-подбор темы и акцента: утро / день / вечер / ночь',
+        () => updateAgySettings({ timeOfDayTheme: !getAgySettings().timeOfDayTheme }, true),
+        'Time-of-day atmosphere',
+        'Auto-shift theme & accent for morning / day / evening / night'
+    );
+
     // --- Tab 3: Эффекты / Effects ---
     const visualPane = panes.visual.inner;
 
@@ -1083,6 +1125,16 @@ function buildSettingsPanel() {
     intensityRow.appendChild(intensityLbl);
     intensityRow.appendChild(intensitySeg);
     visualPane.appendChild(intensityRow);
+
+    addSwitchRow(
+        visualPane,
+        'agy-ru-opt-sidebarbeam',
+        'Луч активных чатов и (N)',
+        'Подсветка работающих чатов слева + счётчик в панели задач',
+        () => updateAgySettings({ sidebarBeam: getAgySettings().sidebarBeam === false }, true),
+        'Sidebar beam & (N) badge',
+        'Glow on running sidebar chats + taskbar unread count'
+    );
 
     addSwitchRow(
         visualPane,
@@ -1247,6 +1299,58 @@ function buildSettingsPanel() {
         'Prompt navigation',
         'Alt+↑ / Alt+↓ jump between prompts'
     );
+
+    addSwitchRow(
+        chatPane,
+        'agy-ru-opt-bookmarks',
+        'Закладки в чате (🔖)',
+        'Alt+Shift+B — закреплять важные ответы и прыгать к ним',
+        () => updateAgySettings({ chatBookmarks: getAgySettings().chatBookmarks === false }, true),
+        'Chat bookmarks (🔖)',
+        'Alt+Shift+B — pin key messages and jump in 1 click'
+    );
+
+    addSwitchRow(
+        chatPane,
+        'agy-ru-opt-stats',
+        'Телеметрия сессии (0 CDP)',
+        'Реальная скорость tok/s, время ответа и кэш из логов',
+        () => updateAgySettings({ sessionStats: getAgySettings().sessionStats === false }, true),
+        'Session telemetry (0 CDP)',
+        'Real tok/s, latency & cache hit from read-only logs'
+    );
+
+    const mdExportRow = document.createElement('div');
+    mdExportRow.className = 'agy-p-wp-actions';
+    const mdDlBtn = document.createElement('button');
+    mdDlBtn.type = 'button';
+    mdDlBtn.id = 'agy-ru-export-md';
+    mdDlBtn.className = 'agy-p-io-btn';
+    bindPanelText(mdDlBtn, '↓ Экспорт чата (.md)', '↓ Export chat (.md)');
+    bindPanelAttr(mdDlBtn, 'title', 'Скачать текущий диалог в Markdown (Alt+Shift+M)', 'Download current chat as Markdown (Alt+Shift+M)');
+    mdDlBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (typeof downloadChatMarkdown === 'function') downloadChatMarkdown();
+        mdDlBtn.textContent = isPanelRu() ? 'Скачано ✓' : 'Saved ✓';
+        setTimeout(() => { mdDlBtn.textContent = isPanelRu() ? '↓ Экспорт чата (.md)' : '↓ Export chat (.md)'; }, 1400);
+    });
+    const mdCopyBtn = document.createElement('button');
+    mdCopyBtn.type = 'button';
+    mdCopyBtn.id = 'agy-ru-copy-md';
+    mdCopyBtn.className = 'agy-p-io-btn';
+    bindPanelText(mdCopyBtn, 'Копировать .md', 'Copy .md');
+    bindPanelAttr(mdCopyBtn, 'title', 'Скопировать текущий диалог в буфер обмена (Markdown)', 'Copy current chat to clipboard as Markdown');
+    mdCopyBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (typeof copyChatMarkdown === 'function') copyChatMarkdown();
+        mdCopyBtn.textContent = isPanelRu() ? 'Скопировано ✓' : 'Copied ✓';
+        setTimeout(() => { mdCopyBtn.textContent = isPanelRu() ? 'Копировать .md' : 'Copy .md'; }, 1400);
+    });
+    mdExportRow.appendChild(mdDlBtn);
+    mdExportRow.appendChild(mdCopyBtn);
+    chatPane.appendChild(mdExportRow);
 
     // Persistent footer: JSON backup/restore + Reset defaults
     const ioRow = document.createElement('div');

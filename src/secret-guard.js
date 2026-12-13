@@ -126,8 +126,10 @@ function writeEditableText(el, nextText) {
             } else {
                 el.value = nextText;
             }
-            el.dispatchEvent(new Event('input', { bubbles: true }));
-            el.dispatchEvent(new Event('change', { bubbles: true }));
+            if (typeof el.dispatchEvent === 'function' && typeof Event === 'function') {
+                el.dispatchEvent(new Event('input', { bubbles: true }));
+                el.dispatchEvent(new Event('change', { bubbles: true }));
+            }
             return true;
         }
         if (el.isContentEditable || el.getAttribute('contenteditable') === 'true') {

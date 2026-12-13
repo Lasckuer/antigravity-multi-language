@@ -15,6 +15,11 @@
         if (typeof mountNeuralPulse === 'function') mountNeuralPulse();
         if (typeof mountPromptMeter === 'function') mountPromptMeter();
         if (typeof mountPrivacyShield === 'function') mountPrivacyShield();
+        if (typeof mountSidebarPulse === 'function') mountSidebarPulse();
+        if (typeof mountChatTools === 'function') mountChatTools();
+        if (typeof mountRuSearch === 'function') mountRuSearch();
+        if (typeof mountLiveTranslate === 'function') mountLiveTranslate();
+        if (typeof mountSessionStats === 'function') mountSessionStats();
         if (typeof mountDevCollector === 'function') mountDevCollector();
         if (!isEnglishMode()) {
             translateTree(document.body);

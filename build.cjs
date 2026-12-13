@@ -42,6 +42,11 @@ const MODULES = [
     'neural-pulse.js',
     'prompt-meter.js',
     'privacy-shield.js',
+    'sidebar-pulse.js',
+    'chat-tools.js',
+    'ru-search.js',
+    'live-translate.js',
+    'session-stats.js',
     'ui-switcher.js',
     'dev-collector.js',
     'boot.js'

@@ -6,7 +6,7 @@
 
 **Live optical wallpapers, dark glass themes, ambient FX, Secret Guard & privacy tools for Google Antigravity 2.0**
 
-Neural Matrix · Optical Prism & 5 Themes · Ambient FX · Secret Guard · Privacy Curtain (`Alt+Shift+H`) · AI Command Shield · Prompt Token Meter · Optional RU/EN Localization
+Neural Matrix · Real Telemetry (`0 CDP`) · Bookmarks (`🔖`) & `.md` Export · Sidebar Beam · Privacy Curtain (`Alt+Shift+H`) · Secret Guard · Full EN/RU UI
 
 **🇬🇧 English** · [**🇷🇺 Русский**](./README.md)
 
@@ -83,7 +83,7 @@ irm https://github.com/Lasckuer/antigravity-ru/releases/latest/download/install.
 curl -fsSL https://github.com/Lasckuer/antigravity-ru/releases/latest/download/install.sh | bash
 ```
 
-*(You can pin a specific release tag: `install.ps1 -Tag v1.7.5` or `install.sh --tag v1.7.5`. Press **`Alt+Shift+L`** once after launch to switch both Antigravity and the settings panel to **English**.)*
+*(You can pin a specific release tag: `install.ps1 -Tag v1.8.0` or `install.sh --tag v1.8.0`. Press **`Alt+Shift+L`** once after launch to switch both Antigravity and the settings panel to **English**.)*
 
 > [!TIP]
 > **Enjoying the visuals and tools?** Drop a ⭐ **Star** at the top right of the repo — it helps others discover the project and motivates new updates!  
@@ -99,14 +99,16 @@ curl -fsSL https://github.com/Lasckuer/antigravity-ru/releases/latest/download/i
   - **3 Procedural Live Backdrops** — **Liquid Prism**, **Deep Nebula**, and **Synth Grid**, automatically tinted to your chosen accent color;
   - **Custom Local Wallpapers** — load any local **PNG / JPG / WebP / GIF / MP4 / WebM** directly from disk (0 network), with adjustable opacity (`20%`–`65%`) and blur (`0px`–`18px`) persisted across restarts.
 - **Themes, Accents & Ambient FX (100% local, respects `prefers-reduced-motion`):**
-  - **5 Dark Glass Themes** (`Default`, `Obsidian Glass`, `Midnight Nebula`, `Emerald Dark`, `Warm Night`) + **6 Accent Palettes** (`Blue`, `Violet`, `Emerald`, `Amber`, `Rose`, `Cyan`) in 1 click;
+  - **5 Dark Glass Themes** (`Default`, `Obsidian Glass`, `Midnight Nebula`, `Emerald Dark`, `Warm Night`), **6 Accent Palettes**, and optional **Time-of-Day Atmosphere** (automatically shifts theme & accent for morning / day / evening / night);
   - **5 Ambient Atmosphere Scenes** — **Fireflies**, **Stardust**, **Constellation** (interactive cursor threads), **Petals**, and **Aurora** with 3 intensity levels (`Subtle` / `Medium` / `Vivid`);
-  - **Micro-Effects** — rotating **Prism Composer Aura** around the chat input card, **Cursor Glow** trail with click ripples, and **Typing Sparks**.
+  - **Micro-Effects & Sidebar Beam** — **Sidebar Running Beam + Taskbar `(N)` Unread Badge** (amber pulse when awaiting approval), rotating **Prism Composer Aura**, **Cursor Glow**, and **Typing Sparks**.
 - **Local Security & Privacy Tools (100% offline):**
   - **Secret Guard** — scans chat prompts in real time on input/paste for leaked Google/OpenAI/GitHub/AWS/Slack/Telegram keys, JWTs, PEM private keys, and DB URL passwords, masking them to `[REDACTED]` in 1 click before sending;
   - **Smart Privacy Curtain (`Alt+Shift+H`)** — selectively frosted-blurs OS usernames in file paths, emails, non-loopback IPv4 addresses (keeping `127.0.0.1` readable), `.env` secret values, and tokens using native **`CSS.highlights`** without mutating React DOM — built for screen sharing, calls, and screenshots;
   - **AI Command Shield** — scans agent code blocks locally and flags risky commands (`rm -rf /`, `curl | bash`, `irm | iex`, `DROP TABLE`, `DELETE` without `WHERE`, `git push --force`, `chmod 777`, hidden Trojan Bidi Unicode) before you run them, while leaving safe commands (`git push --force-with-lease`, `rm -rf /tmp/...`) untouched.
-- **Chat Productivity & Workbench UX:**
+- **Chat Productivity, Telemetry & Workbench UX (`0` CDP ports):**
+  - **Real Session Telemetry (`0` CDP)** — read-only IPC reader for Antigravity's local `transcript.jsonl` showing real server-side throughput (`tok/s`), response time, cache hit %, real context size, and session totals;
+  - **Local Chat Bookmarks (`🔖`, `Alt+Shift+B`) & 1-Click Markdown Export (`Alt+Shift+M`)** — hover any message to pin a bookmark with 1-click jump, and download or copy the full conversation as clean `.md`;
   - **Prompt Token Meter & 1-Click Log Compressor** — live local token estimator floating neatly above the chat composer (`% of 128K` tooltip), plus an automatic **`Trim −XX%`** button when pasting noisy logs (strips ANSI escape codes and collapses repeated lines into `[×N]`);
   - **Prompt Navigation (`Alt+↑` / `Alt+↓`)** — smooth jump and highlight between your prompts in long sessions;
   - **Sticky Long Code-Block Folding** (blocks `>= 48` lines) without clipping content;
@@ -125,6 +127,9 @@ curl -fsSL https://github.com/Lasckuer/antigravity-ru/releases/latest/download/i
 | Switch **`EN` ↔ `RU`** mode (keep native English UI) | **`Alt+Shift+L`** or left-click the `EN` / `RU` pill |
 | Open settings panel | Click **`⚙`** or right-click the pill (`Esc` to close) |
 | Toggle **Smart Privacy Curtain** | **`Alt+Shift+H`** |
+| Open **Chat Bookmarks (`🔖`)** | **`Alt+Shift+B`** |
+| Export current chat to **Markdown (`.md`)** | **`Alt+Shift+M`** |
+| Edit any UI translation live | **`Alt+Shift+Click`** |
 | Jump to previous / next prompt | **`Alt+↑`** / **`Alt+↓`** |
 
 ---

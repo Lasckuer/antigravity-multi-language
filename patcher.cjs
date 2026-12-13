@@ -238,6 +238,169 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
             await __agElectron.shell.openExternal(safeUrl);
             return { ok: true };
         });
+
+        // Read-only local transcript.jsonl telemetry (zero CDP ports, zero daemons, strict UUID allowlist)
+        const __agOs = require('os');
+        const __AG_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        let __agBrainDirCache = { scannedAt: 0, newest: null };
+        let __agStatsFileCache = { filePath: '', mtimeMs: 0, size: 0, stats: null };
+
+        const __agParseTranscriptStats = (jsonlText, convId, updatedAtMs) => {
+            const lines = String(jsonlText || '').split(/\\r?\\n/);
+            let prevTs = 0;
+            let totalTurns = 0;
+            let totalIn = 0;
+            let totalCache = 0;
+            let totalOut = 0;
+            let totalTools = 0;
+            let tpsSum = 0;
+            let tpsCount = 0;
+            let lastTurn = null;
+
+            for (let i = 0; i < lines.length; i++) {
+                const raw = lines[i].trim();
+                if (!raw || raw[0] !== '{') continue;
+                let obj;
+                try { obj = JSON.parse(raw); } catch { continue; }
+                const ts = obj.created_at ? Date.parse(obj.created_at) : 0;
+                if (obj.type === 'PLANNER_RESPONSE') {
+                    const inTok = Number(obj.input_tokens) || 0;
+                    const cacheTok = Number(obj.cache_read_tokens) || 0;
+                    const outTok = Number(obj.output_tokens) || 0;
+                    const tools = Array.isArray(obj.tool_calls) ? obj.tool_calls.length : 0;
+                    const ctxTok = inTok + cacheTok;
+                    const cachePct = ctxTok > 0 ? Math.round((cacheTok / ctxTok) * 1000) / 10 : 0;
+                    let durSec = 0;
+                    let tps = 0;
+                    if (ts > 0 && prevTs > 0 && ts >= prevTs) {
+                        const diffSec = (ts - prevTs) / 1000;
+                        if (diffSec >= 0.4 && diffSec <= 600) {
+                            durSec = Math.round(diffSec * 10) / 10;
+                            if (outTok > 0) {
+                                tps = Math.round((outTok / diffSec) * 10) / 10;
+                                tpsSum += tps;
+                                tpsCount++;
+                            }
+                        }
+                    }
+                    totalTurns++;
+                    totalIn += inTok;
+                    totalCache += cacheTok;
+                    totalOut += outTok;
+                    totalTools += tools;
+                    lastTurn = {
+                        inputTokens: inTok,
+                        cacheReadTokens: cacheTok,
+                        outputTokens: outTok,
+                        contextTokens: ctxTok,
+                        cacheHitPct: cachePct,
+                        durationSec: durSec,
+                        tokPerSec: tps,
+                        toolCalls: tools,
+                        createdAt: obj.created_at || ''
+                    };
+                }
+                if (ts > 0) prevTs = ts;
+            }
+            if (!lastTurn) return null;
+            const totalCtx = totalIn + totalCache;
+            return {
+                ok: true,
+                convId,
+                updatedAtMs,
+                last: lastTurn,
+                session: {
+                    turns: totalTurns,
+                    inputTokens: totalIn,
+                    cacheReadTokens: totalCache,
+                    outputTokens: totalOut,
+                    toolCalls: totalTools,
+                    avgCacheHitPct: totalCtx > 0 ? Math.round((totalCache / totalCtx) * 1000) / 10 : 0,
+                    avgTokPerSec: tpsCount > 0 ? Math.round((tpsSum / tpsCount) * 10) / 10 : 0
+                }
+            };
+        };
+
+        __agElectron.ipcMain.handle('antigravity-ru:session-stats', async (_ev, opts) => {
+            try {
+                const brainDir = __agPath.join(__agOs.homedir(), '.gemini', 'antigravity', 'brain');
+                if (!__agFs.existsSync(brainDir)) return { ok: false, reason: 'no-brain-dir' };
+
+                const reqId = opts && typeof opts.convId === 'string' ? opts.convId.trim() : '';
+                let targetId = '';
+                let targetPath = '';
+
+                if (__AG_UUID_RE.test(reqId)) {
+                    const cand = __agPath.join(brainDir, reqId, '.system_generated', 'logs', 'transcript.jsonl');
+                    if (__agFs.existsSync(cand)) {
+                        targetId = reqId;
+                        targetPath = cand;
+                    }
+                }
+
+                if (!targetPath) {
+                    const now = Date.now();
+                    if (__agBrainDirCache.newest && (now - __agBrainDirCache.scannedAt) < 3000) {
+                        targetId = __agBrainDirCache.newest.id;
+                        targetPath = __agBrainDirCache.newest.filePath;
+                    } else {
+                        const entries = __agFs.readdirSync(brainDir);
+                        let best = null;
+                        for (let i = 0; i < entries.length; i++) {
+                            const id = entries[i];
+                            if (!__AG_UUID_RE.test(id)) continue;
+                            const fp = __agPath.join(brainDir, id, '.system_generated', 'logs', 'transcript.jsonl');
+                            try {
+                                const st = __agFs.statSync(fp);
+                                if (!best || st.mtimeMs > best.mtimeMs) {
+                                    best = { id, filePath: fp, mtimeMs: st.mtimeMs };
+                                }
+                            } catch {}
+                        }
+                        __agBrainDirCache = { scannedAt: now, newest: best };
+                        if (best) {
+                            targetId = best.id;
+                            targetPath = best.filePath;
+                        }
+                    }
+                }
+
+                if (!targetPath) return { ok: false, reason: 'no-transcript' };
+                const st = __agFs.statSync(targetPath);
+                if (
+                    __agStatsFileCache.filePath === targetPath &&
+                    __agStatsFileCache.mtimeMs === st.mtimeMs &&
+                    __agStatsFileCache.size === st.size &&
+                    __agStatsFileCache.stats
+                ) {
+                    return __agStatsFileCache.stats;
+                }
+
+                const maxTail = 512 * 1024;
+                let text = '';
+                if (st.size <= maxTail) {
+                    text = __agFs.readFileSync(targetPath, 'utf8');
+                } else {
+                    const fd = __agFs.openSync(targetPath, 'r');
+                    try {
+                        const buf = Buffer.alloc(maxTail);
+                        __agFs.readSync(fd, buf, 0, maxTail, st.size - maxTail);
+                        text = buf.toString('utf8');
+                        const nl = text.indexOf('\\n');
+                        if (nl >= 0) text = text.slice(nl + 1);
+                    } finally {
+                        __agFs.closeSync(fd);
+                    }
+                }
+
+                const parsed = __agParseTranscriptStats(text, targetId, st.mtimeMs);
+                if (!parsed) return { ok: false, reason: 'no-planner-steps' };
+                __agStatsFileCache = { filePath: targetPath, mtimeMs: st.mtimeMs, size: st.size, stats: parsed };
+                return parsed;
+            } catch (err) {
+                return { ok: false, error: (err && err.message) || 'Read error' };
+            }
+        });
     } catch (err) {
         console.error('[antigravity-ru] Updater IPC init error:', err);
     }
@@ -789,7 +952,7 @@ if (!window.__antigravity_ru_initialized) {
     window.__antigravity_ru_initialized = true;
     try {
         // Strictly allowlisted persistent storage bridge (Electron app_storage.json — survives random localhost ports)
-        const __AG_RU_STORAGE_KEYS = ['antigravity_ru_lang', 'antigravity_ru_settings_v1', 'antigravity_ru_wallpaper_v1'];
+        const __AG_RU_STORAGE_KEYS = ['antigravity_ru_lang', 'antigravity_ru_settings_v1', 'antigravity_ru_wallpaper_v1', 'antigravity_ru_bookmarks_v1', 'antigravity_ru_custom_dict_v1'];
         window.__antigravity_ru_storage = {
             getItemSync: (key) => {
                 if (!__AG_RU_STORAGE_KEYS.includes(key)) return null;
@@ -814,6 +977,10 @@ if (!window.__antigravity_ru_initialized) {
             check: (opts) => electron_1.ipcRenderer.invoke('antigravity-ru:check-update', { force: Boolean(opts && opts.force) }),
             install: (tag) => electron_1.ipcRenderer.invoke('antigravity-ru:install-update', { tag: typeof tag === 'string' ? tag : '' }),
             openRelease: (url) => electron_1.ipcRenderer.invoke('antigravity-ru:open-release', { url: typeof url === 'string' ? url : '' })
+        };
+        // Strictly read-only local transcript.jsonl telemetry bridge (zero CDP ports, zero daemons)
+        window.__antigravity_ru_stats = {
+            read: (convId) => electron_1.ipcRenderer.invoke('antigravity-ru:session-stats', { convId: typeof convId === 'string' ? convId : '' })
         };
 ${bundleCode}
     } catch (e) {

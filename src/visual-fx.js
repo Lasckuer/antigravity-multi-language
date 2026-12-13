@@ -2352,9 +2352,43 @@ function mountAmbientFx(cfg) {
     }
 }
 
+let agyTodTimer = 0;
+
+function resolveTimeOfDayPalette(hourOverride) {
+    const h = typeof hourOverride === 'number' && Number.isFinite(hourOverride)
+        ? ((Math.floor(hourOverride) % 24) + 24) % 24
+        : new Date().getHours();
+    if (h >= 6 && h < 12) {
+        return { period: 'morning', labelRu: 'Утро', labelEn: 'Morning', theme: 'obsidian-glass', accent: 'cyan' };
+    }
+    if (h >= 12 && h < 18) {
+        return { period: 'day', labelRu: 'День', labelEn: 'Day', theme: 'obsidian-glass', accent: 'blue' };
+    }
+    if (h >= 18 && h < 22) {
+        return { period: 'evening', labelRu: 'Вечер', labelEn: 'Evening', theme: 'warm-night', accent: 'amber' };
+    }
+    return { period: 'night', labelRu: 'Ночь', labelEn: 'Night', theme: 'midnight-nebula', accent: 'violet' };
+}
+
 function applyVisualSuite(settingsOverride) {
     if (typeof document === 'undefined') return;
-    const cfg = settingsOverride || (typeof getAgySettings === 'function' ? getAgySettings() : {});
+    const rawCfg = settingsOverride || (typeof getAgySettings === 'function' ? getAgySettings() : {});
+    let cfg = rawCfg;
+    if (rawCfg.timeOfDayTheme) {
+        const tod = resolveTimeOfDayPalette();
+        cfg = Object.assign({}, rawCfg, { theme: tod.theme, accent: tod.accent });
+        if (!agyTodTimer && typeof setInterval === 'function') {
+            agyTodTimer = setInterval(() => {
+                if (typeof document !== 'undefined' && document.hidden) return;
+                const cur = typeof getAgySettings === 'function' ? getAgySettings() : null;
+                if (cur && cur.timeOfDayTheme) applyVisualSuite(cur);
+            }, 5 * 60 * 1000);
+            if (agyTodTimer && typeof agyTodTimer.unref === 'function') agyTodTimer.unref();
+        }
+    } else if (agyTodTimer) {
+        clearInterval(agyTodTimer);
+        agyTodTimer = 0;
+    }
     agyFxState.composerGlow = Boolean(cfg.composerGlow);
 
     const css = buildVisualThemeCss(cfg);
@@ -2413,6 +2447,7 @@ if (typeof window !== 'undefined') {
         apply: () => applyVisualSuite(),
         destroy: destroyAmbientFx,
         resolveComposerCard,
+        resolveTimeOfDayPalette,
         setCustomWallpaperFile,
         clearCustomWallpaper,
         getCustomWallpaperMeta: () => readStoredCustomWallpaper(),
