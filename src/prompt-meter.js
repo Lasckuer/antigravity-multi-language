@@ -278,7 +278,7 @@ function positionTokenMeter() {
     const badge = agyTokenMeterState.badgeEl;
     if (!badge || !agyTokenMeterState.enabled) return;
     const input = agyTokenMeterState.activeInput;
-    if (!input || !agyTokenMeterState.lastStats || agyTokenMeterState.lastStats.chars === 0) {
+    if (!input || input.isConnected === false || !agyTokenMeterState.lastStats || agyTokenMeterState.lastStats.chars === 0) {
         badge.setAttribute('data-visible', '0');
         return;
     }
@@ -287,18 +287,20 @@ function positionTokenMeter() {
     const anchor = card || input;
     if (anchor && typeof anchor.getBoundingClientRect === 'function') {
         const r = anchor.getBoundingClientRect();
-        if (r && r.width >= 120 && r.height >= 20) {
-            const rightPx = Math.max(12, Math.round((window.innerWidth || 1440) - r.right + 4));
-            const topPx = Math.max(8, Math.round(r.top - 28));
-            badge.style.right = `${rightPx}px`;
-            badge.style.top = `${topPx}px`;
-            badge.style.bottom = 'auto';
-            badge.setAttribute('data-visible', '1');
+        if (!r || r.width < 120 || r.height < 20) {
+            badge.setAttribute('data-visible', '0');
             return;
         }
+        const rightPx = Math.max(12, Math.round((window.innerWidth || 1440) - r.right + 4));
+        const topPx = Math.max(8, Math.round(r.top - 28));
+        badge.style.right = `${rightPx}px`;
+        badge.style.top = `${topPx}px`;
+        badge.style.bottom = 'auto';
+        badge.setAttribute('data-visible', '1');
+        return;
     }
 
-    // Fallback bottom-right placement above RU pill
+    // Fallback bottom-right placement for headless/mock DOM without getBoundingClientRect
     badge.style.right = '14px';
     badge.style.bottom = '46px';
     badge.style.top = 'auto';
@@ -498,6 +500,8 @@ function syncPromptMeterState(enabled) {
             const t = ev && ev.target;
             if (typeof isChatComposerTarget === 'function' && isChatComposerTarget(t)) {
                 inspectPromptTokenTarget(t);
+            } else if (agyTokenMeterState.badgeEl && t && !(t.closest && t.closest('#antigravity-ru-token-meter'))) {
+                agyTokenMeterState.badgeEl.setAttribute('data-visible', '0');
             }
         }, true);
         if (typeof window !== 'undefined') {

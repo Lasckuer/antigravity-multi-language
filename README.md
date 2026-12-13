@@ -8,8 +8,9 @@
 
 Нейро-матрица · Призма-матрица и 5 тем · Токенометр промпта · Шторка приватности (`Alt+Shift+H`) · Щит команд ИИ · Dev-русский · Секрет-щит
 
-[**Быстрый старт**](#-быстрый-старт-в-1-команду) · [**Возможности**](#-все-возможности) · [**Горячие клавиши**](#-горячие-клавиши) · [**Безопасность**](#-принципы-безопасности) · [**Changelog**](./CHANGELOG.md) · [**Релизы**](https://github.com/Lasckuer/antigravity-ru/releases)
+[**Быстрый старт**](#-быстрый-старт-в-1-команду) · [**Возможности**](#-все-возможности) · [**Горячие клавиши**](#-горячие-клавиши) · [**Безопасность**](#-принципы-безопасности) · [**Changelog**](./CHANGELOG.md) · [**Идеи и вопросы**](https://github.com/Lasckuer/antigravity-ru/issues)
 
+[![GitHub Stars](https://img.shields.io/github/stars/Lasckuer/antigravity-ru?style=flat-square&logo=github&color=eab308)](https://github.com/Lasckuer/antigravity-ru/stargazers)
 [![Mentioned in Awesome Antigravity Plugins](https://img.shields.io/badge/Awesome-Antigravity%20Plugins-6366f1?style=flat-square&logo=google&logoColor=white)](https://github.com/biTQ-m/awesome-antigravity-plugins)
 [![Release](https://img.shields.io/github/v/release/Lasckuer/antigravity-ru?style=flat-square&color=1a73e8)](https://github.com/Lasckuer/antigravity-ru/releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/Lasckuer/antigravity-ru/ci.yml?style=flat-square&label=tests)](https://github.com/Lasckuer/antigravity-ru/actions/workflows/ci.yml)
@@ -54,7 +55,11 @@ irm https://github.com/Lasckuer/antigravity-ru/releases/latest/download/install.
 curl -fsSL https://github.com/Lasckuer/antigravity-ru/releases/latest/download/install.sh | bash
 ```
 
-*(Можно указать конкретную версию: `install.ps1 -Tag v1.7.0` или `install.sh --tag v1.7.0`. На Windows патчер автоматически подключает тихий запуск к существующему ярлыку `Antigravity` в меню Пуск без создания лишних иконок на рабочем столе.)*
+*(Можно указать конкретную версию: `install.ps1 -Tag v1.7.2` или `install.sh --tag v1.7.2`. На Windows патчер автоматически подключает тихий запуск к существующему ярлыку `Antigravity` в меню Пуск без создания лишних иконок на рабочем столе.)*
+
+> [!TIP]
+> **Понравился проект?** Поставьте ⭐ **Star** репозиторию в правом верхнем углу — это лучшая поддержка и мотивация выпускать новые обновления!  
+> Есть вопрос, нашли баг или есть идея для нового функционала? Напишите в [**GitHub Issues**](https://github.com/Lasckuer/antigravity-ru/issues) — с радостью отвечу и рассмотрю предложения.
 
 ---
 
@@ -184,6 +189,15 @@ antigravity-ru/
 - **Zero Telemetry & Minimal Attack Surface**: Zero HTTP ports, zero background daemons, zero `eval`, zero network calls inside the IDE bundle, single dependency (`@electron/asar`), `SHA256SUMS.txt`-verified installers, and clean factory rollback (`npm run unpatch`).
 
 </details>
+
+---
+
+## 💬 Вопросы, идеи и поддержка проекта
+
+Если **Antigravity RU** сделал работу удобнее — **поставьте ⭐ звезду репозиторию**! Это помогает проекту развиваться и делает его заметнее для других пользователей Antigravity.
+
+- 💡 **Предложить новый функционал** или обсудить идею — [создать запрос в Issues](https://github.com/Lasckuer/antigravity-ru/issues/new)
+- ❓ **Задать вопрос или сообщить о баге** — [открыть GitHub Issues](https://github.com/Lasckuer/antigravity-ru/issues)
 
 ---
 

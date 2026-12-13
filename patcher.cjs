@@ -182,13 +182,42 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
             const args = [updateScript];
             if (safeTag) args.push('--tag', safeTag);
             if (isDevRepo) args.push('--allow-git');
-            const child = __agCp.spawn(nodeCmd, args, {
-                cwd: __AG_INSTALL_DIR,
-                detached: true,
-                windowsHide: true,
-                stdio: 'ignore'
-            });
-            child.unref();
+            args.push('--relaunch');
+            let launched = false;
+            if (process.platform === 'win32') {
+                // Break completely out of Antigravity.exe's process tree via Start-Process
+                // so closing Antigravity can never terminate the updater mid-patch.
+                const __agQuoteWinArg = (s) => '"' + String(s).replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1') + '"';
+                try {
+                    const ps = __agCp.spawn('powershell.exe', [
+                        '-NoProfile',
+                        '-NonInteractive',
+                        '-WindowStyle', 'Hidden',
+                        '-Command', 'Start-Process -FilePath $env:AG_UPD_NODE -ArgumentList $env:AG_UPD_ARGSTR -WorkingDirectory $env:AG_UPD_DIR -WindowStyle Hidden'
+                    ], {
+                        cwd: __AG_INSTALL_DIR,
+                        detached: true,
+                        windowsHide: true,
+                        stdio: 'ignore',
+                        env: Object.assign({}, process.env, {
+                            AG_UPD_NODE: nodeCmd,
+                            AG_UPD_ARGSTR: args.map(__agQuoteWinArg).join(' '),
+                            AG_UPD_DIR: __AG_INSTALL_DIR
+                        })
+                    });
+                    ps.unref();
+                    launched = true;
+                } catch {}
+            }
+            if (!launched) {
+                const child = __agCp.spawn(nodeCmd, args, {
+                    cwd: __AG_INSTALL_DIR,
+                    detached: true,
+                    windowsHide: true,
+                    stdio: 'ignore'
+                });
+                child.unref();
+            }
             return { ok: true, started: true, tag: safeTag || 'latest', releaseUrl, viaGit: isDevRepo };
         });
 
@@ -380,11 +409,13 @@ async function stopAntigravity(appBundle, { timeoutMs = 8000 } = {}) {
         await sleepMs(250);
     }
 
-    // Force-close remaining tray/background processes if still alive
+    // Force-close remaining tray/background Antigravity.exe processes if still alive.
+    // IMPORTANT: Never pass /T on Windows — /T kills child process trees, which would
+    // terminate update.cjs / patcher.cjs itself when triggered from inside Antigravity.
     if (isAntigravityRunning(appBundle)) {
         console.log('[patcher] Closing remaining Antigravity background/tray processes...');
         if (isWin) {
-            tryExec('taskkill', ['/IM', 'Antigravity.exe', '/T', '/F']);
+            tryExec('taskkill', ['/IM', 'Antigravity.exe', '/F']);
         } else if (isMac) {
             tryExec('pkill', ['-KILL', '-f', path.join(appBundle, 'Contents', 'MacOS', 'Antigravity')]);
         } else {
@@ -1186,6 +1217,7 @@ async function runPatch(paths, options = {}) {
     const isBuildOnly = options.buildOnly !== undefined ? options.buildOnly : process.argv.includes('--build-only');
     const isForceLive = options.forceLive !== undefined ? options.forceLive : process.argv.includes('--force-live');
     const isRestart = options.restart !== undefined ? options.restart : process.argv.includes('--restart');
+    const isRelaunch = options.relaunch !== undefined ? options.relaunch : process.argv.includes('--relaunch');
     const noShortcut = options.noShortcut !== undefined ? options.noShortcut : process.argv.includes('--no-shortcut');
 
     if (!fs.existsSync(paths.asarPath)) {
@@ -1289,7 +1321,10 @@ async function runPatch(paths, options = {}) {
         }
 
         let relaunched = false;
-        if (isRestart && wasRunning) {
+        if (isRestart && (wasRunning || isRelaunch)) {
+            if (isWin && wasRunning) {
+                await sleepMs(350);
+            }
             try {
                 const cmd = await launchAntigravityDetached(paths.appBundle);
                 console.log(`[patcher] Relaunched Antigravity (${cmd})`);

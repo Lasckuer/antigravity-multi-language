@@ -219,10 +219,16 @@ async function checkAndUpdate(options = {}) {
     const force = Boolean(options.force);
     const allowGit = Boolean(options.allowGit);
     const restart = options.restart !== undefined ? Boolean(options.restart) : true;
+    const relaunch = Boolean(options.relaunch);
     const applyPatch = options.applyPatch !== undefined ? Boolean(options.applyPatch) : true;
     const timeoutMs = typeof options.timeoutMs === 'number' ? options.timeoutMs : 4000;
     const silent = Boolean(options.silent);
-    const log = (msg) => { if (!silent) console.log(`[update] ${msg}`); };
+    const logSink = typeof options.onLog === 'function' ? options.onLog : null;
+    const log = (msg) => {
+        const line = `[update] ${msg}`;
+        if (logSink) { try { logSink(line); } catch {} }
+        if (!silent) console.log(line);
+    };
 
     const currentVer = readLocalVersion(rootDir);
     const isGitRepo = fs.existsSync(path.join(rootDir, '.git'));
@@ -291,6 +297,7 @@ async function checkAndUpdate(options = {}) {
         if (applyPatch) {
             const patchArgs = [path.join(rootDir, 'patcher.cjs')];
             if (restart) patchArgs.push('--restart');
+            if (restart && relaunch) patchArgs.push('--relaunch');
             execFileSync(process.execPath, patchArgs, {
                 cwd: rootDir,
                 windowsHide: true,
@@ -391,6 +398,7 @@ async function checkAndUpdate(options = {}) {
         if (applyPatch) {
             const patchArgs = [path.join(rootDir, 'patcher.cjs')];
             if (restart) patchArgs.push('--restart');
+            if (restart && relaunch) patchArgs.push('--relaunch');
             log(`Applying updated localization ${releaseTag}${restart ? ' (with auto-restart)' : ''}...`);
             execFileSync(process.execPath, patchArgs, {
                 cwd: rootDir,
@@ -411,7 +419,7 @@ async function checkAndUpdate(options = {}) {
 
 async function main() {
     if (process.argv.includes('--help') || process.argv.includes('-h')) {
-        console.log('Usage: node update.cjs [--check] [--tag vX.Y.Z] [--no-restart] [--force]');
+        console.log('Usage: node update.cjs [--check] [--tag vX.Y.Z] [--no-restart] [--relaunch] [--force]');
         return;
     }
     const tagIdx = process.argv.indexOf('--tag');
@@ -420,8 +428,28 @@ async function main() {
     const force = process.argv.includes('--force');
     const allowGit = process.argv.includes('--allow-git');
     const restart = !process.argv.includes('--no-restart');
+    const relaunch = process.argv.includes('--relaunch');
 
-    await checkAndUpdate({ targetTag, checkOnly, force, allowGit, restart, timeoutMs: 8000 });
+    const logFile = path.join(ROOT, 'dist', 'update.log');
+    const writeLog = (line) => {
+        try {
+            fs.mkdirSync(path.dirname(logFile), { recursive: true });
+            fs.appendFileSync(logFile, `${new Date().toISOString()} ${line}\n`, 'utf8');
+        } catch {}
+    };
+    if (!checkOnly) {
+        try {
+            fs.mkdirSync(path.dirname(logFile), { recursive: true });
+            fs.writeFileSync(logFile, `${new Date().toISOString()} [update] Started (${process.argv.slice(2).join(' ') || 'default'})\n`, 'utf8');
+        } catch {}
+    }
+
+    try {
+        await checkAndUpdate({ targetTag, checkOnly, force, allowGit, restart, relaunch, timeoutMs: 8000, onLog: checkOnly ? null : writeLog });
+    } catch (err) {
+        if (!checkOnly) writeLog(`[update] ERROR: ${(err && err.stack) || (err && err.message) || err}`);
+        throw err;
+    }
 }
 
 if (require.main === module) {

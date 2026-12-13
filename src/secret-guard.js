@@ -96,15 +96,14 @@ let secretGuardScanTimer = null;
 
 function isChatComposerTarget(el) {
     if (!el || el.nodeType !== 1) return false;
-    if (el.closest && el.closest('#antigravity-ru-switcher-wrap, #antigravity-ru-panel, #antigravity-ru-collector, #antigravity-ru-secret-banner, #antigravity-ru-pulse-hud, #antigravity-ru-token-meter, #antigravity-ru-privacy-pill, .monaco-editor, .xterm, .terminal-container')) {
+    if (el.tagName === 'INPUT') return false;
+    if (el.closest && el.closest('#antigravity-ru-switcher-wrap, #antigravity-ru-panel, #antigravity-ru-collector, #antigravity-ru-secret-banner, #antigravity-ru-pulse-hud, #antigravity-ru-token-meter, #antigravity-ru-privacy-pill, .monaco-editor, .xterm, .terminal-container, .quick-input-box, [role="dialog"], [role="search"], [role="combobox"]')) {
         return false;
     }
+    const role = (el.getAttribute && el.getAttribute('role')) || '';
+    if (role === 'searchbox' || role === 'combobox') return false;
     if (el.tagName === 'TEXTAREA') return true;
     if (el.isContentEditable || el.getAttribute('contenteditable') === 'true') return true;
-    if (el.tagName === 'INPUT') {
-        const t = (el.type || 'text').toLowerCase();
-        return t === 'text' || t === 'search';
-    }
     return false;
 }
 

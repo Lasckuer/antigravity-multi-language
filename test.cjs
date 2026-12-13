@@ -989,15 +989,27 @@ test('Prompt Token Meter: Cyrillic-aware estimation, log noise compression, live
     assert.ok(comp.text.includes('[×8]'), 'collapsed log should include repeat counter');
     assert.ok(comp.savedPct >= 60, 'compression should save >= 60% tokens');
 
+    // Settings search <input type="search"> and dialog inputs must NEVER trigger the token meter
+    const searchInput = s.document.createElement('INPUT');
+    searchInput.type = 'search';
+    searchInput.value = 'theme settings';
+    tm.inspect(searchInput);
+    const badge = s.__elementsById.get('antigravity-ru-token-meter');
+    assert.strictEqual(badge.getAttribute('data-visible'), '0', 'Settings search input must never show token meter');
+
     // Live badge inspection on composer textarea
     const ta = s.document.createElement('TEXTAREA');
     ta.value = noisyLog;
     tm.inspect(ta);
-    const badge = s.__elementsById.get('antigravity-ru-token-meter');
     const trimBtn = s.__elementsById.get('agy-ru-token-trim-btn');
     assert.strictEqual(badge.getAttribute('data-visible'), '1');
     assert.strictEqual(trimBtn.style.display, 'inline-flex');
     assert.ok(trimBtn.textContent.includes('Сжать'));
+
+    // Hidden/collapsed composer (e.g. when Settings covers chat) must hide badge
+    ta.getBoundingClientRect = () => ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 });
+    tm.inspect(ta);
+    assert.strictEqual(badge.getAttribute('data-visible'), '0', 'Hidden composer must hide token meter badge');
 
     // Disable toggle -> clean teardown
     const tmSwitch = s.__elementsById.get('agy-ru-opt-tokens');
@@ -1076,6 +1088,10 @@ async function runAsyncTests() {
         assert.ok(ipcCode.includes('antigravity-ru:check-update'));
         assert.ok(ipcCode.includes('antigravity-ru:install-update'));
         assert.ok(ipcCode.includes('--allow-git'), 'updater IPC should support clean .git clones via --allow-git');
+        assert.ok(ipcCode.includes('--relaunch'), 'updater IPC should request guaranteed IDE relaunch');
+        assert.ok(ipcCode.includes('Start-Process'), 'Windows updater IPC should break out of Antigravity process tree');
+        const patcherSrc = fs.readFileSync(path.join(__dirname, 'patcher.cjs'), 'utf8');
+        assert.strictEqual(patcherSrc.includes("'/T', '/F'"), false, 'stopAntigravity must never pass /T to taskkill (would kill updater tree)');
 
         const s = createSandboxWindow();
         const checkBtn = s.__elementsById.get('agy-ru-check-update');
