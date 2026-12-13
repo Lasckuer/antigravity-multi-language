@@ -1,0 +1,165 @@
+<div align="center">
+
+<img src="./assets/logo.svg" width="96" height="96" alt="Antigravity RU Logo" />
+
+# Antigravity Visual & Security Suite (`antigravity-ru`)
+
+**Live optical wallpapers, dark glass themes, ambient FX, Secret Guard & privacy tools for Google Antigravity 2.0**
+
+Neural Matrix · Optical Prism & 5 Themes · Ambient FX · Secret Guard · Privacy Curtain (`Alt+Shift+H`) · AI Command Shield · Prompt Token Meter · Optional RU/EN Localization
+
+**🇬🇧 English** · [**🇷🇺 Русский**](./README.md)
+
+[**Quick Start**](#-quick-start-in-1-command) · [**Features**](#-all-features) · [**Shortcuts**](#-keyboard-shortcuts) · [**Security**](#-security-principles) · [**Changelog**](./CHANGELOG.md) · [**Ideas & Issues**](https://github.com/Lasckuer/antigravity-ru/issues)
+
+[![GitHub Stars](https://img.shields.io/github/stars/Lasckuer/antigravity-ru?style=flat-square&logo=github&color=eab308)](https://github.com/Lasckuer/antigravity-ru/stargazers)
+[![Mentioned in Awesome Antigravity Plugins](https://img.shields.io/badge/Awesome-Antigravity%20Plugins-6366f1?style=flat-square&logo=google&logoColor=white)](https://github.com/biTQ-m/awesome-antigravity-plugins)
+[![Release](https://img.shields.io/github/v/release/Lasckuer/antigravity-ru?style=flat-square&color=1a73e8)](https://github.com/Lasckuer/antigravity-ru/releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/Lasckuer/antigravity-ru/ci.yml?style=flat-square&label=tests)](https://github.com/Lasckuer/antigravity-ru/actions/workflows/ci.yml)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-1e293b?style=flat-square)](#-quick-start-in-1-command)
+[![Zero Telemetry](https://img.shields.io/badge/telemetry-0%20%7C%20ports%200-16a34a?style=flat-square)](#-security-principles)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](./LICENSE)
+
+<br />
+
+<img src="./assets/demo-hero.webp" width="100%" alt="Antigravity Visual Suite Demo — Optical Prism, glass settings panel, Liquid Prism, Fireflies, Constellation, Prism Composer Aura, and Secret Guard" />
+
+<sub><i>Recorded directly from the local bundle: <b>Optical Prism</b> with click ripples · glass themes &amp; <b>Liquid Prism</b> · <b>Fireflies</b> &amp; <b>Constellation</b> · <b>Prism Composer Aura</b> · <b>Secret Guard</b>.</i></sub>
+
+</div>
+
+---
+
+> [!NOTE]
+> **Using Antigravity in English?** Everything works seamlessly with the native English UI! After installation, just click the **`RU`** pill once (or press **`Alt+Shift+L`**) to switch to **`EN`** mode — your choice is saved across restarts, while all wallpapers, themes, visual effects, Secret Guard, Privacy Curtain, and chat tools stay active.
+
+---
+
+## 🔥 Why Install It
+
+| ✨ Live Optical Wallpapers & Themes | 🛡 Local Secret Guard & Privacy | 🔒 Zero-Telemetry Architecture |
+| :--- | :--- | :--- |
+| **5 dark glass themes**, **6 accent palettes**, interactive **Neural Matrix** (Matrix digital rain synced to AI streaming), **Optical Prism**, **Liquid Prism**, **Deep Nebula**, **Synth Grid**, custom local **PNG/GIF/MP4** wallpapers, and ambient particle FX — **0% CPU when off**. | **Secret Guard** catches leaked API keys & passwords (`AIza*`, `ghp_*`, `sk-*`, `AKIA*`, `JWT`, `PEM`, `postgres://user:pass@`) before they hit the LLM; **Privacy Curtain (`Alt+Shift+H`)** blurs paths, emails, IPs & `.env` values via native `CSS.highlights` with zero React DOM mutations. | **0 network calls** inside the UI bundle, **0 open HTTP/CDP ports**, **0 background daemons**, **0 `eval`**. Single dependency (`@electron/asar`), `SHA256SUMS.txt`-verified installers, V8 `vm.Script` validation, and clean 1-command factory rollback. |
+
+<div align="center">
+<img src="./assets/preview-secret-guard.png" width="100%" alt="Secret Guard detecting and redacting API keys and credentials before sending to the model" />
+</div>
+
+---
+
+## ⚡ Quick Start in 1 Command
+
+> **Requirements:** **Node.js 18+** and **Google Antigravity** installed.  
+> The installer downloads only immutable **GitHub Releases** (never pulls the mutable `main` branch), verifies **`SHA256SUMS.txt`** before running any script, and installs `@electron/asar` with `--ignore-scripts`.
+
+**Windows (PowerShell):**
+```powershell
+irm https://github.com/Lasckuer/antigravity-ru/releases/latest/download/install.ps1 | iex
+```
+
+**macOS / Linux:**
+```bash
+curl -fsSL https://github.com/Lasckuer/antigravity-ru/releases/latest/download/install.sh | bash
+```
+
+*(You can pin a specific release tag: `install.ps1 -Tag v1.7.2` or `install.sh --tag v1.7.2`. Press **`Alt+Shift+L`** once after launch to keep Antigravity's native **English** interface while enjoying all visual & security features.)*
+
+> [!TIP]
+> **Enjoying the visuals and tools?** Drop a ⭐ **Star** at the top right of the repo — it helps others discover the project and motivates new updates!  
+> Have a question, spotted a bug, or want to suggest a new feature? Open an [**Issue**](https://github.com/Lasckuer/antigravity-ru/issues) anytime — all feedback and ideas are welcome.
+
+---
+
+## ✨ All Features
+
+- **Live Optical Wallpapers & Wallpaper Mode (`0%` CPU when off, auto-pauses when hidden):**
+  - **Neural Matrix** — an interactive optical micro-glyph backdrop that smoothly reacts to your AI agent in real time: calm ambient grid at idle, indigo neural-radar rings while thinking, **classic Matrix digital rain** during live response streaming (with a **Safe Reading Zone mask** keeping chat text and code crisp), amber scan sweep during tool runs, and ruby perimeter pulse when awaiting approval;
+  - **Optical Prism** — twinkling optical micro-glyph grid with cursor glow and expanding click ripples;
+  - **3 Procedural Live Backdrops** — **Liquid Prism**, **Deep Nebula**, and **Synth Grid**, automatically tinted to your chosen accent color;
+  - **Custom Local Wallpapers** — load any local **PNG / JPG / WebP / GIF / MP4 / WebM** directly from disk (0 network), with adjustable opacity (`20%`–`65%`) and blur (`0px`–`18px`) persisted across restarts.
+- **Themes, Accents & Ambient FX (100% local, respects `prefers-reduced-motion`):**
+  - **5 Dark Glass Themes** (`Default`, `Obsidian Glass`, `Midnight Nebula`, `Emerald Dark`, `Warm Night`) + **6 Accent Palettes** (`Blue`, `Violet`, `Emerald`, `Amber`, `Rose`, `Cyan`) in 1 click;
+  - **5 Ambient Atmosphere Scenes** — **Fireflies**, **Stardust**, **Constellation** (interactive cursor threads), **Petals**, and **Aurora** with 3 intensity levels (`Subtle` / `Medium` / `Vivid`);
+  - **Micro-Effects** — rotating **Prism Composer Aura** around the chat input card, **Cursor Glow** trail with click ripples, and **Typing Sparks**.
+- **Local Security & Privacy Tools (100% offline):**
+  - **Secret Guard** — scans chat prompts in real time on input/paste for leaked Google/OpenAI/GitHub/AWS/Slack/Telegram keys, JWTs, PEM private keys, and DB URL passwords, masking them to `[REDACTED]` in 1 click before sending;
+  - **Smart Privacy Curtain (`Alt+Shift+H`)** — selectively frosted-blurs OS usernames in file paths, emails, non-loopback IPv4 addresses (keeping `127.0.0.1` readable), `.env` secret values, and tokens using native **`CSS.highlights`** without mutating React DOM — built for screen sharing, calls, and screenshots;
+  - **AI Command Shield** — scans agent code blocks locally and flags risky commands (`rm -rf /`, `curl | bash`, `irm | iex`, `DROP TABLE`, `DELETE` without `WHERE`, `git push --force`, `chmod 777`, hidden Trojan Bidi Unicode) before you run them, while leaving safe commands (`git push --force-with-lease`, `rm -rf /tmp/...`) untouched.
+- **Chat Productivity & Workbench UX:**
+  - **Prompt Token Meter & 1-Click Log Compressor** — live local token estimator floating neatly above the chat composer (`% of 128K` tooltip), plus an automatic **`Trim −XX%`** button when pasting noisy logs (strips ANSI escape codes and collapses repeated lines into `[×N]`);
+  - **Prompt Navigation (`Alt+↑` / `Alt+↓`)** — smooth jump and highlight between your prompts in long sessions;
+  - **Sticky Long Code-Block Folding** (blocks `>= 48` lines) without clipping content;
+  - **Adjustable Chat Width** (`Auto` / `Wide` / `Full`), **Chat Font Scale** (`90%`–`120%`), **Code Ligatures** toggle, and an optional toggle to hide the Upgrade promo banner (while keeping usage quotas visible).
+- **Glassmorphic 5-Tab Settings Panel & 1-Click Updates:**
+  - Click **`⚙`** (or right-click the `EN` / `RU` pill) to customize everything live, export/import your full config as JSON, reset to defaults in 1 click, or install verified GitHub Releases directly from the panel header.
+- **Optional Russian Localization (`RU` ↔ `EN`):**
+  - Includes a full Russian UI & native menu translation pack (8,950+ entries + `Dev-Russian` mode) that can be toggled on or off instantly anytime with **`Alt+Shift+L`**.
+
+---
+
+## ⌨️ Keyboard Shortcuts
+
+| Action | Shortcut / Control |
+| :--- | :--- |
+| Switch **`EN` ↔ `RU`** mode (keep native English UI) | **`Alt+Shift+L`** or left-click the `EN` / `RU` pill |
+| Open settings panel | Click **`⚙`** or right-click the pill (`Esc` to close) |
+| Toggle **Smart Privacy Curtain** | **`Alt+Shift+H`** |
+| Jump to previous / next prompt | **`Alt+↑`** / **`Alt+↓`** |
+
+---
+
+## 🔒 Security Principles
+
+- ❌ **No** local HTTP server, background daemons, open CDP debug ports, or listening sockets (`127.0.0.1:*`)
+- ❌ **No** telemetry, `fetch` / `WebSocket` / `XMLHttpRequest`, or `eval` / `new Function` inside the UI bundle (`dist/ru-localization.js`) — enforced automatically in CI; optional release update checks only query `api.github.com` (toggleable in settings)
+- ✅ Single npm dependency — [`@electron/asar`](https://www.npmjs.com/package/@electron/asar)
+- ✅ Atomic `app.asar` replacement preserving `app.asar.unpacked`, V8 `vm.Script` syntax validation before repacking, `SHA256SUMS.txt` verification on install/update, and full factory restore via `npm run unpatch`
+
+---
+
+<details>
+<summary><b>🛠 Manual Installation &amp; CLI Commands</b></summary>
+
+### Manual installation from source
+
+```bash
+git clone https://github.com/Lasckuer/antigravity-ru.git
+cd antigravity-ru
+npm install
+npm test
+npm run patch:restart
+```
+
+> If Antigravity is installed in a custom directory, set `AG_APP_DIR` (Windows/Linux) or `AG_APP_BUNDLE` (macOS).
+
+### CLI commands
+
+| Command | Description |
+| :--- | :--- |
+| `npm run build` | Assemble `dist/ru-localization.js` from `src/*.js` |
+| `npm test` | Run dictionary linter, bundle build, security gates, and all unit tests |
+| `npm run status` | Show detected Antigravity path, version, backup, and patch sync status |
+| `npm run doctor` | Run offline diagnostics for permissions, backup, and bundle integrity |
+| `npm run patch:restart` | Gracefully close Antigravity, apply patch, and relaunch automatically |
+| `npm run update` | Download latest verified GitHub Release (`SHA256SUMS.txt`), patch & restart |
+| `npm run unpatch` | Restore clean factory `app.asar.bak` and original Windows shortcuts |
+
+</details>
+
+---
+
+## 💬 Questions, Ideas & Support
+
+If **Antigravity Visual & Security Suite** made your workspace look and feel better — **please give the repository a ⭐ Star**! It really helps the project grow.
+
+- 💡 **Suggest a new feature** or wallpaper/effect idea — [open a feature request](https://github.com/Lasckuer/antigravity-ru/issues/new)
+- ❓ **Ask a question or report a bug** — [visit GitHub Issues](https://github.com/Lasckuer/antigravity-ru/issues)
+
+---
+
+## 🙏 Credits & License
+
+- Listed in [**Awesome Antigravity Plugins**](https://github.com/biTQ-m/awesome-antigravity-plugins#language-packs--rtl-layout)
+- Localization foundation originally adapted from [**antigravity-features-v2**](https://github.com/WiseYaroslav28/antigravity-features-v2) by [**WiseYaroslav28**](https://github.com/WiseYaroslav28) (MIT), with a clean-room patcher, visual engine, and security suite built from scratch with zero open ports
+- Release history: [CHANGELOG.md](./CHANGELOG.md) (**SemVer**)
+- License: **MIT** — [LICENSE](./LICENSE)

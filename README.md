@@ -8,6 +8,8 @@
 
 Нейро-матрица · Призма-матрица и 5 тем · Токенометр промпта · Шторка приватности (`Alt+Shift+H`) · Щит команд ИИ · Dev-русский · Секрет-щит
 
+**🇷🇺 Русский** · [**🇬🇧 English (Visual & Security Suite)**](./README_EN.md)
+
 [**Быстрый старт**](#-быстрый-старт-в-1-команду) · [**Возможности**](#-все-возможности) · [**Горячие клавиши**](#-горячие-клавиши) · [**Безопасность**](#-принципы-безопасности) · [**Changelog**](./CHANGELOG.md) · [**Идеи и вопросы**](https://github.com/Lasckuer/antigravity-ru/issues)
 
 [![GitHub Stars](https://img.shields.io/github/stars/Lasckuer/antigravity-ru?style=flat-square&logo=github&color=eab308)](https://github.com/Lasckuer/antigravity-ru/stargazers)
@@ -177,16 +179,10 @@ antigravity-ru/
 </details>
 
 <details>
-<summary><b>🇬🇧 English Summary (Google Antigravity 2.0 Russian Localization & UX Suite)</b></summary>
+<summary><b>🇬🇧 English Version (Themes, Live Wallpapers &amp; Security Suite)</b></summary>
 
-**Antigravity RU** is a clean, lightweight, 100% local Russian localization (`l10n` / `i18n` russifier) and UX enhancement suite for **Google Antigravity 2.0** on **Windows, macOS, and Linux**:
-
-- **Complete Russian UI & Native Menus**: 8,950+ translated UI & plugin strings, Russian pluralization rules, `plugin://` subframe translation, and native Electron context menus/dialogs.
-- **Dev-Russian Mode**: Translates the UI into natural Russian while keeping core developer terminology (`Commit`, `Push`, `Branch`, `Diff`, `Workspace`, `Terminal`, `Debug`, `MCP`, `Prompt`) in English.
-- **Local Secret Guard**: Scans chat prompts locally in real time for leaked API keys, tokens, JWTs, PEM private keys, and DB URL passwords — masking them to `[REDACTED]` in 1 click before sending to the LLM.
-- **Optical Themes, Wallpaper Mode & Ambient FX**: 5 one-click dark glass themes, 6 accent palettes, live **Optical Prism** interactive glyph-matrix background, procedural **Prism Waves / Deep Nebula / Synth Grid** & custom local photo/GIF/MP4 wallpapers, **Fireflies / Stardust / Constellation / Petals / Aurora**, rotating **Prism Composer Aura**, cursor glow, and typing sparks — 100% local with auto-pause when hidden and `0%` CPU when off.
-- **Workbench UX & 5-Tab Settings**: Adjustable chat width & font scale, sticky folding for long code blocks (`>= 48` lines), `Alt+↑` / `Alt+↓` prompt navigation, ligatures toggle, auto-hide pill, JSON config backup/restore, and instant `RU ↔ EN` toggle (`Alt+Shift+L`).
-- **Zero Telemetry & Minimal Attack Surface**: Zero HTTP ports, zero background daemons, zero `eval`, zero network calls inside the IDE bundle, single dependency (`@electron/asar`), `SHA256SUMS.txt`-verified installers, and clean factory rollback (`npm run unpatch`).
+Looking for the **live optical wallpapers, dark glass themes, ambient FX, Secret Guard, and Privacy Curtain** while keeping Antigravity in **English**?  
+Read the dedicated English guide: [**README_EN.md**](./README_EN.md) (press **`Alt+Shift+L`** once after installing to keep the native English UI).
 
 </details>
 
