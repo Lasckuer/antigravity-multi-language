@@ -30,7 +30,7 @@
   <img src="./assets/hero-dark.webp" width="100%" alt="Демо Antigravity RU v2.0.0 — 3D-презентация (12 сек, Dark & Light): Эфир-горизонт, Warm Paper, Frost Light, Нейро-матрица, Жидкая призма, Шторка приватности, Секрет-щит и 30-дн. Heatmap" />
 </picture>
 
-<sub><i>Адаптивное 3D-превью (подстраивается под тёмную и светлую тему GitHub · 12 сек · 20 fps): <b>Эфир-горизонт (Dark &amp; Light)</b> · <b>Warm Paper</b> · <b>Frost Light</b> · <b>Нейро-матрица</b> · <b>Жидкая призма</b> · <b>Шторка приватности</b> · <b>Секрет-щит</b> · <b>30-дн. Heatmap (0 CDP)</b>.</i></sub>
+<sub><i><b>Эфир-горизонт (Dark &amp; Light)</b> · <b>Warm Paper</b> · <b>Frost Light</b> · <b>Нейро-матрица</b> · <b>Жидкая призма</b> · <b>Шторка приватности</b> · <b>Секрет-щит</b> · <b>30-дн. Heatmap (0 CDP)</b>.</i></sub>
 
 </div>
 

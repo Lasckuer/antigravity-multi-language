@@ -30,7 +30,7 @@
   <img src="./assets/hero-dark.webp" width="100%" alt="Antigravity Visual & Power Suite v2.0.0 — 3D Showcase (12s, Dark & Light): Aether Cipher, Warm Paper, Frost Light, Neural Matrix, Liquid Prism, Privacy Curtain, Secret Guard, and 30-Day Heatmap" />
 </picture>
 
-<sub><i>Adaptive 3D Hero Showcase (auto-matches GitHub Dark &amp; Light themes · 12s · 20 fps): <b>Aether Cipher (Dark &amp; Light)</b> · <b>Warm Paper</b> · <b>Frost Light</b> · <b>Neural Matrix</b> · <b>Liquid Prism</b> · <b>Privacy Curtain</b> · <b>Secret Guard</b> · <b>30-Day Heatmap (0 CDP)</b>.</i></sub>
+<sub><i><b>Aether Cipher (Dark &amp; Light)</b> · <b>Warm Paper</b> · <b>Frost Light</b> · <b>Neural Matrix</b> · <b>Liquid Prism</b> · <b>Privacy Curtain</b> · <b>Secret Guard</b> · <b>30-Day Heatmap (0 CDP)</b>.</i></sub>
 
 </div>
 
