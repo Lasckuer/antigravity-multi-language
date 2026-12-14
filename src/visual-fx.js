@@ -153,16 +153,17 @@ const AGY_THEME_PRESETS = Object.freeze({
         hint: 'Тёплая бумага',
         hintEn: 'Warm paper',
         isLight: true,
-        bg: '#f5f1e8',
-        surface: 'rgba(248, 244, 236, 0.90)',
-        surfaceSolid: '#ede6d8',
+        bg: '#f4efe4',
+        surface: 'rgba(247, 242, 232, 0.92)',
+        surfaceSolid: '#ebe3d4',
         border: 'rgba(72, 57, 38, 0.17)',
         panelBg: 'rgba(250, 246, 239, 0.96)',
-        text: '#1f1b16',
-        textMuted: '#5b5247',
-        codeBg: '#eae3d4',
-        tint: 'radial-gradient(ellipse 80% 55% at 50% -10%, rgba(217, 119, 6, 0.08), transparent 68%)',
-        preview: ['#f5f1e8', '#e8dfd0', '#b45309']
+        text: '#231f1a',
+        textMuted: '#5f5549',
+        codeBg: '#eae2d2',
+        lightFilter: 'invert(0.925) hue-rotate(180deg) sepia(0.16) saturate(1.06) brightness(1.03) contrast(0.97)',
+        tint: 'radial-gradient(ellipse 80% 55% at 50% -10%, rgba(217, 119, 6, 0.07), transparent 68%)',
+        preview: ['#f4efe4', '#e8dfd0', '#b45309']
     }),
     'frost-light': Object.freeze({
         id: 'frost-light',
@@ -171,16 +172,17 @@ const AGY_THEME_PRESETS = Object.freeze({
         hint: 'Светлое стекло',
         hintEn: 'Frosted daylight',
         isLight: true,
-        bg: '#f2f5fa',
-        surface: 'rgba(246, 249, 253, 0.90)',
-        surfaceSolid: '#e7edf6',
+        bg: '#edf2f8',
+        surface: 'rgba(244, 248, 253, 0.92)',
+        surfaceSolid: '#e3ebf5',
         border: 'rgba(30, 41, 59, 0.15)',
         panelBg: 'rgba(248, 250, 254, 0.96)',
-        text: '#0f172a',
-        textMuted: '#475569',
-        codeBg: '#e8eef7',
+        text: '#131b2b',
+        textMuted: '#4c596e',
+        codeBg: '#e5ecf6',
+        lightFilter: 'invert(0.935) hue-rotate(180deg) saturate(1.12) brightness(1.04) contrast(0.98)',
         tint: 'radial-gradient(ellipse 80% 55% at 50% -10%, rgba(37, 99, 235, 0.08), transparent 68%)',
-        preview: ['#f2f5fa', '#e2eaf5', '#2563eb']
+        preview: ['#edf2f8', '#dfe8f4', '#2563eb']
     })
 });
 
@@ -188,6 +190,7 @@ const AGY_WALLPAPER_STORAGE_KEY = 'antigravity_ru_wallpaper_v1';
 
 const AGY_WALLPAPER_PRESETS = Object.freeze([
     Object.freeze({ id: 'none', label: 'Нет', labelEn: 'None', hint: 'Чистый фон', hintEn: 'Clean backdrop' }),
+    Object.freeze({ id: 'aether-cipher', label: 'Эфир-горизонт', labelEn: 'Aether Cipher', hint: 'Шифр и сияние', hintEn: 'Cipher horizon' }),
     Object.freeze({ id: 'optical-prism', label: 'Призма-матрица', labelEn: 'Optical Prism', hint: 'Матрица и аура', hintEn: 'Matrix & aura' }),
     Object.freeze({ id: 'neural-matrix', label: 'Нейро-матрица', labelEn: 'Neural Matrix', hint: 'Живой ритм ИИ', hintEn: 'Live AI pulse' }),
     Object.freeze({ id: 'prism-waves', label: 'Жидкая призма', labelEn: 'Liquid Prism', hint: 'Шёлковый неон', hintEn: 'Silk neon' }),
@@ -199,6 +202,11 @@ const AGY_WALLPAPER_PRESETS = Object.freeze([
 const agyWallpaperState = {
     mode: 'none',
     accent: 'blue',
+    isLight: false,
+    themeId: 'default',
+    cipherGrid: null,
+    cipherCols: 0,
+    cipherRows: 0,
     opacity: '35',
     blur: '0',
     customMeta: null, // { kind: 'image'|'video', name: string, dataUrl?: string, objectUrl?: string }
@@ -611,18 +619,17 @@ html, body {
     background-image: ${theme.tint} !important;
     ${isLight ? `color: ${theme.text || '#141923'} !important;` : ''}
 }
-aside, nav,
+${!isLight ? `aside, nav,
 [role="dialog"]:not(#antigravity-ru-panel),
 [role="menu"],
 [role="listbox"] {
     background-color: ${theme.surface} !important;
     backdrop-filter: blur(16px) saturate(140%);
     border-color: ${theme.border} !important;
-    ${isLight ? `color: ${theme.text || '#141923'} !important;` : ''}
 }
 main {
     background-color: transparent !important;
-}
+}` : ''}
 ::selection {
     background: rgba(${accent.rgb}, ${isLight ? '0.26' : '0.30'});
 }
@@ -634,27 +641,62 @@ main {
     background: rgba(${accent.rgb}, ${isLight ? '0.56' : '0.44'});
 }
 ${isLight ? `
-main, [data-testid="agent-response"], [data-testid="user-message-content"], .prose, textarea, input {
-    color: ${theme.text || '#141923'} !important;
+/* Full-app optical light-surface conversion scoped to Antigravity's dark React shell & portals.
+   Excludes all Antigravity RU overlays (#antigravity-ru-*) so they render natively in crisp light mode. */
+body > :not([id^="antigravity-ru-"]):not(script):not(style):not(link):not(template) {
+    filter: ${theme.lightFilter || 'invert(0.93) hue-rotate(180deg)'};
+}
+/* Counter-invert raster media, videos, sandboxed preview iframes & injected banners so true colors stay intact */
+body > :not([id^="antigravity-ru-"]) img,
+body > :not([id^="antigravity-ru-"]) video,
+body > :not([id^="antigravity-ru-"]) picture,
+body > :not([id^="antigravity-ru-"]) iframe,
+body > :not([id^="antigravity-ru-"]) [data-agy-no-invert="1"],
+body > :not([id^="antigravity-ru-"]) .agy-ru-shield-banner,
+body > :not([id^="antigravity-ru-"]) .agy-ru-preview-panel {
+    filter: invert(1) hue-rotate(180deg);
+}
+body > :not([id^="antigravity-ru-"]) img img,
+body > :not([id^="antigravity-ru-"]) .agy-ru-preview-panel iframe {
+    filter: none;
 }
 textarea, input, [contenteditable="true"] {
     caret-color: ${accent.solid};
-}
-pre, code:not(.monaco-editor code) {
-    background-color: ${theme.codeBg || '#e8eef7'} !important;
-    color: ${theme.text || '#0f172a'} !important;
-    border-color: ${theme.border} !important;
 }
 #antigravity-ru-panel,
 #antigravity-ru-switcher-wrap,
 #antigravity-ru-stats-pill,
 #antigravity-ru-stats-pop,
 #antigravity-ru-bm-drawer,
-#antigravity-ru-chips-pop {
+#antigravity-ru-bm-fab,
+#antigravity-ru-chips-pop,
+#antigravity-ru-search-bar,
+#antigravity-ru-live-tr-pop,
+#antigravity-ru-minimap-tip,
+#antigravity-ru-token-meter,
+#antigravity-ru-privacy-pill {
     color: ${theme.text || '#141923'} !important;
     background: ${theme.panelBg} !important;
     border-color: ${theme.border} !important;
-    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.14), 0 0 0 1px ${theme.border} !important;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.13), 0 0 0 1px ${theme.border} !important;
+}
+#antigravity-ru-chips-bar .agy-chip-btn,
+#antigravity-ru-chips-bar .agy-chip-more {
+    color: ${theme.text || '#141923'} !important;
+    background: ${theme.panelBg} !important;
+    border-color: ${theme.border} !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08) !important;
+}
+#antigravity-ru-chips-bar .agy-chip-btn:hover,
+#antigravity-ru-chips-bar .agy-chip-more:hover {
+    background: ${theme.surfaceSolid} !important;
+    border-color: ${accent.solid} !important;
+}
+#antigravity-ru-secret-banner {
+    background: rgba(254, 242, 242, 0.96) !important;
+    color: #7f1d1d !important;
+    border-color: rgba(220, 38, 38, 0.36) !important;
+    box-shadow: 0 12px 30px rgba(127, 29, 29, 0.14) !important;
 }
 #antigravity-ru-switcher,
 #antigravity-ru-gear,
@@ -663,7 +705,11 @@ pre, code:not(.monaco-editor code) {
 #antigravity-ru-panel .agy-p-card-name,
 #antigravity-ru-panel .agy-p-io-btn,
 #antigravity-ru-stats-pop .agy-st-head,
-#antigravity-ru-stats-pop .agy-st-val {
+#antigravity-ru-stats-pop .agy-st-val,
+#antigravity-ru-chips-pop .agy-cp-head,
+#antigravity-ru-chips-pop .agy-cp-title,
+#antigravity-ru-chips-pop input,
+#antigravity-ru-chips-pop textarea {
     color: ${theme.text || '#141923'} !important;
 }
 #antigravity-ru-panel .agy-p-hint,
@@ -671,7 +717,8 @@ pre, code:not(.monaco-editor code) {
 #antigravity-ru-panel .agy-p-tab:not([aria-selected="true"]),
 #antigravity-ru-panel .agy-p-close,
 #antigravity-ru-stats-pop .agy-st-lbl,
-#antigravity-ru-stats-pop .agy-st-sec {
+#antigravity-ru-stats-pop .agy-st-sec,
+#antigravity-ru-chips-pop .agy-cp-hint {
     color: ${theme.textMuted || '#475569'} !important;
 }
 #antigravity-ru-panel .agy-p-theme-card,
@@ -682,7 +729,9 @@ pre, code:not(.monaco-editor code) {
 #antigravity-ru-panel .agy-p-input,
 #antigravity-ru-panel .agy-p-textarea,
 #antigravity-ru-panel .agy-p-details,
-#antigravity-ru-stats-pop .agy-st-card {
+#antigravity-ru-stats-pop .agy-st-card,
+#antigravity-ru-chips-pop input,
+#antigravity-ru-chips-pop textarea {
     background: rgba(15, 23, 42, 0.045) !important;
     border-color: ${theme.border} !important;
 }
@@ -693,8 +742,21 @@ pre, code:not(.monaco-editor code) {
     background: rgba(15, 23, 42, 0.18) !important;
     border-color: ${theme.border} !important;
 }
+#antigravity-ru-fx-layer {
+    mix-blend-mode: multiply !important;
+    filter: invert(1) hue-rotate(180deg);
+    opacity: 0.72;
+}
 ` : ''}
 @media (forced-colors: active) {
+    body > :not([id^="antigravity-ru-"]),
+    body > :not([id^="antigravity-ru-"]) img,
+    body > :not([id^="antigravity-ru-"]) video,
+    body > :not([id^="antigravity-ru-"]) iframe,
+    #antigravity-ru-fx-layer,
+    #antigravity-ru-wallpaper-layer .agy-wp-media {
+        filter: none !important;
+    }
     aside, nav, [role="dialog"], [role="menu"], [role="listbox"] {
         backdrop-filter: none;
     }
@@ -797,9 +859,21 @@ pre, code:not(.monaco-editor code) {
     if (hasWallpaper) {
         const op = (Number(cfg.wallpaperOpacity || '35') / 100).toFixed(2);
         const blurPx = Number(cfg.wallpaperBlur || '0');
-        const isLiveMatrix = cfg.wallpaper === 'optical-prism' || cfg.wallpaper === 'neural-matrix';
+        const isAether = cfg.wallpaper === 'aether-cipher';
+        const isLiveMatrix = cfg.wallpaper === 'optical-prism' || cfg.wallpaper === 'neural-matrix' || isAether;
         const scaleBase = blurPx > 0 ? 1.06 : (isLiveMatrix ? 1.0 : 1.02);
         const isProcedural = cfg.wallpaper !== 'custom';
+        const lightWpBlend = isLight ? (isProcedural ? 'multiply' : 'normal') : 'screen';
+        const lightWpOpacity = isLight
+            ? (isAether
+                ? Math.min(Math.max(Number(op) * 1.65, 0.58), 0.96).toFixed(2)
+                : (isProcedural ? Math.min(Number(op) * (isLiveMatrix ? 0.78 : 0.68), 0.44).toFixed(2) : Math.min(Number(op) * 0.55, 0.30).toFixed(2)))
+            : (isAether
+                ? Math.min(Math.max(Number(op) * 1.55, 0.56), 0.96).toFixed(2)
+                : (isLiveMatrix ? Math.min(Number(op) * 1.35, 0.92).toFixed(2) : op));
+        const mediaFilter = isLight && isProcedural && !isAether
+            ? `invert(1) hue-rotate(180deg) ${blurPx > 0 ? `blur(${blurPx}px) ` : ''}contrast(1.06) saturate(0.92)`
+            : `${blurPx > 0 ? `blur(${blurPx}px) ` : ''}brightness(${isAether ? '1.02' : (isLiveMatrix ? '1.04' : (isProcedural ? '0.96' : '0.84'))}) saturate(${isAether ? '1.08' : '1.14'})`;
         parts.push(`
 #antigravity-ru-wallpaper-layer {
     position: fixed;
@@ -807,8 +881,8 @@ pre, code:not(.monaco-editor code) {
     pointer-events: none;
     overflow: hidden;
     z-index: 2147482895;
-    mix-blend-mode: screen;
-    opacity: ${isLiveMatrix ? Math.min(Number(op) * 1.35, 0.92).toFixed(2) : op};
+    mix-blend-mode: ${lightWpBlend};
+    opacity: ${lightWpOpacity};
     transition: opacity 0.3s ease;
 }
 #antigravity-ru-wallpaper-layer .agy-wp-media {
@@ -819,7 +893,7 @@ pre, code:not(.monaco-editor code) {
     object-fit: cover;
     display: block;
     pointer-events: none;
-    filter: ${blurPx > 0 ? `blur(${blurPx}px) ` : ''}brightness(${isLiveMatrix ? '1.04' : (isProcedural ? '0.96' : '0.84')}) saturate(1.14);
+    filter: ${mediaFilter};
     transform: scale(${scaleBase});
     will-change: transform;
 }
@@ -828,7 +902,11 @@ pre, code:not(.monaco-editor code) {
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background: radial-gradient(ellipse 85% 85% at 50% 50%, transparent 48%, rgba(0, 0, 0, 0.48) 100%);
+    background: ${isAether
+        ? 'none'
+        : (isLight
+            ? 'radial-gradient(ellipse 85% 85% at 50% 50%, transparent 56%, rgba(15, 23, 42, 0.05) 100%)'
+            : 'radial-gradient(ellipse 85% 85% at 50% 50%, transparent 48%, rgba(0, 0, 0, 0.48) 100%)')};
 }
 @media (prefers-reduced-motion: no-preference) {
     @keyframes agy-ru-wp-breathe {
@@ -852,7 +930,8 @@ pre, code:not(.monaco-editor code) {
     pointer-events: none;
     overflow: hidden;
     z-index: 2147482898;
-    mix-blend-mode: screen;
+    mix-blend-mode: ${isLight ? 'multiply' : 'screen'};
+    ${isLight ? 'opacity: 0.55;' : ''}
 }
 #antigravity-ru-aurora-layer .agy-fx-aurora-blob {
     position: absolute;
@@ -1564,11 +1643,239 @@ function renderOpticalPrismFrame(nowMs) {
     ctx.restore();
 }
 
+const AGY_AETHER_CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+
+function ensureAetherCipherGrid(cols, rows) {
+    if (agyWallpaperState.cipherGrid && agyWallpaperState.cipherCols === cols && agyWallpaperState.cipherRows === rows) {
+        return agyWallpaperState.cipherGrid;
+    }
+    const rand = createSeededRand(4207713);
+    const total = cols * rows;
+    const grid = new Uint8Array(total);
+    for (let i = 0; i < total; i++) {
+        grid[i] = Math.floor(rand() * AGY_AETHER_CHARS.length);
+    }
+    agyWallpaperState.cipherGrid = grid;
+    agyWallpaperState.cipherCols = cols;
+    agyWallpaperState.cipherRows = rows;
+    return grid;
+}
+
+function renderAetherCipherFrame(nowMs) {
+    const ctx = agyWallpaperState.ctx;
+    const w = agyWallpaperState.width || 1440;
+    const h = agyWallpaperState.height || 810;
+    if (!ctx || !w || !h) return;
+
+    const pal = getAccentPalette(agyWallpaperState.accent);
+    const isLight = Boolean(agyWallpaperState.isLight);
+    const t = ((nowMs || 0) - (agyWallpaperState.startTs || 0)) * 0.001;
+    const mxShift = agyWallpaperState.mouseActive ? ((agyWallpaperState.mouseX / w) - 0.5) * w * 0.05 : 0;
+
+    // 1. Base atmospheric canvas (pure #ffffff for multiply light mode; satin graphite-navy depth for dark mode)
+    ctx.save();
+    if (isLight) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+    } else {
+        ctx.clearRect(0, 0, w, h);
+        const baseGrad = ctx.createLinearGradient(0, 0, 0, h);
+        baseGrad.addColorStop(0, 'rgba(26, 33, 48, 0.36)');
+        baseGrad.addColorStop(0.55, 'rgba(18, 24, 38, 0.24)');
+        baseGrad.addColorStop(1, 'rgba(14, 30, 58, 0.50)');
+        ctx.fillStyle = baseGrad;
+        ctx.fillRect(0, 0, w, h);
+    }
+
+    // 2. Ultra-fine Horizontal Monospace Cipher Texture with organic cloud waves & clean reading zones
+    const cellW = 8.6;
+    const cellH = 14.5;
+    const cols = Math.ceil(w / cellW);
+    const rows = Math.ceil(h / cellH);
+    const grid = ensureAetherCipherGrid(cols, rows);
+    const len = AGY_AETHER_CHARS.length;
+
+    const mutateTick = Math.floor(t * 2.0);
+    ctx.font = '500 10.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+
+    const invW = 1 / w;
+    const invH = 1 / h;
+
+    for (let r = 0; r < rows; r++) {
+        const y = r * cellH + 2;
+        const ny = y * invH;
+        const bottomFactor = ny > 0.56 ? Math.pow((ny - 0.56) / 0.44, 1.55) : 0;
+        const rowBreath = 0.55 + 0.45 * Math.sin(r * 0.61 + t * 0.22);
+
+        for (let c = 0; c < cols; c++) {
+            const x = c * cellW + 2;
+            const nx = x * invW;
+
+            // Elliptical clean breathing zone in the center so welcome text & active chat stay crystal-clear
+            const dx = (nx - 0.52) / (isLight ? 0.44 : 0.34);
+            const dy = (ny - 0.44) / (isLight ? 0.42 : 0.35);
+            const d2 = dx * dx + dy * dy;
+            const centerMask = d2 < 0.28 ? 0.0 : Math.min(1, (Math.sqrt(d2) - 0.52) / 0.65);
+
+            // Soft attenuation behind top-left sidebar buttons & bottom-center prompt composer
+            let uiGuard = 1.0;
+            if (x < 268 && y < 190) uiGuard *= 0.22;
+            if (nx > 0.33 && nx < 0.72 && ny > 0.85) {
+                const cxDist = Math.abs(nx - 0.525) / 0.195;
+                uiGuard *= Math.min(1, 0.22 + cxDist * cxDist * 0.78);
+            }
+
+            // Smooth multi-octave organic cloud pockets (no isolated boxy stickers!)
+            const p1 = 0.5 + 0.5 * Math.sin(nx * 5.4 - t * 0.14 + Math.cos(ny * 3.8 + t * 0.09) * 1.5);
+            const p2 = 0.5 + 0.5 * Math.cos(nx * 11.2 + ny * 6.4 - t * 0.18);
+            const pocket = p1 * 0.68 + p2 * 0.32;
+            const basePresence = Math.max(
+                centerMask * (0.18 + 0.82 * pocket * rowBreath),
+                bottomFactor * (0.42 + 0.58 * pocket)
+            ) * uiGuard;
+
+            if (basePresence < (isLight ? 0.34 : 0.16)) continue;
+
+            // Subtle embedded highlights ONLY inside dense margin/horizon rows (never floating in dark voids!)
+            const tokenBucket = Math.floor(c / 5);
+            const glintHash = Math.sin((r * 97 + tokenBucket * 43) * 0.67 + Math.floor(t * 0.55) * 0.8);
+            const isGlint = glintHash > 0.94 && basePresence > (isLight ? 0.58 : 0.52) && (nx < 0.24 || nx > 0.78 || bottomFactor > 0.38);
+
+            const idx = r * cols + c;
+            let chIdx = grid[idx];
+            if (((idx * 19 + mutateTick) & 255) === 0) {
+                chIdx = (chIdx + mutateTick) % len;
+            }
+            const ch = AGY_AETHER_CHARS[chIdx];
+
+            if (isLight) {
+                const alpha = isGlint
+                    ? Math.min(0.24, 0.14 + bottomFactor * 0.12)
+                    : Math.min(0.14, (basePresence - 0.26) * (0.13 + bottomFactor * 0.11));
+                if (alpha <= 0.014) continue;
+                if (bottomFactor > 0.28 || isGlint) {
+                    ctx.fillStyle = `rgba(${pal.rgb}, ${(alpha * 1.45).toFixed(3)})`;
+                } else {
+                    ctx.fillStyle = `rgba(128, 150, 182, ${alpha.toFixed(3)})`;
+                }
+            } else {
+                const alpha = isGlint
+                    ? Math.min(0.56, 0.34 + bottomFactor * 0.26)
+                    : Math.min(0.30, (basePresence - 0.12) * (0.28 + bottomFactor * 0.24));
+                if (alpha <= 0.018) continue;
+                if (isGlint) {
+                    ctx.fillStyle = bottomFactor > 0.25 ? `rgba(${pal.glowRgb}, ${alpha.toFixed(3)})` : `rgba(210, 228, 255, ${alpha.toFixed(3)})`;
+                } else if (bottomFactor > 0.20) {
+                    ctx.fillStyle = `rgba(${pal.rgb}, ${alpha.toFixed(3)})`;
+                } else {
+                    ctx.fillStyle = `rgba(166, 182, 210, ${alpha.toFixed(3)})`;
+                }
+            }
+            ctx.fillText(ch, x, y);
+        }
+    }
+
+    // 3. Volumetric Bottom Horizon Glow (vibrant cerulean/sky-blue plasma in Dark; luminous sky-blue + lavender + frost in Light)
+    ctx.save();
+    const swayA = Math.sin(t * 0.26) * w * 0.065 + mxShift;
+    const swayB = Math.cos(t * 0.21) * w * 0.075 - mxShift * 0.55;
+
+    if (isLight) {
+        ctx.globalCompositeOperation = 'multiply';
+        const lightLobes = [
+            { x: w * 0.16 + swayA * 0.65, y: h * 1.02, rx: w * 0.46, ry: h * 0.36, c0: `rgba(76, 174, 255, 0.72)`, c1: `rgba(${pal.rgb}, 0.24)` },
+            { x: w * 0.90 - swayB * 0.45, y: h * 1.01, rx: w * 0.40, ry: h * 0.34, c0: `rgba(82, 182, 255, 0.66)`, c1: `rgba(${pal.glowRgb}, 0.20)` },
+            { x: w * 0.58 + swayB * 0.35, y: h * 1.02, rx: w * 0.34, ry: h * 0.28, c0: 'rgba(192, 168, 248, 0.40)', c1: 'rgba(206, 212, 228, 0.18)' },
+            { x: w * 0.74 - swayA * 0.35, y: h * 0.94, rx: w * 0.28, ry: h * 0.24, c0: 'rgba(196, 204, 216, 0.36)', c1: 'rgba(255, 255, 255, 0)' }
+        ];
+        for (let i = 0; i < lightLobes.length; i++) {
+            const lb = lightLobes[i];
+            ctx.save();
+            ctx.translate(lb.x, lb.y);
+            ctx.scale(1, lb.ry / lb.rx);
+            const g = ctx.createRadialGradient(0, 0, 0, 0, 0, lb.rx);
+            g.addColorStop(0, lb.c0);
+            g.addColorStop(0.50, lb.c1);
+            g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(0, 0, lb.rx, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+    } else {
+        ctx.globalCompositeOperation = 'screen';
+        const darkLobes = [
+            { x: w * 0.52 + swayA * 0.35, y: h * 1.03, rx: w * 0.78, ry: h * 0.36, c0: `rgba(${pal.rgb}, 0.56)`, c1: `rgba(${pal.rgb}, 0.18)` },
+            { x: w * 0.77 + swayB * 0.65, y: h * 0.99, rx: w * 0.34, ry: h * 0.18, c0: `rgba(${pal.glowRgb}, 0.92)`, c1: `rgba(${pal.rgb}, 0.34)` },
+            { x: w * 0.22 - swayA * 0.55, y: h * 1.01, rx: w * 0.40, ry: h * 0.26, c0: `rgba(${pal.rgb}, 0.62)`, c1: 'rgba(37, 99, 235, 0.18)' },
+            { x: w * 0.44 + swayB * 0.45, y: h * 0.97, rx: w * 0.32, ry: h * 0.22, c0: pal.prismB, c1: 'rgba(0, 0, 0, 0)', alpha: 0.42 }
+        ];
+        for (let i = 0; i < darkLobes.length; i++) {
+            const lb = darkLobes[i];
+            ctx.save();
+            ctx.translate(lb.x, lb.y);
+            ctx.scale(1, lb.ry / lb.rx);
+            if (lb.alpha !== undefined) ctx.globalAlpha = lb.alpha;
+            const g = ctx.createRadialGradient(0, 0, 0, 0, 0, lb.rx);
+            g.addColorStop(0, lb.c0);
+            g.addColorStop(0.48, lb.c1);
+            g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(0, 0, lb.rx, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+    }
+    ctx.restore();
+
+    // 4. Fine 3D Undulating Micro-Dot Plasma Wave Mesh rising out of the bottom horizon glow
+    ctx.save();
+    const meshCols = 68;
+    const meshRows = 22;
+    const meshX0 = w * 0.14;
+    const meshSpan = w * 0.52;
+    for (let mr = 0; mr < meshRows; mr++) {
+        const v = mr / (meshRows - 1);
+        const persp = 0.68 + v * 0.64;
+        for (let mc = 0; mc < meshCols; mc++) {
+            const u = mc / (meshCols - 1);
+            const arch = Math.pow(Math.sin(u * Math.PI), 1.35);
+            const wave = Math.sin(u * 7.2 + t * 0.44 + v * 2.1) * Math.cos(v * 3.4 - t * 0.30);
+            const px = meshX0 + (u - 0.5) * meshSpan * persp + meshSpan * 0.5 + swayA * 0.22;
+            const py = h * (0.83 + v * 0.19) - arch * h * 0.068 * (1 - v * 0.42) + wave * h * 0.014;
+            const edgeFade = arch * Math.sin(v * Math.PI * 0.94);
+            if (edgeFade < 0.05) continue;
+
+            const rad = 0.8 + v * 0.72;
+            if (isLight) {
+                const a = edgeFade * 0.30;
+                ctx.fillStyle = `rgba(${pal.rgb}, ${a.toFixed(3)})`;
+            } else {
+                const a = edgeFade * 0.68;
+                ctx.fillStyle = v > 0.40 ? `rgba(${pal.glowRgb}, ${a.toFixed(3)})` : `rgba(224, 242, 255, ${a.toFixed(3)})`;
+            }
+            ctx.beginPath();
+            ctx.arc(px, py, rad, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+    ctx.restore();
+    ctx.restore();
+}
+
 function getPerfNow() {
     return typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
 }
 
 function renderLiveWallpaperFrame(ts) {
+    if (agyWallpaperState.mode === 'aether-cipher') {
+        renderAetherCipherFrame(ts);
+        return;
+    }
     if (agyWallpaperState.mode === 'neural-matrix' && typeof renderNeuralMatrixFrame === 'function') {
         renderNeuralMatrixFrame(
             agyWallpaperState.ctx,
@@ -1625,16 +1932,21 @@ function mountWallpaperLayer(cfg) {
     if (typeof document === 'undefined' || !document.body || !isTopBrowserWindow()) return;
     const mode = cfg.wallpaper || 'none';
     const accent = cfg.accent || 'blue';
+    const activeTheme = getThemePreset(cfg.theme);
+    const isLight = Boolean(activeTheme && activeTheme.isLight);
+    agyWallpaperState.isLight = isLight;
+    agyWallpaperState.themeId = activeTheme ? activeTheme.id : 'default';
 
     if (mode === 'none') {
         destroyWallpaperLayer();
         return;
     }
 
-    if (mode === 'optical-prism' || mode === 'neural-matrix') {
+    if (mode === 'aether-cipher' || mode === 'optical-prism' || mode === 'neural-matrix') {
         const existing = document.getElementById('antigravity-ru-wallpaper-layer');
         if (existing && agyWallpaperState.mode === mode && agyWallpaperState.canvas) {
             agyWallpaperState.accent = accent;
+            agyWallpaperState.isLight = isLight;
             if (prefersReducedMotion()) renderLiveWallpaperFrame(getPerfNow());
             return;
         }
@@ -1680,7 +1992,7 @@ function mountWallpaperLayer(cfg) {
         agyWallpaperState.onVisibility = () => {
             if (document.hidden) {
                 stopOpticalPrismLoop();
-            } else if (!prefersReducedMotion() && (agyWallpaperState.mode === 'optical-prism' || agyWallpaperState.mode === 'neural-matrix')) {
+            } else if (!prefersReducedMotion() && (agyWallpaperState.mode === 'aether-cipher' || agyWallpaperState.mode === 'optical-prism' || agyWallpaperState.mode === 'neural-matrix')) {
                 agyWallpaperState.running = true;
                 agyWallpaperState.lastFrameTs = 0;
                 if (typeof requestAnimationFrame === 'function') {

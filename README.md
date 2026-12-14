@@ -24,9 +24,13 @@
 
 <br />
 
-<img src="./assets/demo-hero.webp" width="100%" alt="Демо Antigravity RU — Нейро-матрица с цифровым дождём, стеклянная 5-вкладочная панель RU/EN, Шторка приватности, Токенометр и Секрет-щит" />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./assets/hero-dark.webp" />
+  <source media="(prefers-color-scheme: light)" srcset="./assets/hero-light.webp" />
+  <img src="./assets/hero-dark.webp" width="100%" alt="Демо Antigravity RU v2.0.0 — 3D-презентация (12 сек, Dark & Light): Эфир-горизонт, Warm Paper, Frost Light, Нейро-матрица, Жидкая призма, Шторка приватности, Секрет-щит и 30-дн. Heatmap" />
+</picture>
 
-<sub><i>Живой ролик записан напрямую из локального бандла проекта на вымышленных диалогах: <b>Нейро-матрица</b> в ритме ответа ИИ · <b>Жидкая призма</b> · мгновенный <b>RU ↔ EN</b> всей панели · <b>Шторка приватности (Alt+Shift+H)</b> · <b>Токенометр</b> и <b>Секрет-щит</b>.</i></sub>
+<sub><i>Адаптивное 3D-превью (подстраивается под тёмную и светлую тему GitHub · 12 сек · 20 fps): <b>Эфир-горизонт (Dark &amp; Light)</b> · <b>Warm Paper</b> · <b>Frost Light</b> · <b>Нейро-матрица</b> · <b>Жидкая призма</b> · <b>Шторка приватности</b> · <b>Секрет-щит</b> · <b>30-дн. Heatmap (0 CDP)</b>.</i></sub>
 
 </div>
 
@@ -34,7 +38,7 @@
 
 | Словарь и перевод | Визуальный движок | Приватность и порты | Надёжность и откат |
 | :---: | :---: | :---: | :---: |
-| **9 593 ключа**<br><sub>UI + плагины + `Dev-RU` + `Alt+Shift+Click`</sub> | **7 тем · 6 фонов · 5 FX**<br><sub>Включая `Warm Paper`, `Frost Light` и `AGY-STYLE`</sub> | **0 портов · 0 сети**<br><sub>`0 CDP` · `0` демонов · `0 eval` в бандле</sub> | **Boot Fuse + SHA-256**<br><sub>Изоляция 24 модулей · откат к `app.asar.bak`</sub> |
+| **9 593 ключа**<br><sub>UI + плагины + `Dev-RU` + `Alt+Shift+Click`</sub> | **7 тем · 7 фонов · 5 FX**<br><sub>Включая `Эфир-горизонт`, `Warm Paper`, `Frost Light`</sub> | **0 портов · 0 сети**<br><sub>`0 CDP` · `0` демонов · `0 eval` в бандле</sub> | **Boot Fuse + SHA-256**<br><sub>Изоляция 24 модулей · откат к `app.asar.bak`</sub> |
 
 ---
 
@@ -94,44 +98,91 @@ curl -fsSL https://github.com/Lasckuer/antigravity-ru/releases/latest/download/i
 
 ## 🖼️ Визуальный обзор `v2.0.0`
 
-*Все скриншоты ниже сняты напрямую с живого бандла `v2.0.0` (Retina `1.5×`, все диалоги вымышленные). Нажмите на любое изображение, чтобы открыть в полном размере.*
+*Все превью ниже собраны на 3D-студийной сцене из реальных **`2560×1440`** кадров Google Antigravity 2.0. Нажмите на любое изображение, чтобы открыть в полном размере.*
 
 <table>
   <tr>
-    <th width="50%">01 · Тёмный Suite 2.0: SVG-превью · 30-дн. Heatmap · Миникарта · Чипы</th>
-    <th width="50%">02 · Светлая тема «Warm Paper» · Шрифты · AGY-STYLE · Свой CSS</th>
+    <th width="50%">01 · Эфир-горизонт (Aether Cipher · Dark) — шифр и плазменное сияние</th>
+    <th width="50%">02 · Эфир-горизонт (Aether Cipher · Light) — светлый эфирный горизонт</th>
   </tr>
   <tr>
     <td>
-      <img src="./assets/preview-v2-dark-suite.png" width="100%" alt="Antigravity RU v2.0.0 Dark Suite — живое SVG-превью в sandbox, 30-дневная Heatmap активности 0 CDP, миникарта чата и быстрые чипы" />
-      <p><sub><b>Midnight Nebula + Призма-матрица:</b> встроенное <b>живое превью SVG/HTML/JSON/CSV</b> в sandbox, <b>30-дневная Heatmap</b> и экономия кэша из локального <code>transcript.jsonl</code> (<code>0 CDP</code>), <b>миникарта</b> справа, <b>луч активного чата</b> слева и <b>быстрые чипы</b> над полем ввода.</sub></p>
+      <img src="./assets/preview-aether-dark.png" width="100%" alt="Antigravity RU v2.0.0 2560x1440 — живой фон Эфир-горизонт (Aether Cipher) в тёмной теме с шифр-матрицей и 3D-волной сияния" />
+      <p><sub><b>Эфир-горизонт (Dark · <code>2560×1440</code>):</b> живой процедурный Canvas2D-фон с тонкой горизонтальной шифр-текстурой, чистой центральной зоной, объёмным неоновым горизонтом и 3D-сеткой микроточек.</sub></p>
     </td>
     <td>
-      <img src="./assets/preview-v2-warm-paper.png" width="100%" alt="Antigravity RU v2.0.0 Warm Paper — светлая бумажная тема, локальные шрифты Inter и JetBrains Mono, скрытие микрофона, код стиля AGY-STYLE и Live Custom CSS" />
-      <p><sub><b>Warm Paper (<code>color-scheme: light</code>):</b> мягкая бумажная палитра с выверенным контрастом, выбор локальных шрифтов (<code>Inter</code> / <code>JetBrains Mono</code>), скрытие микрофона, перенос оформления строкой <b><code>AGY-STYLE:...</code></b> и <b>Live Custom CSS</b>.</sub></p>
+      <img src="./assets/preview-aether-light.png" width="100%" alt="Antigravity RU v2.0.0 2560x1440 — живой фон Эфир-горизонт (Aether Cipher) в светлой теме Frost Light" />
+      <p><sub><b>Эфир-горизонт (Light · <code>2560×1440</code>):</b> нативная светлая адаптация без инверсии — воздушный белый холст, едва заметный шифр по краям и мягкое небесно-лавандовое свечение снизу.</sub></p>
     </td>
   </tr>
   <tr>
-    <th>03 · Нейро-матрица · Шторка приватности · Щит опасных команд</th>
-    <th>04 · 5-вкладочная стеклянная панель (мгновенный RU ↔ EN)</th>
+    <th width="50%">03 · Нейро-матрица · 7 тем · 7 живых фонов · Prism-аура</th>
+    <th width="50%">04 · Реальная телеметрия + 30-дневная Heatmap (0 CDP)</th>
   </tr>
   <tr>
     <td>
-      <img src="./assets/preview-neural-matrix.png" width="100%" alt="Нейро-матрица с цифровым дождём, Шторкой приватности Alt+Shift+H и раскрытым Щитом опасных команд ИИ" />
-      <p><sub>Цифровой дождь «Матрицы» во время ответа ИИ с зоной читаемости в центре, точечное размытие путей/IP/email через <code>CSS.highlights</code> (<code>127.0.0.1</code> остаётся видимым) и предупреждение на <code>rm -rf /</code> / <code>git push --force</code>.</sub></p>
+      <img src="./assets/preview-ui-panel.png" width="100%" alt="Antigravity RU v2.0.0 2560x1440 — Нейро-матрица, вкладка Фон, 7 тем оформления, 7 живых обоев и Prism-аура" />
+      <p><sub><b>Вкладка «Фон» (<code>2560×1440</code>):</b> Нейро-матрица, Эфир-горизонт, 7 тем оформления (включая <code>Warm Paper</code> и <code>Frost Light</code>), 6 акцентов и бегущая Prism-аура вокруг поля ввода.</sub></p>
     </td>
     <td>
-      <img src="./assets/preview-ui-panel.png" width="100%" alt="Стеклянная 5-вкладочная панель настроек Antigravity RU — Midnight Nebula, Жидкая призма и Созвездия" />
-      <p><sub>6 живых фонов (или свои PNG/GIF/MP4), 5 сцен атмосферы FX, 6 акцентов, автообновление <code>↑ vX.Y.Z</code> в 1 клик из шапки и мгновенное переключение всей панели и IDE на английский по <code>Alt+Shift+L</code>.</sub></p>
+      <img src="./assets/preview-v2-dark-suite.png" width="100%" alt="Antigravity RU v2.0.0 2560x1440 — реальная 30-дневная Heatmap активности и экономия KV-кэша без CDP-портов" />
+      <p><sub><b>Телеметрия и 30-дн. Heatmap (<code>0 CDP</code>):</b> read-only аналитика из локального <code>transcript.jsonl</code> — календарь активности, серия дней, объём сэкономленных KV-кэшем токенов и средний кэш-хит.</sub></p>
     </td>
   </tr>
   <tr>
-    <th colspan="2">05 · Локальный Секрет-щит + Токенометр промпта и сжатие шумных логов (−70%)</th>
+    <th>05 · Светлая тема «Warm Paper» (весь интерфейс)</th>
+    <th>06 · Светлая тема «Frost Light» (весь интерфейс)</th>
   </tr>
   <tr>
-    <td colspan="2">
-      <img src="./assets/preview-secret-guard.png" width="100%" alt="Секрет-щит Antigravity RU и Токенометр промпта с кнопкой сжатия шумных логов Сжать −70%" />
-      <p><sub>Локальное обнаружение API-ключей, JWT, PEM и паролей БД до отправки в LLM с маскировкой в <code>[REDACTED]</code> в 1 клик + оценка токенов с учётом кириллицы и кнопка «Сжать −XX%» для длинных логов с ANSI-кодами.</sub></p>
+    <td>
+      <img src="./assets/preview-v2-warm-paper.png" width="100%" alt="Antigravity RU v2.0.0 2560x1440 — полная светлая тема Warm Paper для всего интерфейса Antigravity" />
+      <p><sub><b>Warm Paper (<code>#f4efe4</code>):</b> тёплая бумажная дневная тема преобразует весь интерфейс Antigravity 2.0, сайдбар, поле ввода, виджеты и живые фоны (сохраняя настоящие цвета картинок и видео).</sub></p>
+    </td>
+    <td>
+      <img src="./assets/preview-v2-frost-light.png" width="100%" alt="Antigravity RU v2.0.0 2560x1440 — полная светлая тема Frost Light для всего интерфейса Antigravity" />
+      <p><sub><b>Frost Light (<code>#edf2f8</code>):</b> прохладное матовое стекло для работы днём с нативным <code>color-scheme: light</code>, высоким контрастом (WCAG) и адаптацией эффектов.</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <th>07 · Жидкая призма (Liquid Prism) — шёлковый неон</th>
+    <th>08 · Кибер-горизонт (Synth Grid) — неоновая сетка</th>
+  </tr>
+  <tr>
+    <td>
+      <img src="./assets/preview-liquid-prism.png" width="100%" alt="Antigravity RU v2.0.0 2560x1440 — живой процедурный фон Жидкая призма (Liquid Prism)" />
+      <p><sub><b>Жидкая призма:</b> плавные шёлковые световые волны с подстройкой под выбранный акцентный цвет и автоматической паузой при сворачивании окна (<code>0% CPU</code> в фоне).</sub></p>
+    </td>
+    <td>
+      <img src="./assets/preview-synth-grid.png" width="100%" alt="Antigravity RU v2.0.0 2560x1440 — живой процедурный фон Кибер-горизонт (Synth Grid)" />
+      <p><sub><b>Кибер-горизонт:</b> ретровейв-горизонт, звёздное небо и перспективная сетка — полностью процедурный рендер без единого внешнего файла и сетевого запроса.</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <th>09 · Шторка приватности (`Alt+Shift+H`) · Щит опасных команд</th>
+    <th>10 · Секрет-щит + Токенометр и сжатие логов (−82%)</th>
+  </tr>
+  <tr>
+    <td>
+      <img src="./assets/preview-neural-matrix.png" width="100%" alt="Antigravity RU v2.0.0 2560x1440 — Нейро-матрица, Шторка приватности Alt+Shift+H и Щит опасных команд ИИ" />
+      <p><sub><b>Шторка приватности &amp; Щит команд:</b> точечное размытие путей, IP и email через <code>CSS.highlights</code> (<code>127.0.0.1</code> остаётся видимым) + локальная подсветка опасных shell/Git-команд.</sub></p>
+    </td>
+    <td>
+      <img src="./assets/preview-secret-guard.png" width="100%" alt="Antigravity RU v2.0.0 2560x1440 — Секрет-щит и Токенометр промпта с кнопкой сжатия логов Сжать −82%" />
+      <p><sub><b>Секрет-щит &amp; Токенометр:</b> перехват API-ключей, JWT и паролей БД до отправки с маскировкой в <code>[REDACTED]</code> в 1 клик + оценка токенов и сжатие шумных логов с ANSI.</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <th>11 · Вкладка «Вид»: шрифты · `AGY-STYLE` · Live CSS</th>
+    <th>12 · Мгновенный английский режим (`Alt+Shift+L`)</th>
+  </tr>
+  <tr>
+    <td>
+      <img src="./assets/preview-v2-view.png" width="100%" alt="Antigravity RU v2.0.0 2560x1440 — вкладка Вид: ширина чата, локальные шрифты UI/кода, скрытие микрофона, AGY-STYLE и Свой CSS" />
+      <p><sub><b>Вкладка «Вид»:</b> ширина и масштаб чата, выбор локальных шрифтов (<code>Inter</code>, <code>JetBrains Mono</code>), скрытие микрофона, экспорт/импорт оформления строкой <b><code>AGY-STYLE:...</code></b> и <b>Live Custom CSS</b>.</sub></p>
+    </td>
+    <td>
+      <img src="./assets/preview-ui-panel-en.png" width="100%" alt="Antigravity RU v2.0.0 2560x1440 — мгновенное переключение всего интерфейса и панели настроек на английский язык" />
+      <p><sub><b>100% двуязычный интерфейс:</b> одно нажатие <code>Alt+Shift+L</code> переключает всю IDE и все 5 вкладок панели настроек между русским и английским без перезагрузки.</sub></p>
     </td>
   </tr>
 </table>
@@ -147,8 +198,8 @@ curl -fsSL https://github.com/Lasckuer/antigravity-ru/releases/latest/download/i
 | **Midnight Nebula** | `midnight-nebula` | Тёмная | `#070a15` | `#0f1426` | Глубокий ночной космос с неоновыми акцентами |
 | **Emerald Dark** | `emerald-terminal` | Тёмная | `#060f0c` | `#0b1814` | Изумрудный терминальный стиль без бликов |
 | **Warm Night** | `warm-night` | Тёмная | `#120f0c` | `#1c1713` | Тёплый янтарный вечерний режим (минимум синего) |
-| **Warm Paper** ✨ | `warm-paper` | **Светлая** | `#f5f1e8` | `#ede6d8` | Тёплая «бумажная» дневная тема (`color-scheme: light`) |
-| **Frost Light** ✨ | `frost-light` | **Светлая** | `#f2f5fa` | `#e7edf6` | Свежее светлое стекло для работы при дневном свете |
+| **Warm Paper** ✨ | `warm-paper` | **Светлая** | `#f4efe4` | `#ebe3d4` | Полная тёплая «бумажная» дневная тема (`color-scheme: light`) |
+| **Frost Light** ✨ | `frost-light` | **Светлая** | `#edf2f8` | `#e3ebf5` | Полная тема светлого стекла для работы при дневном свете |
 
 > Включите **«Атмосфера по времени суток»** во вкладке **Фон**, чтобы тема сама менялась по часам: *Утро (`Frost Light` + Циан) → День (`Warm Paper` + Синий) → Вечер (`Warm Night` + Янтарь) → Ночь (`Midnight Nebula` + Фиолетовый)*.
 

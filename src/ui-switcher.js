@@ -820,6 +820,7 @@ function buildSettingsPanel() {
         ? AGY_WALLPAPER_PRESETS
         : [
             { id: 'none', label: 'Нет', hint: 'Чистый фон' },
+            { id: 'aether-cipher', label: 'Эфир-горизонт', hint: 'Шифр и сияние' },
             { id: 'optical-prism', label: 'Призма-матрица', hint: 'Матрица и аура' },
             { id: 'neural-matrix', label: 'Нейро-матрица', hint: 'Живой ритм ИИ' },
             { id: 'prism-waves', label: 'Жидкая призма', hint: 'Шёлковый неон' },
@@ -831,9 +832,7 @@ function buildSettingsPanel() {
         const card = document.createElement('button');
         card.type = 'button';
         card.id = `agy-ru-wp-${wp.id}`;
-        card.className = wp.id === 'custom'
-            ? `agy-p-fx-card agy-p-fx-card-full agy-p-wp-preview-${wp.id}`
-            : `agy-p-fx-card agy-p-wp-preview-${wp.id}`;
+        card.className = `agy-p-fx-card agy-p-wp-preview-${wp.id}`;
         card.setAttribute('data-set-wallpaper', wp.id);
         card.setAttribute('aria-pressed', 'false');
 
@@ -2101,6 +2100,13 @@ function mountLangSwitcherUi() {
         radial-gradient(circle at 64% 68%, rgba(255, 255, 255, 0.85) 0 1.2px, transparent 2px),
         radial-gradient(ellipse at 50% 100%, rgba(var(--agy-accent-rgb), 0.85) 0%, rgba(34, 211, 238, 0.32) 48%, transparent 78%),
         #07080d;
+}
+#antigravity-ru-panel .agy-p-wp-preview-aether-cipher .agy-p-fx-orb {
+    background:
+        repeating-linear-gradient(180deg, rgba(210, 228, 255, 0.22) 0 1px, transparent 1px 3px),
+        radial-gradient(ellipse at 62% 100%, rgba(147, 197, 253, 0.96) 0%, rgba(var(--agy-accent-rgb), 0.72) 38%, transparent 72%),
+        radial-gradient(ellipse at 24% 96%, rgba(37, 99, 235, 0.55) 0%, transparent 62%),
+        linear-gradient(180deg, #121726 0%, #0b0f1b 100%);
 }
 #antigravity-ru-panel .agy-p-wp-preview-neural-matrix .agy-p-fx-orb {
     background:

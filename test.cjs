@@ -1301,11 +1301,28 @@ test('v2.0.0 Light themes (Warm Paper / Frost Light), Custom Fonts, Hide Mic, St
     assert.strictEqual(fx.resolveTimeOfDayPalette(9).theme, 'frost-light');
     assert.strictEqual(fx.resolveTimeOfDayPalette(14).theme, 'warm-paper');
 
-    // Warm Paper theme applies color-scheme: light & data-agy-color-scheme="light"
-    cfgApi.update({ theme: 'warm-paper', accent: 'amber', uiFont: 'Inter', codeFont: 'JetBrains Mono', hideMicButton: true });
+    // Warm Paper theme applies color-scheme: light, full-app optical light surface & media counter-inversion
+    cfgApi.update({ theme: 'warm-paper', accent: 'amber', wallpaper: 'neural-matrix', uiFont: 'Inter', codeFont: 'JetBrains Mono', hideMicButton: true });
     const visualStyle = s.__elementsById.get('antigravity-ru-visual-style');
     assert.ok(visualStyle && visualStyle.textContent.includes('color-scheme: light'), 'light theme must declare color-scheme: light');
+    assert.ok(visualStyle.textContent.includes('body > :not([id^="antigravity-ru-"])'), 'light theme must scope optical light filter to Antigravity shell');
+    assert.ok(visualStyle.textContent.includes('sepia(0.16)'), 'warm-paper must apply warm parchment filter');
+    assert.ok(visualStyle.textContent.includes('mix-blend-mode: multiply'), 'light theme must adapt procedural wallpaper blend mode to multiply');
     assert.strictEqual(s.document.documentElement.getAttribute('data-agy-color-scheme'), 'light');
+
+    // Frost Light theme uses crisp daylight filter without warm sepia
+    cfgApi.update({ theme: 'frost-light' });
+    assert.ok(visualStyle.textContent.includes('invert(0.935)'), 'frost-light must apply daylight frost filter');
+    assert.strictEqual(visualStyle.textContent.includes('sepia(0.16)'), false, 'frost-light must not carry warm-paper sepia');
+
+    // Aether Cipher dual-mode live wallpaper adapts natively to Light & Dark without CSS invert on wallpaper media
+    assert.ok(fx.WALLPAPERS.includes('aether-cipher'), 'aether-cipher must be exported in WALLPAPERS');
+    cfgApi.update({ theme: 'frost-light', wallpaper: 'aether-cipher', accent: 'blue' });
+    assert.strictEqual(fx.getState().wallpaper, 'aether-cipher');
+    assert.ok(visualStyle.textContent.includes('mix-blend-mode: multiply'), 'aether-cipher in light mode must use multiply blend');
+    const wpMediaBlock = visualStyle.textContent.slice(visualStyle.textContent.indexOf('#antigravity-ru-wallpaper-layer .agy-wp-media'));
+    assert.strictEqual(wpMediaBlock.includes('invert(1)'), false, 'aether-cipher media must render native light mode without CSS invert');
+    cfgApi.update({ theme: 'warm-paper', accent: 'amber', wallpaper: 'none' });
 
     const zenStyle = s.__elementsById.get('antigravity-ru-zen-style');
     assert.ok(zenStyle.textContent.includes('"Inter"'), 'custom local UI font should be applied');
