@@ -9,6 +9,7 @@
 const UPGRADE_CTA_RE = /^(?:upgrade(?:\s+to\s+(?:google\s+)?ai\s+(?:ultra|pro|plus))?|get\s+(?:google\s+)?ai\s+(?:ultra|pro)|see\s+plans|перейти\s+на\s+(?:google\s+)?ai\s+(?:ultra|pro|plus)|обновить\s+до\s+(?:google\s+)?ai\s+(?:ultra|pro|plus)|улучшить\s+тариф|обновить\s+тариф)$/i;
 
 const UPGRADE_PROTECTED_NEIGHBOR_RE = /view\s+usage|просмотр\s+использования|gemini\s+\d|claude\s+|orchestrator|выберите\s+модель|choose\s+model|sign\s+out|выйти\s+из\s+аккаунта/i;
+const MIC_BUTTON_RE = /\b(?:voice|dictat(?:e|ion)|microph(?:one)?|speech\s+to\s+text|start\s+voice|audio\s+input)\b|голос|микроф|диктов/i;
 
 const CODE_FOLD_MIN_LINES = 48;
 
@@ -312,13 +313,59 @@ function bindTurnNavHotkey() {
     }, true);
 }
 
+function clearMicButtonMarkers() {
+    if (typeof document === 'undefined' || !document.querySelectorAll) return;
+    const marked = document.querySelectorAll('[data-agy-ru-mic-hidden="1"]');
+    for (let i = 0; i < marked.length; i++) {
+        marked[i].removeAttribute('data-agy-ru-mic-hidden');
+    }
+}
+
+function markMicButtons(enabled) {
+    if (typeof document === 'undefined' || !document.querySelectorAll) return;
+    if (!enabled) {
+        clearMicButtonMarkers();
+        return;
+    }
+    const buttons = document.querySelectorAll('button, [role="button"]');
+    for (let i = 0; i < buttons.length; i++) {
+        const btn = buttons[i];
+        if (!btn || btn.nodeType !== 1) continue;
+        if (btn.closest && btn.closest('#antigravity-ru-panel, #antigravity-ru-switcher-wrap, [role="dialog"], [role="menu"]')) {
+            continue;
+        }
+        const label = [
+            btn.getAttribute && btn.getAttribute('aria-label'),
+            btn.getAttribute && btn.getAttribute('title'),
+            btn.getAttribute && btn.getAttribute('data-testid'),
+            btn.textContent && btn.textContent.length < 32 ? btn.textContent : ''
+        ].filter(Boolean).join(' ');
+        if (!MIC_BUTTON_RE.test(label)) continue;
+        // Restrict to buttons inside or adjacent to a chat composer container
+        let inComposer = false;
+        let cur = btn.parentElement;
+        for (let d = 0; d < 6 && cur && cur !== document.body; d++) {
+            if (cur.tagName === 'FORM' || (cur.querySelector && cur.querySelector('textarea, [contenteditable="true"]'))) {
+                inComposer = true;
+                break;
+            }
+            cur = cur.parentElement;
+        }
+        if (inComposer) {
+            btn.setAttribute('data-agy-ru-mic-hidden', '1');
+        }
+    }
+}
+
 function runZenUiDomPass(cfg) {
     const settings = cfg || (typeof getAgySettings === 'function' ? getAgySettings() : {});
     const wideOn = settings.chatWidth === 'wide' || settings.chatWidth === 'full';
     const hideUpgradeOn = Boolean(settings.hideUpgradeBanner);
+    const hideMicOn = Boolean(settings.hideMicButton);
     const codeFoldingOn = settings.codeFolding !== false;
     markChatWidthAncestors(wideOn);
     markUpgradeBanners(hideUpgradeOn);
+    markMicButtons(hideMicOn);
     enhanceCodeBlocks(codeFoldingOn);
 }
 
@@ -380,7 +427,10 @@ function applyZenUiStyles(settings) {
 
     const wideOn = cfg.chatWidth === 'wide' || cfg.chatWidth === 'full';
     const hideUpgradeOn = Boolean(cfg.hideUpgradeBanner);
+    const hideMicOn = Boolean(cfg.hideMicButton);
     const fontScale = cfg.chatFontScale && cfg.chatFontScale !== '100' ? String(cfg.chatFontScale) : '';
+    const uiFont = cfg.uiFont && cfg.uiFont !== 'default' ? String(cfg.uiFont) : '';
+    const codeFont = cfg.codeFont && cfg.codeFont !== 'default' ? String(cfg.codeFont) : '';
     const disableLigatures = cfg.codeLigatures === false;
     const codeFoldingOn = cfg.codeFolding !== false;
     const turnNavOn = cfg.turnNav !== false;
@@ -405,6 +455,33 @@ function applyZenUiStyles(settings) {
 [data-testid="upgrade-cta"],
 [data-testid="plan-upgrade-banner"] {
     display: none !important;
+}
+`);
+    }
+
+    if (hideMicOn) {
+        rules.push(`
+/* Antigravity RU: hide voice/microphone button in composer */
+[data-agy-ru-mic-hidden="1"] {
+    display: none !important;
+}
+`);
+    }
+
+    if (uiFont) {
+        rules.push(`
+/* Antigravity RU: custom local UI font */
+body, button, input, textarea, [data-testid="agent-response"], [data-testid="user-message-content"], .prose {
+    font-family: "${uiFont}", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+}
+`);
+    }
+
+    if (codeFont) {
+        rules.push(`
+/* Antigravity RU: custom local code font */
+code, pre, .code-block, .monaco-editor .view-lines {
+    font-family: "${codeFont}", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
 }
 `);
     }
@@ -494,12 +571,13 @@ pre[data-agy-ru-code-folded="1"]::after {
 `);
     }
 
-    const needsDomObserver = wideOn || hideUpgradeOn || codeFoldingOn;
+    const needsDomObserver = wideOn || hideUpgradeOn || hideMicOn || codeFoldingOn;
 
     if (rules.length === 0) {
         if (style) style.remove();
         clearChatWidthMarkers();
         clearUpgradeBannerMarkers();
+        clearMicButtonMarkers();
         clearCodeFoldingControls();
         syncZenUiObserver(false);
         return;
@@ -518,6 +596,7 @@ pre[data-agy-ru-code-folded="1"]::after {
     } else {
         clearChatWidthMarkers();
         clearUpgradeBannerMarkers();
+        clearMicButtonMarkers();
         clearCodeFoldingControls();
         syncZenUiObserver(false);
     }

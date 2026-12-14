@@ -255,6 +255,7 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
             let totalTools = 0;
             let tpsSum = 0;
             let tpsCount = 0;
+            const recentTps = [];
             let lastTurn = null;
 
             for (let i = 0; i < lines.length; i++) {
@@ -280,6 +281,8 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
                                 tps = Math.round((outTok / diffSec) * 10) / 10;
                                 tpsSum += tps;
                                 tpsCount++;
+                                recentTps.push(tps);
+                                if (recentTps.length > 14) recentTps.shift();
                             }
                         }
                     }
@@ -309,6 +312,7 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
                 convId,
                 updatedAtMs,
                 last: lastTurn,
+                recentTps,
                 session: {
                     turns: totalTurns,
                     inputTokens: totalIn,
@@ -399,6 +403,146 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
                 return parsed;
             } catch (err) {
                 return { ok: false, error: (err && err.message) || 'Read error' };
+            }
+        });
+
+        let __agHeatmapCache = { scannedAt: 0, payload: null };
+        __agElectron.ipcMain.handle('antigravity-ru:activity-heatmap', async () => {
+            try {
+                const now = Date.now();
+                if (__agHeatmapCache.payload && (now - __agHeatmapCache.scannedAt) < 60000) {
+                    return __agHeatmapCache.payload;
+                }
+                const brainDir = __agPath.join(__agOs.homedir(), '.gemini', 'antigravity', 'brain');
+                if (!__agFs.existsSync(brainDir)) return { ok: false, reason: 'no-brain-dir' };
+
+                const toDayKey = (ms) => {
+                    const d = new Date(ms);
+                    const y = d.getFullYear();
+                    const m = String(d.getMonth() + 1).padStart(2, '0');
+                    const day = String(d.getDate()).padStart(2, '0');
+                    return y + '-' + m + '-' + day;
+                };
+
+                const dayOrder = [];
+                const dayMap = Object.create(null);
+                const todayBase = new Date();
+                todayBase.setHours(12, 0, 0, 0);
+                for (let offset = 29; offset >= 0; offset--) {
+                    const key = toDayKey(todayBase.getTime() - offset * 86400000);
+                    dayOrder.push(key);
+                    dayMap[key] = { date: key, turns: 0, outputTokens: 0, cacheReadTokens: 0, inputTokens: 0, sessions: 0 };
+                }
+
+                const cutoffMs = now - 35 * 86400000;
+                const entries = __agFs.readdirSync(brainDir);
+                const candidates = [];
+                for (let i = 0; i < entries.length; i++) {
+                    const id = entries[i];
+                    if (!__AG_UUID_RE.test(id)) continue;
+                    const fp = __agPath.join(brainDir, id, '.system_generated', 'logs', 'transcript.jsonl');
+                    try {
+                        const st = __agFs.statSync(fp);
+                        if (st.mtimeMs >= cutoffMs) {
+                            candidates.push({ id, fp, mtimeMs: st.mtimeMs, size: st.size });
+                        }
+                    } catch {}
+                }
+                candidates.sort((a, b) => b.mtimeMs - a.mtimeMs);
+                const maxFiles = Math.min(candidates.length, 120);
+                const maxTail = 512 * 1024;
+                let totalSessions = 0;
+
+                for (let f = 0; f < maxFiles; f++) {
+                    const c = candidates[f];
+                    let text = '';
+                    try {
+                        if (c.size <= maxTail) {
+                            text = __agFs.readFileSync(c.fp, 'utf8');
+                        } else {
+                            const fd = __agFs.openSync(c.fp, 'r');
+                            try {
+                                const buf = Buffer.alloc(maxTail);
+                                __agFs.readSync(fd, buf, 0, maxTail, c.size - maxTail);
+                                text = buf.toString('utf8');
+                                const nl = text.indexOf('\\n');
+                                if (nl >= 0) text = text.slice(nl + 1);
+                            } finally {
+                                __agFs.closeSync(fd);
+                            }
+                        }
+                    } catch { continue; }
+
+                    const touchedDays = Object.create(null);
+                    const lines = text.split(/\\r?\\n/);
+                    for (let j = 0; j < lines.length; j++) {
+                        const raw = lines[j].trim();
+                        if (!raw || raw[0] !== '{' || !raw.includes('PLANNER_RESPONSE')) continue;
+                        let obj;
+                        try { obj = JSON.parse(raw); } catch { continue; }
+                        if (obj.type !== 'PLANNER_RESPONSE') continue;
+                        const ts = obj.created_at ? Date.parse(obj.created_at) : c.mtimeMs;
+                        if (!ts || !Number.isFinite(ts)) continue;
+                        const dk = toDayKey(ts);
+                        const bucket = dayMap[dk];
+                        if (!bucket) continue;
+                        bucket.turns += 1;
+                        bucket.inputTokens += Number(obj.input_tokens) || 0;
+                        bucket.cacheReadTokens += Number(obj.cache_read_tokens) || 0;
+                        bucket.outputTokens += Number(obj.output_tokens) || 0;
+                        touchedDays[dk] = 1;
+                    }
+                    const touchedKeys = Object.keys(touchedDays);
+                    if (touchedKeys.length > 0) {
+                        totalSessions += 1;
+                        for (let k = 0; k < touchedKeys.length; k++) {
+                            dayMap[touchedKeys[k]].sessions += 1;
+                        }
+                    }
+                }
+
+                let activeDays = 0;
+                let totalTurns = 0;
+                let totalIn = 0;
+                let totalCache = 0;
+                let totalOut = 0;
+                let maxTurns = 0;
+                const days = dayOrder.map((dk) => {
+                    const b = dayMap[dk];
+                    if (b.turns > 0) activeDays++;
+                    if (b.turns > maxTurns) maxTurns = b.turns;
+                    totalTurns += b.turns;
+                    totalIn += b.inputTokens;
+                    totalCache += b.cacheReadTokens;
+                    totalOut += b.outputTokens;
+                    return b;
+                });
+
+                let streakDays = 0;
+                for (let idx = days.length - 1; idx >= 0; idx--) {
+                    if (days[idx].turns > 0) streakDays++;
+                    else if (idx < days.length - 1) break;
+                }
+
+                const totalCtx = totalIn + totalCache;
+                const payload = {
+                    ok: true,
+                    days,
+                    summary: {
+                        activeDays,
+                        streakDays,
+                        maxTurns,
+                        sessionsCount: totalSessions,
+                        totalTurns,
+                        totalOutputTokens: totalOut,
+                        totalCacheReadTokens: totalCache,
+                        avgCacheHitPct: totalCtx > 0 ? Math.round((totalCache / totalCtx) * 1000) / 10 : 0
+                    }
+                };
+                __agHeatmapCache = { scannedAt: now, payload };
+                return payload;
+            } catch (err) {
+                return { ok: false, error: (err && err.message) || 'Heatmap error' };
             }
         });
     } catch (err) {
@@ -952,7 +1096,16 @@ if (!window.__antigravity_ru_initialized) {
     window.__antigravity_ru_initialized = true;
     try {
         // Strictly allowlisted persistent storage bridge (Electron app_storage.json — survives random localhost ports)
-        const __AG_RU_STORAGE_KEYS = ['antigravity_ru_lang', 'antigravity_ru_settings_v1', 'antigravity_ru_wallpaper_v1', 'antigravity_ru_bookmarks_v1', 'antigravity_ru_custom_dict_v1'];
+        const __AG_RU_STORAGE_KEYS = [
+            'antigravity_ru_lang',
+            'antigravity_ru_settings_v1',
+            'antigravity_ru_wallpaper_v1',
+            'antigravity_ru_bookmarks_v1',
+            'antigravity_ru_custom_dict_v1',
+            'antigravity_ru_custom_css_v1',
+            'antigravity_ru_snippets_v1',
+            'antigravity_ru_scratchpad_v1'
+        ];
         window.__antigravity_ru_storage = {
             getItemSync: (key) => {
                 if (!__AG_RU_STORAGE_KEYS.includes(key)) return null;
@@ -980,7 +1133,8 @@ if (!window.__antigravity_ru_initialized) {
         };
         // Strictly read-only local transcript.jsonl telemetry bridge (zero CDP ports, zero daemons)
         window.__antigravity_ru_stats = {
-            read: (convId) => electron_1.ipcRenderer.invoke('antigravity-ru:session-stats', { convId: typeof convId === 'string' ? convId : '' })
+            read: (convId) => electron_1.ipcRenderer.invoke('antigravity-ru:session-stats', { convId: typeof convId === 'string' ? convId : '' }),
+            heatmap: () => electron_1.ipcRenderer.invoke('antigravity-ru:activity-heatmap')
         };
 ${bundleCode}
     } catch (e) {

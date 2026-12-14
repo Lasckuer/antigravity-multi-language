@@ -63,6 +63,15 @@ function applyLanguageMode(nextLang, persist) {
     if (typeof renderSessionStatsUi === 'function') {
         renderSessionStatsUi();
     }
+    if (typeof syncTurnMinimap === 'function') {
+        syncTurnMinimap();
+    }
+    if (typeof scanPreviewableCodeBlocks === 'function') {
+        scanPreviewableCodeBlocks();
+    }
+    if (typeof renderQuickChipsBar === 'function') {
+        renderQuickChipsBar();
+    }
 
     updateLangSwitcherPill();
     syncSettingsPanelUi();
@@ -431,7 +440,21 @@ function syncSettingsPanelUi() {
     syncToggle('agy-ru-opt-rusearch', cfg.ruSearch !== false);
     syncToggle('agy-ru-opt-livetr', cfg.liveTranslate !== false);
     syncToggle('agy-ru-opt-stats', cfg.sessionStats !== false);
+    syncToggle('agy-ru-opt-hidemic', Boolean(cfg.hideMicButton));
+    syncToggle('agy-ru-opt-minimap', cfg.turnMinimap !== false);
+    syncToggle('agy-ru-opt-preview', cfg.codePreview !== false);
+    syncToggle('agy-ru-opt-chips', cfg.quickChips !== false);
     syncToggle('agy-ru-opt-autohide', Boolean(cfg.autoHidePill));
+
+    const uiFontSel = document.getElementById('agy-ru-select-uifont');
+    if (uiFontSel) uiFontSel.value = cfg.uiFont || 'default';
+    const codeFontSel = document.getElementById('agy-ru-select-codefont');
+    if (codeFontSel) codeFontSel.value = cfg.codeFont || 'default';
+    const customCssInput = document.getElementById('agy-ru-custom-css');
+    if (customCssInput && typeof getCustomCss === 'function') {
+        const storedCss = getCustomCss();
+        if (document.activeElement !== customCssInput) customCssInput.value = storedCss;
+    }
 
     const curTheme = cfg.theme || 'default';
     const themeBtns = document.querySelectorAll('#antigravity-ru-panel [data-set-theme]');
@@ -1217,6 +1240,44 @@ function buildSettingsPanel() {
         'Render combined font ligatures (===, =>)'
     );
 
+    const fontGrid = document.createElement('div');
+    fontGrid.className = 'agy-p-font-grid';
+    const makeFontSelect = (id, ruLbl, enLbl, presets, settingKey) => {
+        const box = document.createElement('div');
+        box.className = 'agy-p-font-col';
+        const lbl = document.createElement('label');
+        lbl.className = 'agy-p-hint';
+        lbl.setAttribute('for', id);
+        bindPanelText(lbl, ruLbl, enLbl);
+        const sel = document.createElement('select');
+        sel.id = id;
+        sel.className = 'agy-p-select';
+        for (let i = 0; i < presets.length; i++) {
+            const p = presets[i];
+            const opt = document.createElement('option');
+            opt.value = p.id;
+            bindPanelText(opt, p.label, p.labelEn || p.label);
+            sel.appendChild(opt);
+        }
+        sel.addEventListener('change', () => {
+            const patch = {};
+            patch[settingKey] = sel.value;
+            updateAgySettings(patch, true);
+        });
+        box.appendChild(lbl);
+        box.appendChild(sel);
+        return box;
+    };
+    const uiPresets = typeof AGY_UI_FONT_PRESETS !== 'undefined'
+        ? AGY_UI_FONT_PRESETS
+        : [{ id: 'default', label: 'Стандарт', labelEn: 'Default' }, { id: 'Inter', label: 'Inter', labelEn: 'Inter' }];
+    const codePresets = typeof AGY_CODE_FONT_PRESETS !== 'undefined'
+        ? AGY_CODE_FONT_PRESETS
+        : [{ id: 'default', label: 'Стандарт', labelEn: 'Default' }, { id: 'JetBrains Mono', label: 'JetBrains Mono', labelEn: 'JetBrains Mono' }];
+    fontGrid.appendChild(makeFontSelect('agy-ru-select-uifont', 'Шрифт UI (локальный)', 'Local UI font', uiPresets, 'uiFont'));
+    fontGrid.appendChild(makeFontSelect('agy-ru-select-codefont', 'Шрифт кода', 'Local code font', codePresets, 'codeFont'));
+    appearPane.appendChild(fontGrid);
+
     addSwitchRow(
         appearPane,
         'agy-ru-opt-upgrade',
@@ -1229,6 +1290,16 @@ function buildSettingsPanel() {
 
     addSwitchRow(
         appearPane,
+        'agy-ru-opt-hidemic',
+        'Скрыть микрофон',
+        'Убрать кнопку голосового ввода из поля промпта',
+        () => updateAgySettings({ hideMicButton: !getAgySettings().hideMicButton }, true),
+        'Hide voice button',
+        'Hide microphone button inside the composer'
+    );
+
+    addSwitchRow(
+        appearPane,
         'agy-ru-opt-autohide',
         'Скрывать капсулу RU',
         'Приглушать кнопку в углу до наведения',
@@ -1236,6 +1307,104 @@ function buildSettingsPanel() {
         'Auto-hide corner pill',
         'Dim the corner button until hovered'
     );
+
+    // Shareable Style Code (AGY-STYLE:...)
+    const styleCodeBox = document.createElement('div');
+    styleCodeBox.className = 'agy-p-row agy-p-row-col';
+    const styleCodeLbl = document.createElement('div');
+    styleCodeLbl.className = 'agy-p-lbl';
+    bindPanelText(styleCodeLbl, 'Код стиля (AGY-STYLE)', 'Shareable Style Code');
+    const styleCodeActions = document.createElement('div');
+    styleCodeActions.className = 'agy-p-wp-actions';
+    const copyStyleBtn = document.createElement('button');
+    copyStyleBtn.type = 'button';
+    copyStyleBtn.id = 'agy-ru-copy-style';
+    copyStyleBtn.className = 'agy-p-io-btn';
+    bindPanelText(copyStyleBtn, '📋 Скопировать стиль', '📋 Copy style code');
+    copyStyleBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (typeof encodeStyleCode === 'function') {
+            const code = encodeStyleCode();
+            try {
+                if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                    navigator.clipboard.writeText(code).catch(() => {});
+                }
+            } catch {}
+            if (styleCodeInput) styleCodeInput.value = code;
+            copyStyleBtn.textContent = isPanelRu() ? 'Скопировано ✓' : 'Copied ✓';
+            setTimeout(() => { copyStyleBtn.textContent = isPanelRu() ? '📋 Скопировать стиль' : '📋 Copy style code'; }, 1400);
+        }
+    });
+    const applyStyleBtn = document.createElement('button');
+    applyStyleBtn.type = 'button';
+    applyStyleBtn.id = 'agy-ru-apply-style';
+    applyStyleBtn.className = 'agy-p-io-btn';
+    bindPanelText(applyStyleBtn, 'Применить код', 'Apply code');
+    const styleCodeInput = document.createElement('input');
+    styleCodeInput.type = 'text';
+    styleCodeInput.id = 'agy-ru-style-input';
+    styleCodeInput.className = 'agy-p-input';
+    styleCodeInput.placeholder = 'AGY-STYLE:...';
+    applyStyleBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (typeof applyStyleCode === 'function') {
+            const res = applyStyleCode(styleCodeInput.value);
+            const ru = isPanelRu();
+            applyStyleBtn.textContent = res.ok ? (ru ? 'Применено ✓' : 'Applied ✓') : (ru ? 'Неверный код' : 'Invalid code');
+            setTimeout(() => { applyStyleBtn.textContent = isPanelRu() ? 'Применить код' : 'Apply code'; }, 1500);
+        }
+    });
+    styleCodeActions.appendChild(copyStyleBtn);
+    styleCodeActions.appendChild(applyStyleBtn);
+    styleCodeBox.appendChild(styleCodeLbl);
+    styleCodeBox.appendChild(styleCodeInput);
+    styleCodeBox.appendChild(styleCodeActions);
+    appearPane.appendChild(styleCodeBox);
+
+    // Collapsible Live Custom CSS
+    const cssDetails = document.createElement('details');
+    cssDetails.className = 'agy-p-details';
+    const cssSummary = document.createElement('summary');
+    cssSummary.className = 'agy-p-lbl';
+    bindPanelText(cssSummary, 'Свой CSS (Live Custom CSS)', 'Live Custom CSS');
+    const cssArea = document.createElement('textarea');
+    cssArea.id = 'agy-ru-custom-css';
+    cssArea.className = 'agy-p-textarea';
+    cssArea.rows = 3;
+    cssArea.placeholder = '/* :root { --agy-accent: #38bdf8; } */';
+    const cssActs = document.createElement('div');
+    cssActs.className = 'agy-p-wp-actions';
+    const cssApplyBtn = document.createElement('button');
+    cssApplyBtn.type = 'button';
+    cssApplyBtn.id = 'agy-ru-apply-css';
+    cssApplyBtn.className = 'agy-p-io-btn';
+    bindPanelText(cssApplyBtn, 'Применить CSS', 'Apply CSS');
+    cssApplyBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (typeof setCustomCss === 'function') setCustomCss(cssArea.value, true);
+        cssApplyBtn.textContent = isPanelRu() ? 'Применено ✓' : 'Applied ✓';
+        setTimeout(() => { cssApplyBtn.textContent = isPanelRu() ? 'Применить CSS' : 'Apply CSS'; }, 1300);
+    });
+    const cssClearBtn = document.createElement('button');
+    cssClearBtn.type = 'button';
+    cssClearBtn.id = 'agy-ru-clear-css';
+    cssClearBtn.className = 'agy-p-io-btn agy-p-wp-clear-btn';
+    bindPanelText(cssClearBtn, 'Очистить', 'Clear');
+    cssClearBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        cssArea.value = '';
+        if (typeof setCustomCss === 'function') setCustomCss('', true);
+    });
+    cssActs.appendChild(cssApplyBtn);
+    cssActs.appendChild(cssClearBtn);
+    cssDetails.appendChild(cssSummary);
+    cssDetails.appendChild(cssArea);
+    cssDetails.appendChild(cssActs);
+    appearPane.appendChild(cssDetails);
 
     // --- Tab 5: Чат / Chat ---
     const chatPane = panes.chat.inner;
@@ -1313,11 +1482,41 @@ function buildSettingsPanel() {
     addSwitchRow(
         chatPane,
         'agy-ru-opt-stats',
-        'Телеметрия сессии (0 CDP)',
-        'Реальная скорость tok/s, время ответа и кэш из логов',
+        'Телеметрия и Heatmap 30 дн.',
+        'Скорость tok/s, кэш и календарь активности (0 CDP)',
         () => updateAgySettings({ sessionStats: getAgySettings().sessionStats === false }, true),
-        'Session telemetry (0 CDP)',
-        'Real tok/s, latency & cache hit from read-only logs'
+        'Telemetry & 30d Heatmap',
+        'Real tok/s, cache savings & 30d calendar (0 CDP)'
+    );
+
+    addSwitchRow(
+        chatPane,
+        'agy-ru-opt-minimap',
+        'Миникарта чата',
+        'Вертикальная шкала всех ходов, ошибок и закладок справа',
+        () => updateAgySettings({ turnMinimap: getAgySettings().turnMinimap === false }, true),
+        'Turn Minimap',
+        'Right-edge vertical navigator for turns, errors & pins'
+    );
+
+    addSwitchRow(
+        chatPane,
+        'agy-ru-opt-preview',
+        'Живое превью кода (👁)',
+        'SVG/HTML в sandbox, дерево JSON и сортируемый CSV',
+        () => updateAgySettings({ codePreview: getAgySettings().codePreview === false }, true),
+        'Live Code Preview (👁)',
+        'Sandboxed SVG/HTML, JSON tree & sortable CSV tables'
+    );
+
+    addSwitchRow(
+        chatPane,
+        'agy-ru-opt-chips',
+        'Быстрые чипы и черновик',
+        '1-клик промпты над чатом + Alt+Shift+Q Сниппеты',
+        () => updateAgySettings({ quickChips: getAgySettings().quickChips === false }, true),
+        'Quick Chips & Scratchpad',
+        '1-click prompt chips above composer + Alt+Shift+Q drawer'
     );
 
     const mdExportRow = document.createElement('div');
@@ -2130,6 +2329,52 @@ function mountLangSwitcherUi() {
 #antigravity-ru-panel .agy-p-io-reset:hover {
     background: rgba(242, 139, 130, 0.15);
     border-color: rgba(242, 139, 130, 0.48);
+}
+#antigravity-ru-panel .agy-p-font-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+#antigravity-ru-panel .agy-p-font-col {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+#antigravity-ru-panel .agy-p-select,
+#antigravity-ru-panel .agy-p-input,
+#antigravity-ru-panel .agy-p-textarea {
+    width: 100%;
+    box-sizing: border-box;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.05);
+    color: inherit;
+    font-family: inherit;
+    font-size: 11px;
+    padding: 5px 8px;
+}
+#antigravity-ru-panel .agy-p-textarea {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    resize: vertical;
+    margin-top: 6px;
+    margin-bottom: 6px;
+}
+#antigravity-ru-panel .agy-p-details {
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 10px;
+    padding: 7px 9px;
+    background: rgba(255, 255, 255, 0.025);
+}
+#antigravity-ru-panel .agy-p-details summary {
+    cursor: pointer;
+    list-style: none;
+}
+#antigravity-ru-panel .agy-p-details summary::before {
+    content: '▸ ';
+    color: var(--agy-accent);
+}
+#antigravity-ru-panel .agy-p-details[open] summary::before {
+    content: '▾ ';
 }
 @media (prefers-reduced-motion: reduce) {
     #antigravity-ru-switcher-wrap,

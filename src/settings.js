@@ -5,17 +5,24 @@
 //   3. localStorage (same-origin cache & cross-window sync)
 
 const AGY_SETTINGS_STORAGE_KEY = 'antigravity_ru_settings_v1';
+const AGY_CUSTOM_CSS_STORAGE_KEY = 'antigravity_ru_custom_css_v1';
 
 const AGY_DEFAULT_SETTINGS = Object.freeze({
     devRussian: false,
     secretGuard: true,
     chatWidth: 'default', // 'default' | 'wide' | 'full'
     hideUpgradeBanner: false,
+    hideMicButton: false,
     chatFontScale: '100', // '90' | '100' | '110' | '120'
+    uiFont: 'default', // 'default' | local font family name
+    codeFont: 'default', // 'default' | local monospace font family name
     codeLigatures: true,
     codeFolding: true,
+    codePreview: true,
     turnNav: true,
-    theme: 'default', // 'default' | 'obsidian-glass' | 'midnight-nebula' | 'emerald-terminal' | 'warm-night'
+    turnMinimap: true,
+    quickChips: true,
+    theme: 'default', // 'default' | 'obsidian-glass' | 'midnight-nebula' | 'emerald-terminal' | 'warm-night' | 'warm-paper' | 'frost-light'
     accent: 'blue', // 'blue' | 'violet' | 'emerald' | 'amber' | 'rose' | 'cyan'
     wallpaper: 'none', // 'none' | 'optical-prism' | 'neural-matrix' | 'prism-waves' | 'deep-nebula' | 'synth-grid' | 'custom'
     wallpaperOpacity: '35', // '20' | '35' | '50' | '65'
@@ -39,13 +46,46 @@ const AGY_DEFAULT_SETTINGS = Object.freeze({
 });
 
 const VALID_FONT_SCALES = new Set(['90', '100', '110', '120']);
-const VALID_THEMES = new Set(['default', 'obsidian-glass', 'midnight-nebula', 'emerald-terminal', 'warm-night']);
+const VALID_THEMES = new Set(['default', 'obsidian-glass', 'midnight-nebula', 'emerald-terminal', 'warm-night', 'warm-paper', 'frost-light']);
 const VALID_ACCENTS = new Set(['blue', 'violet', 'emerald', 'amber', 'rose', 'cyan']);
 const VALID_WALLPAPERS = new Set(['none', 'optical-prism', 'neural-matrix', 'prism-waves', 'deep-nebula', 'synth-grid', 'custom']);
 const VALID_WALLPAPER_OPACITIES = new Set(['20', '35', '50', '65']);
 const VALID_WALLPAPER_BLURS = new Set(['0', '4', '10', '18']);
 const VALID_AMBIENT_FX = new Set(['none', 'fireflies', 'stardust', 'constellation', 'sakura', 'aurora']);
 const VALID_AMBIENT_INTENSITIES = new Set(['subtle', 'medium', 'vivid']);
+
+const AGY_UI_FONT_PRESETS = Object.freeze([
+    { id: 'default', label: 'Стандарт', labelEn: 'Default' },
+    { id: 'Inter', label: 'Inter', labelEn: 'Inter' },
+    { id: 'Geist', label: 'Geist', labelEn: 'Geist' },
+    { id: 'Segoe UI', label: 'Segoe UI', labelEn: 'Segoe UI' },
+    { id: 'IBM Plex Sans', label: 'IBM Plex Sans', labelEn: 'IBM Plex Sans' }
+]);
+
+const AGY_CODE_FONT_PRESETS = Object.freeze([
+    { id: 'default', label: 'Стандарт', labelEn: 'Default' },
+    { id: 'JetBrains Mono', label: 'JetBrains Mono', labelEn: 'JetBrains Mono' },
+    { id: 'Fira Code', label: 'Fira Code', labelEn: 'Fira Code' },
+    { id: 'Cascadia Code', label: 'Cascadia Code', labelEn: 'Cascadia Code' },
+    { id: 'Geist Mono', label: 'Geist Mono', labelEn: 'Geist Mono' }
+]);
+
+function sanitizeLocalFontName(raw) {
+    if (typeof raw !== 'string') return 'default';
+    const clean = raw.trim().replace(/\s+/g, ' ');
+    if (!clean || clean.toLowerCase() === 'default') return 'default';
+    if (!/^[A-Za-z0-9 _.-]{1,48}$/.test(clean)) return 'default';
+    return clean;
+}
+
+function sanitizeCustomCss(raw) {
+    if (typeof raw !== 'string') return '';
+    let css = raw.replace(/\r\n/g, '\n').slice(0, 16384);
+    css = css.replace(/<\/style/gi, '/* blocked */');
+    css = css.replace(/@import\s+(?:url\s*\([^)]*\)|['"][^'"]*['"])\s*;?/gi, '/* blocked external @import */');
+    css = css.replace(/url\s*\(\s*['"]?\s*(?:https?:|file:|\/\/)[^)]*\)/gi, 'url(about:invalid)');
+    return css.trim();
+}
 
 function readCookieValue(name) {
     try {
@@ -150,10 +190,16 @@ function sanitizeAgySettings(raw) {
         secretGuard: src.secretGuard === undefined ? true : Boolean(src.secretGuard),
         chatWidth: width,
         hideUpgradeBanner: Boolean(src.hideUpgradeBanner),
+        hideMicButton: Boolean(src.hideMicButton),
         chatFontScale: fontScale,
+        uiFont: sanitizeLocalFontName(src.uiFont),
+        codeFont: sanitizeLocalFontName(src.codeFont),
         codeLigatures: src.codeLigatures === undefined ? true : Boolean(src.codeLigatures),
         codeFolding: src.codeFolding === undefined ? true : Boolean(src.codeFolding),
+        codePreview: src.codePreview === undefined ? true : Boolean(src.codePreview),
         turnNav: src.turnNav === undefined ? true : Boolean(src.turnNav),
+        turnMinimap: src.turnMinimap === undefined ? true : Boolean(src.turnMinimap),
+        quickChips: src.quickChips === undefined ? true : Boolean(src.quickChips),
         theme,
         accent,
         wallpaper,
@@ -252,6 +298,15 @@ function updateAgySettings(patch, persist = true) {
     if (typeof syncSessionStatsState === 'function') {
         syncSessionStatsState(currentAgySettings.sessionStats !== false);
     }
+    if (typeof syncTurnMinimapState === 'function') {
+        syncTurnMinimapState(currentAgySettings.turnMinimap !== false);
+    }
+    if (typeof syncCodePreviewState === 'function') {
+        syncCodePreviewState(currentAgySettings.codePreview !== false);
+    }
+    if (typeof syncQuickChipsState === 'function') {
+        syncQuickChipsState(currentAgySettings.quickChips !== false);
+    }
     if (typeof syncSettingsPanelUi === 'function') {
         syncSettingsPanelUi();
     }
@@ -294,12 +349,137 @@ function importAgySettingsJson(rawText) {
     }
 }
 
+const AGY_STYLE_CODE_PREFIX = 'AGY-STYLE:';
+const AGY_STYLE_CODE_KEYS = [
+    'theme', 'accent', 'wallpaper', 'wallpaperOpacity', 'wallpaperBlur',
+    'ambientFx', 'ambientIntensity', 'composerGlow', 'cursorGlow', 'typingSparks',
+    'timeOfDayTheme', 'chatWidth', 'chatFontScale', 'uiFont', 'codeFont',
+    'codeLigatures', 'hideMicButton'
+];
+
+let currentAgyCustomCss = '';
+
+function loadCustomCss() {
+    const raw = readPersistentKey(AGY_CUSTOM_CSS_STORAGE_KEY);
+    currentAgyCustomCss = sanitizeCustomCss(raw || '');
+    return currentAgyCustomCss;
+}
+loadCustomCss();
+
+function getCustomCss() {
+    return currentAgyCustomCss;
+}
+
+function setCustomCss(rawCss, persist = true) {
+    currentAgyCustomCss = sanitizeCustomCss(rawCss || '');
+    if (persist) {
+        writePersistentKey(AGY_CUSTOM_CSS_STORAGE_KEY, currentAgyCustomCss);
+    }
+    if (typeof applyCustomCssStyle === 'function') {
+        applyCustomCssStyle(currentAgyCustomCss);
+    }
+    return currentAgyCustomCss;
+}
+
+function agyBase64UrlEncode(str) {
+    const utf8 = encodeURIComponent(str).replace(/%([0-9A-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    let out = '';
+    for (let i = 0; i < utf8.length; i += 3) {
+        const b0 = utf8.charCodeAt(i);
+        const has1 = i + 1 < utf8.length;
+        const has2 = i + 2 < utf8.length;
+        const b1 = has1 ? utf8.charCodeAt(i + 1) : 0;
+        const b2 = has2 ? utf8.charCodeAt(i + 2) : 0;
+        const n = (b0 << 16) | (b1 << 8) | b2;
+        out += chars[(n >> 18) & 63];
+        out += chars[(n >> 12) & 63];
+        if (has1) out += chars[(n >> 6) & 63];
+        if (has2) out += chars[n & 63];
+    }
+    return out;
+}
+
+function agyBase64UrlDecode(b64) {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    const clean = String(b64 || '').replace(/[^A-Za-z0-9\-_]/g, '');
+    if (!clean) return '';
+    let bin = '';
+    for (let i = 0; i < clean.length; i += 4) {
+        const c0 = chars.indexOf(clean[i]);
+        const c1 = i + 1 < clean.length ? chars.indexOf(clean[i + 1]) : -1;
+        const c2 = i + 2 < clean.length ? chars.indexOf(clean[i + 2]) : -1;
+        const c3 = i + 3 < clean.length ? chars.indexOf(clean[i + 3]) : -1;
+        if (c0 < 0 || c1 < 0) break;
+        bin += String.fromCharCode(((c0 << 2) | (c1 >> 4)) & 255);
+        if (c2 >= 0) bin += String.fromCharCode((((c1 & 15) << 4) | (c2 >> 2)) & 255);
+        if (c3 >= 0) bin += String.fromCharCode((((c2 & 3) << 6) | c3) & 255);
+    }
+    let pct = '';
+    for (let i = 0; i < bin.length; i++) {
+        pct += '%' + bin.charCodeAt(i).toString(16).padStart(2, '0');
+    }
+    return decodeURIComponent(pct);
+}
+
+function encodeStyleCode(settingsOverride, includeCss = true) {
+    const cfg = settingsOverride ? sanitizeAgySettings(settingsOverride) : getAgySettings();
+    const compact = {};
+    for (let i = 0; i < AGY_STYLE_CODE_KEYS.length; i++) {
+        const k = AGY_STYLE_CODE_KEYS[i];
+        if (cfg[k] !== AGY_DEFAULT_SETTINGS[k]) {
+            compact[k] = cfg[k];
+        }
+    }
+    const payload = { v: 2, s: compact };
+    if (includeCss) {
+        const css = getCustomCss();
+        if (css && css.length <= 4096) payload.css = css;
+    }
+    return AGY_STYLE_CODE_PREFIX + agyBase64UrlEncode(JSON.stringify(payload));
+}
+
+function applyStyleCode(rawCode) {
+    try {
+        const trimmed = String(rawCode || '').trim();
+        if (!trimmed.startsWith(AGY_STYLE_CODE_PREFIX)) {
+            return { ok: false, error: 'Код стиля должен начинаться с AGY-STYLE:' };
+        }
+        const jsonStr = agyBase64UrlDecode(trimmed.slice(AGY_STYLE_CODE_PREFIX.length));
+        const parsed = JSON.parse(jsonStr);
+        if (!parsed || typeof parsed !== 'object' || typeof parsed.s !== 'object' || Array.isArray(parsed.s)) {
+            return { ok: false, error: 'Некорректный формат кода стиля' };
+        }
+        const patch = {};
+        for (let i = 0; i < AGY_STYLE_CODE_KEYS.length; i++) {
+            const k = AGY_STYLE_CODE_KEYS[i];
+            patch[k] = Object.prototype.hasOwnProperty.call(parsed.s, k) ? parsed.s[k] : AGY_DEFAULT_SETTINGS[k];
+        }
+        const next = updateAgySettings(patch, true);
+        let hasCustomCss = false;
+        if (typeof parsed.css === 'string') {
+            setCustomCss(parsed.css, true);
+            hasCustomCss = Boolean(getCustomCss());
+        }
+        return { ok: true, settings: next, hasCustomCss };
+    } catch (e) {
+        return { ok: false, error: (e && e.message) || 'Ошибка декодирования кода стиля' };
+    }
+}
+
 if (typeof window !== 'undefined') {
     window.__antigravity_ru_settings = {
         get: getAgySettings,
         update: (patch) => updateAgySettings(patch, true),
-        reset: () => updateAgySettings(AGY_DEFAULT_SETTINGS, true),
+        reset: () => {
+            setCustomCss('', true);
+            return updateAgySettings(AGY_DEFAULT_SETTINGS, true);
+        },
         exportJson: exportAgySettingsJson,
-        importJson: importAgySettingsJson
+        importJson: importAgySettingsJson,
+        encodeStyleCode,
+        applyStyleCode,
+        getCustomCss,
+        setCustomCss: (css) => setCustomCss(css, true)
     };
 }

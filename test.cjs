@@ -670,10 +670,16 @@ test('settings & language persist across IDE restarts with new random localhost 
         secretGuard: false,
         chatWidth: 'wide',
         hideUpgradeBanner: true,
+        hideMicButton: false,
         chatFontScale: '100',
+        uiFont: 'default',
+        codeFont: 'default',
         codeLigatures: true,
         codeFolding: true,
+        codePreview: true,
         turnNav: true,
+        turnMinimap: true,
+        quickChips: true,
         theme: 'default',
         accent: 'blue',
         wallpaper: 'none',
@@ -1263,6 +1269,140 @@ test('Real Session Telemetry UI (0 CDP) renders tok/s, cache hit %, latency & sw
     s.__antigravity_set_lang('en');
     assert.ok(pillTxt().includes('Cache 97.8%'));
     s.__antigravity_set_lang('ru');
+
+    // v2.0.0: 30-day Activity Heatmap tab inside telemetry popover
+    const days = Array.from({ length: 30 }, (_, idx) => ({
+        date: `2026-11-${String((idx % 28) + 1).padStart(2, '0')}`,
+        turns: idx % 3 === 0 ? 12 : 0,
+        outputTokens: idx % 3 === 0 ? 4500 : 0,
+        cacheReadTokens: idx % 3 === 0 ? 900000 : 0,
+        inputTokens: idx % 3 === 0 ? 25000 : 0,
+        sessions: idx % 3 === 0 ? 2 : 0
+    }));
+    tel.setHeatmapData({
+        ok: true,
+        days,
+        summary: { activeDays: 10, streakDays: 3, maxTurns: 12, sessionsCount: 20, totalTurns: 120, totalOutputTokens: 45000, totalCacheReadTokens: 9000000, avgCacheHitPct: 97.3 }
+    });
+    tel.toggle();
+    tel.setTab('heatmap');
+    const hmGrid = s.__elementsById.get('agy-ru-heatmap-grid');
+    assert.ok(hmGrid, '30-day heatmap grid should render inside telemetry popover');
+    assert.strictEqual(hmGrid.childNodes.length, 30, 'heatmap must render 30 day cells');
+    tel.toggle();
+});
+
+test('v2.0.0 Light themes (Warm Paper / Frost Light), Custom Fonts, Hide Mic, Style Codes & Live Custom CSS', () => {
+    const s = createSandboxWindow();
+    const fx = s.__antigravity_ru_fx;
+    const cfgApi = s.__antigravity_ru_settings;
+
+    // Daylight Time-of-Day maps morning->frost-light and day->warm-paper
+    assert.strictEqual(fx.resolveTimeOfDayPalette(9).theme, 'frost-light');
+    assert.strictEqual(fx.resolveTimeOfDayPalette(14).theme, 'warm-paper');
+
+    // Warm Paper theme applies color-scheme: light & data-agy-color-scheme="light"
+    cfgApi.update({ theme: 'warm-paper', accent: 'amber', uiFont: 'Inter', codeFont: 'JetBrains Mono', hideMicButton: true });
+    const visualStyle = s.__elementsById.get('antigravity-ru-visual-style');
+    assert.ok(visualStyle && visualStyle.textContent.includes('color-scheme: light'), 'light theme must declare color-scheme: light');
+    assert.strictEqual(s.document.documentElement.getAttribute('data-agy-color-scheme'), 'light');
+
+    const zenStyle = s.__elementsById.get('antigravity-ru-zen-style');
+    assert.ok(zenStyle.textContent.includes('"Inter"'), 'custom local UI font should be applied');
+    assert.ok(zenStyle.textContent.includes('"JetBrains Mono"'), 'custom local code font should be applied');
+    assert.ok(zenStyle.textContent.includes('[data-agy-ru-mic-hidden="1"]'), 'hideMicButton rule should be injected');
+
+    // Font sanitizer rejects CSS injection attempts
+    cfgApi.update({ uiFont: 'Inter; background: url(https://evil.test)' });
+    assert.strictEqual(cfgApi.get().uiFont, 'default');
+
+    // Live Custom CSS blocks external @import / https url() / </style breakout
+    cfgApi.setCustomCss('@import url("https://evil.test/x.css"); body { background: url(https://evil.test/a.png); } </style> :root { --x: 1; }');
+    const customCssEl = s.__elementsById.get('antigravity-ru-custom-css');
+    assert.ok(customCssEl, 'custom CSS style tag should mount');
+    assert.strictEqual(customCssEl.textContent.includes('https://evil.test'), false, 'external URLs in custom CSS must be neutralized');
+    assert.strictEqual(customCssEl.textContent.includes('</style'), false, 'style closing tag must be stripped');
+    assert.ok(customCssEl.textContent.includes('--x: 1'));
+
+    // Shareable Style Code (AGY-STYLE:...) round-trip into a clean window
+    const code = cfgApi.encodeStyleCode();
+    assert.ok(code.startsWith('AGY-STYLE:'), 'style code must have AGY-STYLE: prefix');
+    const s2 = createSandboxWindow();
+    const bad = s2.__antigravity_ru_settings.applyStyleCode('NOT-A-CODE');
+    assert.strictEqual(bad.ok, false);
+    const applied = s2.__antigravity_ru_settings.applyStyleCode(code);
+    assert.strictEqual(applied.ok, true);
+    assert.strictEqual(s2.__antigravity_ru_settings.get().theme, 'warm-paper');
+    assert.strictEqual(s2.__antigravity_ru_settings.get().accent, 'amber');
+    assert.strictEqual(s2.__antigravity_ru_settings.get().codeFont, 'JetBrains Mono');
+    assert.strictEqual(s2.__antigravity_ru_settings.get().hideMicButton, true);
+    assert.strictEqual(applied.hasCustomCss, true);
+});
+
+test('v2.0.0 Turn Minimap, Live Code Preview (SVG/HTML/JSON/CSV), Quick Chips / Scratchpad & Boot Fuse', () => {
+    const s = createSandboxWindow();
+    // 1. Boot Fuse health report
+    assert.ok(s.__antigravity_ru_health && s.__antigravity_ru_health.ok === true, 'Boot Fuse health should report ok');
+    assert.strictEqual(s.__antigravity_ru_health.failed.length, 0);
+
+    // 2. Turn Minimap collects turns, flags errors, and jumps
+    const mm = s.__antigravity_ru_minimap;
+    const u1 = s.document.createElement('DIV');
+    u1.setAttribute('data-testid', 'user-message-content');
+    u1.textContent = 'Build dashboard';
+    const a1 = s.document.createElement('DIV');
+    a1.setAttribute('data-testid', 'agent-response');
+    a1.textContent = 'Uncaught TypeError: cannot read property foo of undefined';
+    let jumpedToA1 = false;
+    a1.scrollIntoView = () => { jumpedToA1 = true; };
+
+    const origQSA = s.document.querySelectorAll;
+    s.document.querySelectorAll = (sel) => (sel.includes('user-message-content') ? [u1, a1] : []);
+    try {
+        mm.sync();
+        const turns = mm.getTurns();
+        assert.strictEqual(turns.length, 2);
+        assert.strictEqual(turns[0].kind, 'user');
+        assert.strictEqual(turns[1].hasError, true);
+        assert.strictEqual(mm.jumpTo(1), a1);
+        assert.strictEqual(jumpedToA1, true);
+    } finally {
+        s.document.querySelectorAll = origQSA;
+    }
+
+    // 3. Live Code Preview detects SVG, HTML, JSON, CSV and renders sandboxed iframe with strict CSP
+    const pv = s.__antigravity_ru_preview;
+    assert.strictEqual(pv.detect('<svg width="40" height="40"><circle cx="20" cy="20" r="10"/></svg>'), 'svg');
+    assert.strictEqual(pv.detect('<div><h1>Hello</h1><p>World</p></div>', 'language-html'), 'html');
+    assert.strictEqual(pv.detect('{"name":"Antigravity","version":"2.0.0"}'), 'json');
+    assert.strictEqual(pv.detect('name,score\nAlice,95\nBob,88'), 'csv');
+    assert.strictEqual(pv.detect('const x = 1 + 2;'), null);
+
+    const wrap = s.document.createElement('DIV');
+    const svgPre = s.document.createElement('PRE');
+    const svgCode = s.document.createElement('CODE');
+    svgCode.textContent = '<svg width="32" height="32"><circle cx="16" cy="16" r="12"/></svg>';
+    svgPre.appendChild(svgCode);
+    wrap.appendChild(svgPre);
+    const card = pv.toggle(svgPre, 'svg', null);
+    assert.ok(card, 'SVG preview card should mount');
+    const iframe = card.querySelector('iframe');
+    assert.ok(iframe, 'SVG preview must render inside an iframe');
+    assert.strictEqual(iframe.getAttribute('sandbox'), '', 'iframe sandbox must be empty (zero script/same-origin)');
+    assert.ok(iframe.getAttribute('srcdoc').includes("default-src 'none'"), 'preview iframe must enforce default-src none CSP');
+
+    // 4. Quick Action Chips, custom snippets & Scratchpad
+    const qc = s.__antigravity_ru_chips;
+    assert.strictEqual(qc.addSnippet('PR Review', 'Review this diff for edge cases'), true);
+    assert.strictEqual(qc.getSnippets().length, 1);
+    qc.setScratchpad('Draft prompt notes');
+    assert.strictEqual(qc.getScratchpad(), 'Draft prompt notes');
+    const composer = s.document.createElement('TEXTAREA');
+    composer.value = '';
+    assert.strictEqual(qc.insert('Run tests', composer), true);
+    assert.strictEqual(composer.value, 'Run tests');
+    assert.strictEqual(qc.removeSnippet(qc.getSnippets()[0].id), true);
+    assert.strictEqual(qc.getSnippets().length, 0);
 });
 
 test('all CLI scripts have valid JS syntax', () => {
@@ -1287,6 +1427,7 @@ async function runAsyncTests() {
         assert.ok(ipcCode.includes('-PassThru'), 'Windows updater IPC should verify spawned updater PID via Start-Process -PassThru');
         assert.ok(ipcCode.includes("execFile('powershell.exe'"), 'Windows updater IPC must use execFile (never detached:true on powershell.exe)');
         assert.ok(ipcCode.includes('antigravity-ru:session-stats'), 'IPC block should expose read-only transcript session-stats handler');
+        assert.ok(ipcCode.includes('antigravity-ru:activity-heatmap'), 'IPC block should expose read-only 30-day activity-heatmap handler');
         const patcherSrc = fs.readFileSync(path.join(__dirname, 'patcher.cjs'), 'utf8');
         assert.strictEqual(patcherSrc.includes("'/T', '/F'"), false, 'stopAntigravity must never pass /T to taskkill (would kill updater tree)');
 

@@ -47,6 +47,9 @@ const MODULES = [
     'ru-search.js',
     'live-translate.js',
     'session-stats.js',
+    'turn-minimap.js',
+    'code-preview.js',
+    'quick-chips.js',
     'ui-switcher.js',
     'dev-collector.js',
     'boot.js'

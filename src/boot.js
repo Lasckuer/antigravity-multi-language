@@ -1,30 +1,50 @@
-// Minimal bootstrap: wait for document.body, mount switcher, settings, Secret Guard & dev collector, translate once.
+// Minimal bootstrap with Boot Fuse isolation: each module mounts inside its own fault-tolerant guard
+// so an upstream DOM change can never break Antigravity UI or crash sibling modules.
 (function bootRussianLocalization() {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
     if (window.__antigravity_ru_booted) return;
     window.__antigravity_ru_booted = true;
 
+    const health = { ok: true, loaded: [], failed: [] };
+    const safeRun = (name, fn) => {
+        if (typeof fn !== 'function') return;
+        try {
+            fn();
+            health.loaded.push(name);
+        } catch (err) {
+            health.ok = false;
+            health.failed.push({ name, error: (err && err.message) || String(err) });
+            try { console.warn(`[antigravity-ru] Module "${name}" isolated by boot fuse:`, err); } catch {}
+        }
+    };
+
     const start = () => {
         if (!document.body) return false;
-        if (typeof loadAgySettings === 'function') loadAgySettings();
-        if (typeof readStoredLanguage === 'function') currentUiLang = readStoredLanguage();
-        if (typeof applyZenUiStyles === 'function') applyZenUiStyles();
-        if (typeof applyVisualSuite === 'function') applyVisualSuite();
-        if (typeof mountLangSwitcherUi === 'function') mountLangSwitcherUi();
-        if (typeof mountSecretGuard === 'function') mountSecretGuard();
-        if (typeof mountNeuralPulse === 'function') mountNeuralPulse();
-        if (typeof mountPromptMeter === 'function') mountPromptMeter();
-        if (typeof mountPrivacyShield === 'function') mountPrivacyShield();
-        if (typeof mountSidebarPulse === 'function') mountSidebarPulse();
-        if (typeof mountChatTools === 'function') mountChatTools();
-        if (typeof mountRuSearch === 'function') mountRuSearch();
-        if (typeof mountLiveTranslate === 'function') mountLiveTranslate();
-        if (typeof mountSessionStats === 'function') mountSessionStats();
-        if (typeof mountDevCollector === 'function') mountDevCollector();
-        if (!isEnglishMode()) {
-            translateTree(document.body);
-            startObserving();
-        }
+        safeRun('settings', () => { if (typeof loadAgySettings === 'function') loadAgySettings(); });
+        safeRun('lang', () => { if (typeof readStoredLanguage === 'function') currentUiLang = readStoredLanguage(); });
+        safeRun('zen-ui', () => { if (typeof applyZenUiStyles === 'function') applyZenUiStyles(); });
+        safeRun('visual-fx', () => { if (typeof applyVisualSuite === 'function') applyVisualSuite(); });
+        safeRun('ui-switcher', () => { if (typeof mountLangSwitcherUi === 'function') mountLangSwitcherUi(); });
+        safeRun('secret-guard', () => { if (typeof mountSecretGuard === 'function') mountSecretGuard(); });
+        safeRun('neural-pulse', () => { if (typeof mountNeuralPulse === 'function') mountNeuralPulse(); });
+        safeRun('prompt-meter', () => { if (typeof mountPromptMeter === 'function') mountPromptMeter(); });
+        safeRun('privacy-shield', () => { if (typeof mountPrivacyShield === 'function') mountPrivacyShield(); });
+        safeRun('sidebar-pulse', () => { if (typeof mountSidebarPulse === 'function') mountSidebarPulse(); });
+        safeRun('chat-tools', () => { if (typeof mountChatTools === 'function') mountChatTools(); });
+        safeRun('ru-search', () => { if (typeof mountRuSearch === 'function') mountRuSearch(); });
+        safeRun('live-translate', () => { if (typeof mountLiveTranslate === 'function') mountLiveTranslate(); });
+        safeRun('session-stats', () => { if (typeof mountSessionStats === 'function') mountSessionStats(); });
+        safeRun('turn-minimap', () => { if (typeof mountTurnMinimap === 'function') mountTurnMinimap(); });
+        safeRun('code-preview', () => { if (typeof mountCodePreview === 'function') mountCodePreview(); });
+        safeRun('quick-chips', () => { if (typeof mountQuickChips === 'function') mountQuickChips(); });
+        safeRun('dev-collector', () => { if (typeof mountDevCollector === 'function') mountDevCollector(); });
+        safeRun('dom-engine', () => {
+            if (!isEnglishMode()) {
+                translateTree(document.body);
+                startObserving();
+            }
+        });
+        window.__antigravity_ru_health = health;
         return true;
     };
 

@@ -145,6 +145,42 @@ const AGY_THEME_PRESETS = Object.freeze({
         panelBg: 'rgba(24, 19, 16, 0.85)',
         tint: 'radial-gradient(ellipse 75% 55% at 50% -10%, rgba(245, 158, 11, 0.11), transparent 68%)',
         preview: ['#120f0c', '#261f18', '#fbbf24']
+    }),
+    'warm-paper': Object.freeze({
+        id: 'warm-paper',
+        label: 'Warm Paper',
+        labelEn: 'Warm Paper',
+        hint: 'Тёплая бумага',
+        hintEn: 'Warm paper',
+        isLight: true,
+        bg: '#f5f1e8',
+        surface: 'rgba(248, 244, 236, 0.90)',
+        surfaceSolid: '#ede6d8',
+        border: 'rgba(72, 57, 38, 0.17)',
+        panelBg: 'rgba(250, 246, 239, 0.96)',
+        text: '#1f1b16',
+        textMuted: '#5b5247',
+        codeBg: '#eae3d4',
+        tint: 'radial-gradient(ellipse 80% 55% at 50% -10%, rgba(217, 119, 6, 0.08), transparent 68%)',
+        preview: ['#f5f1e8', '#e8dfd0', '#b45309']
+    }),
+    'frost-light': Object.freeze({
+        id: 'frost-light',
+        label: 'Frost Light',
+        labelEn: 'Frost Light',
+        hint: 'Светлое стекло',
+        hintEn: 'Frosted daylight',
+        isLight: true,
+        bg: '#f2f5fa',
+        surface: 'rgba(246, 249, 253, 0.90)',
+        surfaceSolid: '#e7edf6',
+        border: 'rgba(30, 41, 59, 0.15)',
+        panelBg: 'rgba(248, 250, 254, 0.96)',
+        text: '#0f172a',
+        textMuted: '#475569',
+        codeBg: '#e8eef7',
+        tint: 'radial-gradient(ellipse 80% 55% at 50% -10%, rgba(37, 99, 235, 0.08), transparent 68%)',
+        preview: ['#f2f5fa', '#e2eaf5', '#2563eb']
     })
 });
 
@@ -551,9 +587,11 @@ function buildVisualThemeCss(cfg) {
         return '';
     }
 
+    const isLight = Boolean(theme.isLight);
     const parts = [
         `:root {
-    --agy-accent: ${accent.hex};
+    color-scheme: ${isLight ? 'light' : 'dark'};
+    --agy-accent: ${isLight ? accent.solid : accent.hex};
     --agy-accent-solid: ${accent.solid};
     --agy-accent-rgb: ${accent.rgb};
     --agy-accent-glow-rgb: ${accent.glowRgb};
@@ -561,6 +599,8 @@ function buildVisualThemeCss(cfg) {
     --agy-prism-c: ${accent.prismC};
     --agy-panel-bg: ${theme.panelBg};
     --agy-panel-border: ${hasCustomTheme ? theme.border : `rgba(${accent.rgb}, 0.28)`};
+    --agy-text: ${isLight ? (theme.text || '#141923') : '#e8eaed'};
+    --agy-text-muted: ${isLight ? (theme.textMuted || '#475569') : '#9aa0a6'};
 }`
     ];
 
@@ -569,6 +609,7 @@ function buildVisualThemeCss(cfg) {
 html, body {
     background-color: ${theme.bg} !important;
     background-image: ${theme.tint} !important;
+    ${isLight ? `color: ${theme.text || '#141923'} !important;` : ''}
 }
 aside, nav,
 [role="dialog"]:not(#antigravity-ru-panel),
@@ -577,20 +618,82 @@ aside, nav,
     background-color: ${theme.surface} !important;
     backdrop-filter: blur(16px) saturate(140%);
     border-color: ${theme.border} !important;
+    ${isLight ? `color: ${theme.text || '#141923'} !important;` : ''}
 }
 main {
     background-color: transparent !important;
 }
 ::selection {
-    background: rgba(${accent.rgb}, 0.30);
+    background: rgba(${accent.rgb}, ${isLight ? '0.26' : '0.30'});
 }
 ::-webkit-scrollbar-thumb {
-    background: rgba(${accent.rgb}, 0.24);
+    background: rgba(${accent.rgb}, ${isLight ? '0.36' : '0.24'});
     border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-    background: rgba(${accent.rgb}, 0.44);
+    background: rgba(${accent.rgb}, ${isLight ? '0.56' : '0.44'});
 }
+${isLight ? `
+main, [data-testid="agent-response"], [data-testid="user-message-content"], .prose, textarea, input {
+    color: ${theme.text || '#141923'} !important;
+}
+textarea, input, [contenteditable="true"] {
+    caret-color: ${accent.solid};
+}
+pre, code:not(.monaco-editor code) {
+    background-color: ${theme.codeBg || '#e8eef7'} !important;
+    color: ${theme.text || '#0f172a'} !important;
+    border-color: ${theme.border} !important;
+}
+#antigravity-ru-panel,
+#antigravity-ru-switcher-wrap,
+#antigravity-ru-stats-pill,
+#antigravity-ru-stats-pop,
+#antigravity-ru-bm-drawer,
+#antigravity-ru-chips-pop {
+    color: ${theme.text || '#141923'} !important;
+    background: ${theme.panelBg} !important;
+    border-color: ${theme.border} !important;
+    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.14), 0 0 0 1px ${theme.border} !important;
+}
+#antigravity-ru-switcher,
+#antigravity-ru-gear,
+#antigravity-ru-panel .agy-p-title,
+#antigravity-ru-panel .agy-p-lbl,
+#antigravity-ru-panel .agy-p-card-name,
+#antigravity-ru-panel .agy-p-io-btn,
+#antigravity-ru-stats-pop .agy-st-head,
+#antigravity-ru-stats-pop .agy-st-val {
+    color: ${theme.text || '#141923'} !important;
+}
+#antigravity-ru-panel .agy-p-hint,
+#antigravity-ru-panel .agy-p-card-hint,
+#antigravity-ru-panel .agy-p-tab:not([aria-selected="true"]),
+#antigravity-ru-panel .agy-p-close,
+#antigravity-ru-stats-pop .agy-st-lbl,
+#antigravity-ru-stats-pop .agy-st-sec {
+    color: ${theme.textMuted || '#475569'} !important;
+}
+#antigravity-ru-panel .agy-p-theme-card,
+#antigravity-ru-panel .agy-p-fx-card,
+#antigravity-ru-panel .agy-p-seg button:not([data-active="1"]),
+#antigravity-ru-panel .agy-p-io-btn,
+#antigravity-ru-panel .agy-p-select,
+#antigravity-ru-panel .agy-p-input,
+#antigravity-ru-panel .agy-p-textarea,
+#antigravity-ru-panel .agy-p-details,
+#antigravity-ru-stats-pop .agy-st-card {
+    background: rgba(15, 23, 42, 0.045) !important;
+    border-color: ${theme.border} !important;
+}
+#antigravity-ru-panel .agy-p-tabs {
+    border-bottom-color: ${theme.border} !important;
+}
+#antigravity-ru-panel .agy-p-switch:not([aria-checked="true"]) {
+    background: rgba(15, 23, 42, 0.18) !important;
+    border-color: ${theme.border} !important;
+}
+` : ''}
 @media (forced-colors: active) {
     aside, nav, [role="dialog"], [role="menu"], [role="listbox"] {
         backdrop-filter: none;
@@ -2359,15 +2462,35 @@ function resolveTimeOfDayPalette(hourOverride) {
         ? ((Math.floor(hourOverride) % 24) + 24) % 24
         : new Date().getHours();
     if (h >= 6 && h < 12) {
-        return { period: 'morning', labelRu: 'Утро', labelEn: 'Morning', theme: 'obsidian-glass', accent: 'cyan' };
+        return { period: 'morning', labelRu: 'Утро', labelEn: 'Morning', theme: 'frost-light', accent: 'cyan' };
     }
     if (h >= 12 && h < 18) {
-        return { period: 'day', labelRu: 'День', labelEn: 'Day', theme: 'obsidian-glass', accent: 'blue' };
+        return { period: 'day', labelRu: 'День', labelEn: 'Day', theme: 'warm-paper', accent: 'blue' };
     }
     if (h >= 18 && h < 22) {
         return { period: 'evening', labelRu: 'Вечер', labelEn: 'Evening', theme: 'warm-night', accent: 'amber' };
     }
     return { period: 'night', labelRu: 'Ночь', labelEn: 'Night', theme: 'midnight-nebula', accent: 'violet' };
+}
+
+function applyCustomCssStyle(cssOverride) {
+    if (typeof document === 'undefined') return;
+    const raw = typeof cssOverride === 'string'
+        ? cssOverride
+        : (typeof getCustomCss === 'function' ? getCustomCss() : '');
+    const css = typeof sanitizeCustomCss === 'function' ? sanitizeCustomCss(raw) : String(raw || '').trim();
+    const id = 'antigravity-ru-custom-css';
+    let el = document.getElementById(id);
+    if (!css) {
+        if (el) el.remove();
+        return;
+    }
+    if (!el) {
+        el = document.createElement('style');
+        el.id = id;
+        (document.head || document.documentElement).appendChild(el);
+    }
+    el.textContent = css;
 }
 
 function applyVisualSuite(settingsOverride) {
@@ -2406,11 +2529,17 @@ function applyVisualSuite(settingsOverride) {
     }
 
     const root = document.documentElement;
+    const activePreset = getThemePreset(cfg.theme);
     if (root && typeof root.setAttribute === 'function') {
         if (cfg.theme && cfg.theme !== 'default') {
             root.setAttribute('data-agy-theme', cfg.theme);
         } else if (typeof root.removeAttribute === 'function') {
             root.removeAttribute('data-agy-theme');
+        }
+        if (activePreset && activePreset.isLight) {
+            root.setAttribute('data-agy-color-scheme', 'light');
+        } else if (typeof root.removeAttribute === 'function') {
+            root.removeAttribute('data-agy-color-scheme');
         }
         if (cfg.accent && cfg.accent !== 'blue') {
             root.setAttribute('data-agy-accent', cfg.accent);
@@ -2424,6 +2553,7 @@ function applyVisualSuite(settingsOverride) {
         pillWrap.setAttribute('data-autohide', cfg.autoHidePill ? '1' : '0');
     }
 
+    applyCustomCssStyle();
     mountWallpaperLayer(cfg);
     mountComposerAura(Boolean(cfg.composerGlow));
     mountAmbientFx(cfg);

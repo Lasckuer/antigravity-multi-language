@@ -4,7 +4,9 @@
 const agySessionStatsState = {
     enabled: false,
     popOpen: false,
+    activeTab: 'session', // 'session' | 'heatmap'
     lastData: null,
+    heatmapData: null,
     pillEl: null,
     pillTextEl: null,
     popEl: null,
@@ -165,6 +167,82 @@ function buildSessionStatsCss() {
     border-color: var(--agy-accent, #8ab4f8);
     color: #fff;
 }
+#antigravity-ru-stats-pop .agy-st-tabs {
+    display: flex;
+    gap: 4px;
+    padding: 2px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+#antigravity-ru-stats-pop .agy-st-tab {
+    flex: 1;
+    border: none;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 4px 6px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.14s ease, color 0.14s ease;
+}
+#antigravity-ru-stats-pop .agy-st-tab[data-active="1"] {
+    background: rgba(var(--agy-accent-rgb, 138, 180, 248), 0.22);
+    color: #f8fafc;
+}
+[data-agy-color-scheme="light"] #antigravity-ru-stats-pop .agy-st-tab[data-active="1"] {
+    background: rgba(var(--agy-accent-rgb, 37, 99, 235), 0.16);
+    color: #0f172a;
+}
+#antigravity-ru-stats-pop .agy-st-spark {
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    height: 28px;
+    padding: 4px 6px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+}
+#antigravity-ru-stats-pop .agy-st-spark-bar {
+    flex: 1;
+    min-height: 3px;
+    border-radius: 2px 2px 0 0;
+    background: linear-gradient(180deg, var(--agy-accent, #8ab4f8), rgba(var(--agy-accent-rgb, 138, 180, 248), 0.35));
+}
+#antigravity-ru-stats-pop .agy-st-hm-grid {
+    display: grid;
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    gap: 4px;
+    padding: 6px;
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+}
+#antigravity-ru-stats-pop .agy-st-hm-cell {
+    aspect-ratio: 1 / 1;
+    border-radius: 4px;
+    background: rgba(148, 163, 184, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+}
+#antigravity-ru-stats-pop .agy-st-hm-cell[data-lvl="1"] { background: rgba(52, 211, 153, 0.28); border-color: rgba(52, 211, 153, 0.35); }
+#antigravity-ru-stats-pop .agy-st-hm-cell[data-lvl="2"] { background: rgba(52, 211, 153, 0.50); border-color: rgba(52, 211, 153, 0.55); }
+#antigravity-ru-stats-pop .agy-st-hm-cell[data-lvl="3"] { background: rgba(16, 185, 129, 0.76); border-color: rgba(52, 211, 153, 0.80); }
+#antigravity-ru-stats-pop .agy-st-hm-cell[data-lvl="4"] { background: #34d399; border-color: #a7f3d0; box-shadow: 0 0 6px rgba(52, 211, 153, 0.55); }
+#antigravity-ru-stats-pop .agy-st-hm-legend {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 9.5px;
+    color: #94a3b8;
+}
+#antigravity-ru-stats-pop .agy-st-hm-empty {
+    font-size: 11px;
+    color: #94a3b8;
+    text-align: center;
+    padding: 12px 6px;
+}
 @media (forced-colors: active) {
     #antigravity-ru-stats-pill,
     #antigravity-ru-stats-pop {
@@ -226,13 +304,40 @@ function renderSessionStatsUi() {
         const head = document.createElement('div');
         head.className = 'agy-st-head';
         const title = document.createElement('span');
-        title.textContent = isRu ? '⚡ Телеметрия сессии' : '⚡ Session Telemetry';
+        title.textContent = isRu ? '⚡ Телеметрия и активность' : '⚡ Session & Activity';
         const badge = document.createElement('span');
         badge.className = 'agy-st-badge';
         badge.textContent = '0 CDP';
         head.appendChild(title);
         head.appendChild(badge);
         pop.appendChild(head);
+
+        const tabs = document.createElement('div');
+        tabs.className = 'agy-st-tabs';
+        tabs.setAttribute('role', 'tablist');
+        [
+            ['session', isRu ? 'Сессия' : 'Session'],
+            ['heatmap', isRu ? '30 дней' : '30 Days']
+        ].forEach(([tid, tlbl]) => {
+            const tb = document.createElement('button');
+            tb.type = 'button';
+            tb.className = 'agy-st-tab';
+            tb.id = `agy-ru-stats-tab-${tid}`;
+            tb.setAttribute('role', 'tab');
+            tb.setAttribute('data-active', agySessionStatsState.activeTab === tid ? '1' : '0');
+            tb.textContent = tlbl;
+            tb.addEventListener('click', (ev) => {
+                ev.preventDefault();
+                ev.stopPropagation();
+                agySessionStatsState.activeTab = tid;
+                if (tid === 'heatmap' && !agySessionStatsState.heatmapData) {
+                    refreshActivityHeatmap();
+                }
+                renderSessionStatsUi();
+            });
+            tabs.appendChild(tb);
+        });
+        pop.appendChild(tabs);
 
         const addSec = (text) => {
             const s = document.createElement('div');
@@ -259,27 +364,96 @@ function renderSessionStatsUi() {
             pop.appendChild(g);
         };
 
-        addSec(isRu ? 'Последний ответ' : 'Last reply');
-        addGrid([
-            [last.tokPerSec > 0 ? `${last.tokPerSec} tok/s` : '—', isRu ? 'Скорость вывода' : 'Throughput'],
-            [last.durationSec > 0 ? `${last.durationSec}s` : '—', isRu ? 'Время ответа' : 'Response time'],
-            [`${last.cacheHitPct}%`, isRu ? 'Попадание в кэш' : 'Cache hit rate'],
-            [formatStatTokens(last.contextTokens), isRu ? 'Реальный контекст' : 'Real context']
-        ]);
+        if (agySessionStatsState.activeTab === 'heatmap') {
+            const hm = agySessionStatsState.heatmapData;
+            if (!hm || !hm.ok || !Array.isArray(hm.days)) {
+                const empty = document.createElement('div');
+                empty.className = 'agy-st-hm-empty';
+                empty.textContent = isRu ? 'Сканирование локальных логов…' : 'Scanning local transcripts…';
+                pop.appendChild(empty);
+            } else {
+                const sum = hm.summary || {};
+                addSec(isRu ? 'Активность за 30 дней' : '30-Day Activity Heatmap');
+                const hmGrid = document.createElement('div');
+                hmGrid.className = 'agy-st-hm-grid';
+                hmGrid.id = 'agy-ru-heatmap-grid';
+                const maxT = Math.max(1, Number(sum.maxTurns) || 1);
+                for (let i = 0; i < hm.days.length; i++) {
+                    const d = hm.days[i];
+                    const cell = document.createElement('div');
+                    cell.className = 'agy-st-hm-cell';
+                    const t = Number(d.turns) || 0;
+                    const lvl = t <= 0 ? 0 : (t / maxT <= 0.25 ? 1 : (t / maxT <= 0.5 ? 2 : (t / maxT <= 0.78 ? 3 : 4)));
+                    cell.setAttribute('data-lvl', String(lvl));
+                    cell.setAttribute('data-date', String(d.date || ''));
+                    const dayCtx = (Number(d.inputTokens) || 0) + (Number(d.cacheReadTokens) || 0);
+                    const dayCachePct = dayCtx > 0 ? Math.round(((Number(d.cacheReadTokens) || 0) / dayCtx) * 100) : 0;
+                    cell.title = isRu
+                        ? `${d.date}: ${t} ходов · ${formatStatTokens(d.outputTokens)} выв. · кэш ${dayCachePct}%`
+                        : `${d.date}: ${t} turns · ${formatStatTokens(d.outputTokens)} out · cache ${dayCachePct}%`;
+                    hmGrid.appendChild(cell);
+                }
+                pop.appendChild(hmGrid);
 
-        addSec(isRu ? 'За сессию' : 'Session total');
-        addGrid([
-            [`${sess.turns || 0}`, isRu ? 'Шагов модели' : 'Model turns'],
-            [`${sess.toolCalls || 0}`, isRu ? 'Вызовов тулов' : 'Tool calls'],
-            [`${sess.avgCacheHitPct || 0}%`, isRu ? 'Средний кэш' : 'Avg cache hit'],
-            [formatStatTokens(sess.outputTokens || 0), isRu ? 'Сгенерировано' : 'Total output']
-        ]);
+                const leg = document.createElement('div');
+                leg.className = 'agy-st-hm-legend';
+                const legLeft = document.createElement('span');
+                legLeft.textContent = hm.days[0] ? hm.days[0].date.slice(5) : '';
+                const legRight = document.createElement('span');
+                legRight.textContent = isRu
+                    ? `Серия: ${sum.streakDays || 0} дн. · Дней: ${sum.activeDays || 0}/30`
+                    : `Streak: ${sum.streakDays || 0}d · Active: ${sum.activeDays || 0}/30`;
+                leg.appendChild(legLeft);
+                leg.appendChild(legRight);
+                pop.appendChild(leg);
+
+                addSec(isRu ? 'Экономия на кэше (30 дн.)' : 'Cache Savings (30d)');
+                addGrid([
+                    [formatStatTokens(sum.totalCacheReadTokens || 0), isRu ? 'Сэкономлено кэшем' : 'Cached tokens'],
+                    [`${sum.avgCacheHitPct || 0}%`, isRu ? 'Средний кэш-хит' : 'Avg cache hit'],
+                    [`${sum.totalTurns || 0}`, isRu ? 'Ходов за 30 дней' : '30d model turns'],
+                    [formatStatTokens(sum.totalOutputTokens || 0), isRu ? 'Вывод за 30 дней' : '30d output']
+                ]);
+            }
+        } else {
+            addSec(isRu ? 'Последний ответ' : 'Last reply');
+            addGrid([
+                [last.tokPerSec > 0 ? `${last.tokPerSec} tok/s` : '—', isRu ? 'Скорость вывода' : 'Throughput'],
+                [last.durationSec > 0 ? `${last.durationSec}s` : '—', isRu ? 'Время ответа' : 'Response time'],
+                [`${last.cacheHitPct}%`, isRu ? 'Попадание в кэш' : 'Cache hit rate'],
+                [formatStatTokens(last.contextTokens), isRu ? 'Реальный контекст' : 'Real context']
+            ]);
+
+            if (Array.isArray(data.recentTps) && data.recentTps.length >= 2) {
+                addSec(isRu ? 'График скорости (tok/s)' : 'Speed trend (tok/s)');
+                const spark = document.createElement('div');
+                spark.className = 'agy-st-spark';
+                const maxV = Math.max(1, ...data.recentTps);
+                for (let i = 0; i < data.recentTps.length; i++) {
+                    const bar = document.createElement('div');
+                    bar.className = 'agy-st-spark-bar';
+                    const pct = Math.max(12, Math.round((data.recentTps[i] / maxV) * 100));
+                    bar.style.height = `${pct}%`;
+                    bar.title = `${data.recentTps[i]} tok/s`;
+                    spark.appendChild(bar);
+                }
+                pop.appendChild(spark);
+            }
+
+            addSec(isRu ? 'За сессию' : 'Session total');
+            addGrid([
+                [`${sess.turns || 0}`, isRu ? 'Шагов модели' : 'Model turns'],
+                [`${sess.toolCalls || 0}`, isRu ? 'Вызовов тулов' : 'Tool calls'],
+                [`${sess.avgCacheHitPct || 0}%`, isRu ? 'Средний кэш' : 'Avg cache hit'],
+                [formatStatTokens(sess.outputTokens || 0), isRu ? 'Сгенерировано' : 'Total output']
+            ]);
+        }
 
         const foot = document.createElement('div');
         foot.className = 'agy-st-foot';
         const info = document.createElement('span');
         const shortId = data.convId ? data.convId.slice(0, 8) : 'local';
-        info.textContent = `read-only · #${shortId}`;
+        info.textContent = agySessionStatsState.activeTab === 'heatmap' ? 'read-only · 30d' : `read-only · #${shortId}`;
         const refBtn = document.createElement('button');
         refBtn.type = 'button';
         refBtn.className = 'agy-st-refresh';
@@ -288,6 +462,7 @@ function renderSessionStatsUi() {
             ev.preventDefault();
             ev.stopPropagation();
             refreshSessionStats();
+            if (agySessionStatsState.activeTab === 'heatmap') refreshActivityHeatmap();
         });
         foot.appendChild(info);
         foot.appendChild(refBtn);
@@ -310,6 +485,21 @@ async function refreshSessionStats() {
     return null;
 }
 
+async function refreshActivityHeatmap() {
+    if (!agySessionStatsState.enabled) return null;
+    const bridge = typeof window !== 'undefined' ? window.__antigravity_ru_stats : null;
+    if (!bridge || typeof bridge.heatmap !== 'function') return null;
+    try {
+        const res = await bridge.heatmap();
+        if (res && res.ok) {
+            agySessionStatsState.heatmapData = res;
+            renderSessionStatsUi();
+            return res;
+        }
+    } catch {}
+    return null;
+}
+
 function toggleSessionStatsPopover() {
     if (!agySessionStatsState.enabled || !agySessionStatsState.popEl) return;
     agySessionStatsState.popOpen = !agySessionStatsState.popOpen;
@@ -319,6 +509,7 @@ function toggleSessionStatsPopover() {
         agySessionStatsState.popEl.removeAttribute('hidden');
         renderSessionStatsUi();
         refreshSessionStats();
+        if (agySessionStatsState.activeTab === 'heatmap') refreshActivityHeatmap();
     } else {
         closeSessionStatsPopover();
     }
@@ -430,8 +621,12 @@ function mountSessionStats() {
 if (typeof window !== 'undefined') {
     window.__antigravity_ru_telemetry = {
         refresh: refreshSessionStats,
+        refreshHeatmap: refreshActivityHeatmap,
         setData: (d) => { agySessionStatsState.lastData = d; renderSessionStatsUi(); },
         getData: () => agySessionStatsState.lastData,
+        setHeatmapData: (d) => { agySessionStatsState.heatmapData = d; renderSessionStatsUi(); },
+        getHeatmapData: () => agySessionStatsState.heatmapData,
+        setTab: (t) => { agySessionStatsState.activeTab = t === 'heatmap' ? 'heatmap' : 'session'; renderSessionStatsUi(); },
         toggle: toggleSessionStatsPopover,
         render: renderSessionStatsUi
     };
