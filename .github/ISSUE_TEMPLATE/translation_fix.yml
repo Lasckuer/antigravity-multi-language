@@ -1,0 +1,25 @@
+name: "🌐 Translation Fix / Правка перевода"
+description: "Report an untranslated phrase or suggest a better Russian translation / Непереведённая или неточная фраза"
+title: "[i18n]: "
+labels: ["translation"]
+body:
+  - type: markdown
+    attributes:
+      value: "Подсказка: в самой IDE можно также нажать `Alt+Shift+Click` по любой фразе, чтобы поправить перевод мгновенно локально."
+  - type: input
+    id: original
+    attributes:
+      label: "Original English text / Оригинальная фраза на английском"
+      placeholder: "e.g. Review changes before applying"
+    validations:
+      required: true
+  - type: input
+    id: suggested
+    attributes:
+      label: "Suggested Russian translation / Предлагаемый перевод"
+      placeholder: "Например: Проверить изменения перед применением"
+  - type: textarea
+    id: context
+    attributes:
+      label: "Where in Antigravity does it appear? / Где в интерфейсе встречается?"
+      placeholder: "Например: меню настроек -> Plugins, кнопка в чате, тултип..."

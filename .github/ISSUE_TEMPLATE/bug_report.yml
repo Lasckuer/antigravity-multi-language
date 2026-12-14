@@ -1,0 +1,49 @@
+name: "🐛 Bug Report / Сообщить о баге"
+description: "Report a bug, crash, or UI glitch / Сообщить об ошибке или проблеме в интерфейсе"
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "Спасибо за репорт! Заполните детали ниже (можно на русском или английском)."
+  - type: dropdown
+    id: os
+    attributes:
+      label: "Operating System / ОС"
+      options:
+        - "Windows 11"
+        - "Windows 10"
+        - "macOS (Apple Silicon)"
+        - "macOS (Intel)"
+        - "Linux"
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: "Versions / Версии (antigravity-ru & Google Antigravity)"
+      placeholder: "e.g. antigravity-ru v2.0.0, Antigravity v2.40.0"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: "What happened? / Что произошло?"
+      description: "Describe the bug and expected behavior."
+      placeholder: "Опишите проблему и ожидаемое поведение..."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: "Steps to reproduce / Шаги для воспроизведения"
+      placeholder: |
+        1. Open Settings -> Backdrop
+        2. Enable ...
+        3. Observe ...
+  - type: textarea
+    id: logs
+    attributes:
+      label: "Diagnostics / Вывод patcher --doctor (optional)"
+      description: "Run `node patcher.cjs --doctor` or paste screenshots/logs (make sure to remove personal tokens)."
+      render: shell

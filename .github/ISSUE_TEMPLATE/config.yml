@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: "📖 Documentation (RU)"
+    url: https://github.com/Lasckuer/antigravity-ru#readme
+    about: "Полная документация, горячие клавиши и быстрый старт на русском"
+  - name: "🇬🇧 Documentation (EN)"
+    url: https://github.com/Lasckuer/antigravity-ru/blob/main/README_EN.md
+    about: "English guide for Antigravity Visual & Power Suite"
+  - name: "📦 Releases & Changelog"
+    url: https://github.com/Lasckuer/antigravity-ru/releases
+    about: "Download verified immutable releases with SHA256SUMS.txt"

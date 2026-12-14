@@ -1,0 +1,33 @@
+name: "✨ Feature Request / Идея новой функции"
+description: "Suggest a new feature, theme, live wallpaper, or UX improvement / Предложить фичу или тему"
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: "Все идеи читаются и часто попадают в ближайшие релизы! Можно писать на русском или английском."
+  - type: dropdown
+    id: category
+    attributes:
+      label: "Category / Категория"
+      options:
+        - "Visual / Theme / Live Wallpaper"
+        - "Chat UX & Productivity"
+        - "Security & Privacy"
+        - "Telemetry & Stats"
+        - "Localization / Dictionary"
+        - "Installer / CLI / Updater"
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: "Describe your idea / Опишите идею"
+      placeholder: "Что хочется добавить и какую задачу это решает?"
+    validations:
+      required: true
+  - type: textarea
+    id: references
+    attributes:
+      label: "Examples or screenshots (optional) / Примеры или референсы"
+      placeholder: "Скриншоты, ссылки на вдохновение или макеты..."
