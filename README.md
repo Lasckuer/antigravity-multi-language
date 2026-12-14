@@ -121,11 +121,11 @@ curl -fsSL https://github.com/Lasckuer/antigravity-ru/releases/latest/download/i
   </tr>
   <tr>
     <td>
-      <img src="./assets/preview-ui-panel.png" width="100%" alt="Antigravity RU v2.0.0 2560x1440 — Нейро-матрица, вкладка Фон, 7 тем оформления, 7 живых обоев и Prism-аура" />
+      <img src="./assets/preview-ui-panel-3d.png" width="100%" alt="Antigravity RU v2.0.0 2560x1440 — Нейро-матрица, вкладка Фон, 7 тем оформления, 7 живых обоев и Prism-аура" />
       <p><sub><b>Вкладка «Фон» (<code>2560×1440</code>):</b> Нейро-матрица, Эфир-горизонт, 7 тем оформления (включая <code>Warm Paper</code> и <code>Frost Light</code>), 6 акцентов и бегущая Prism-аура вокруг поля ввода.</sub></p>
     </td>
     <td>
-      <img src="./assets/preview-v2-dark-suite.png" width="100%" alt="Antigravity RU v2.0.0 2560x1440 — реальная 30-дневная Heatmap активности и экономия KV-кэша без CDP-портов" />
+      <img src="./assets/preview-v2-dark-suite-3d.png" width="100%" alt="Antigravity RU v2.0.0 2560x1440 — реальная 30-дневная Heatmap активности и экономия KV-кэша без CDP-портов" />
       <p><sub><b>Телеметрия и 30-дн. Heatmap (<code>0 CDP</code>):</b> read-only аналитика из локального <code>transcript.jsonl</code> — календарь активности, серия дней, объём сэкономленных KV-кэшем токенов и средний кэш-хит.</sub></p>
     </td>
   </tr>
@@ -135,7 +135,7 @@ curl -fsSL https://github.com/Lasckuer/antigravity-ru/releases/latest/download/i
   </tr>
   <tr>
     <td>
-      <img src="./assets/preview-v2-warm-paper.png" width="100%" alt="Antigravity RU v2.0.0 2560x1440 — полная светлая тема Warm Paper для всего интерфейса Antigravity" />
+      <img src="./assets/preview-v2-warm-paper-3d.png" width="100%" alt="Antigravity RU v2.0.0 2560x1440 — полная светлая тема Warm Paper для всего интерфейса Antigravity" />
       <p><sub><b>Warm Paper (<code>#f4efe4</code>):</b> тёплая бумажная дневная тема преобразует весь интерфейс Antigravity 2.0, сайдбар, поле ввода, виджеты и живые фоны (сохраняя настоящие цвета картинок и видео).</sub></p>
     </td>
     <td>
@@ -158,22 +158,22 @@ curl -fsSL https://github.com/Lasckuer/antigravity-ru/releases/latest/download/i
     </td>
   </tr>
   <tr>
-    <th>09 · Шторка приватности (`Alt+Shift+H`) · Щит опасных команд</th>
+    <th>09 · Шторка приватности (<code>Alt+Shift+H</code>) · Щит опасных команд</th>
     <th>10 · Секрет-щит + Токенометр и сжатие логов (−82%)</th>
   </tr>
   <tr>
     <td>
-      <img src="./assets/preview-neural-matrix.png" width="100%" alt="Antigravity RU v2.0.0 2560x1440 — Нейро-матрица, Шторка приватности Alt+Shift+H и Щит опасных команд ИИ" />
+      <img src="./assets/preview-neural-matrix-3d.png" width="100%" alt="Antigravity RU v2.0.0 2560x1440 — Нейро-матрица, Шторка приватности Alt+Shift+H и Щит опасных команд ИИ" />
       <p><sub><b>Шторка приватности &amp; Щит команд:</b> точечное размытие путей, IP и email через <code>CSS.highlights</code> (<code>127.0.0.1</code> остаётся видимым) + локальная подсветка опасных shell/Git-команд.</sub></p>
     </td>
     <td>
-      <img src="./assets/preview-secret-guard.png" width="100%" alt="Antigravity RU v2.0.0 2560x1440 — Секрет-щит и Токенометр промпта с кнопкой сжатия логов Сжать −82%" />
+      <img src="./assets/preview-secret-guard-3d.png" width="100%" alt="Antigravity RU v2.0.0 2560x1440 — Секрет-щит и Токенометр промпта с кнопкой сжатия логов Сжать −82%" />
       <p><sub><b>Секрет-щит &amp; Токенометр:</b> перехват API-ключей, JWT и паролей БД до отправки с маскировкой в <code>[REDACTED]</code> в 1 клик + оценка токенов и сжатие шумных логов с ANSI.</sub></p>
     </td>
   </tr>
   <tr>
-    <th>11 · Вкладка «Вид»: шрифты · `AGY-STYLE` · Live CSS</th>
-    <th>12 · Мгновенный английский режим (`Alt+Shift+L`)</th>
+    <th>11 · Вкладка «Вид»: шрифты · <code>AGY-STYLE</code> · Live CSS</th>
+    <th>12 · Мгновенный английский режим (<code>Alt+Shift+L</code>)</th>
   </tr>
   <tr>
     <td>
@@ -181,7 +181,7 @@ curl -fsSL https://github.com/Lasckuer/antigravity-ru/releases/latest/download/i
       <p><sub><b>Вкладка «Вид»:</b> ширина и масштаб чата, выбор локальных шрифтов (<code>Inter</code>, <code>JetBrains Mono</code>), скрытие микрофона, экспорт/импорт оформления строкой <b><code>AGY-STYLE:...</code></b> и <b>Live Custom CSS</b>.</sub></p>
     </td>
     <td>
-      <img src="./assets/preview-ui-panel-en.png" width="100%" alt="Antigravity RU v2.0.0 2560x1440 — мгновенное переключение всего интерфейса и панели настроек на английский язык" />
+      <img src="./assets/preview-ui-panel-en-3d.png" width="100%" alt="Antigravity RU v2.0.0 2560x1440 — мгновенное переключение всего интерфейса и панели настроек на английский язык" />
       <p><sub><b>100% двуязычный интерфейс:</b> одно нажатие <code>Alt+Shift+L</code> переключает всю IDE и все 5 вкладок панели настроек между русским и английским без перезагрузки.</sub></p>
     </td>
   </tr>

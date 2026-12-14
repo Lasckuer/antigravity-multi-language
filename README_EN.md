@@ -119,26 +119,26 @@ curl -fsSL https://github.com/Lasckuer/antigravity-ru/releases/latest/download/i
     </td>
   </tr>
   <tr>
-    <th width="50%">03 · Full English Suite (`Backdrop` tab · Neural Matrix · 7 Themes)</th>
-    <th width="50%">04 · English `View` tab: Local Fonts · `AGY-STYLE` · Live Custom CSS</th>
+    <th width="50%">03 · Full English Suite (<code>Backdrop</code> tab · Neural Matrix · 7 Themes)</th>
+    <th width="50%">04 · English <code>View</code> tab: Local Fonts · <code>AGY-STYLE</code> · Live Custom CSS</th>
   </tr>
   <tr>
     <td>
-      <img src="./assets/preview-ui-panel-en.png" width="100%" alt="Antigravity Suite v2.0.0 2560x1440 English UI — Backdrop tab, Neural Matrix, Midnight Nebula, 7 themes and 6 accents" />
+      <img src="./assets/preview-ui-panel-en-3d.png" width="100%" alt="Antigravity Suite v2.0.0 2560x1440 English UI — Backdrop tab, Neural Matrix, Midnight Nebula, 7 themes and 6 accents" />
       <p><sub><b>100% English Panel (<code>2560×1440</code>):</b> press <code>Alt+Shift+L</code> once after install — every tab, wallpaper/theme/FX card, and security widget switches cleanly to native English (saved across restarts).</sub></p>
     </td>
     <td>
-      <img src="./assets/preview-v2-frost-light-en.png" width="100%" alt="Antigravity Suite v2.0.0 2560x1440 English View tab — local UI and code font selectors, hide voice button, Shareable Style Code AGY-STYLE, and Live Custom CSS" />
+      <img src="./assets/preview-v2-view-en-3d.png" width="100%" alt="Antigravity Suite v2.0.0 2560x1440 English View tab — local UI and code font selectors, hide voice button, Shareable Style Code AGY-STYLE, and Live Custom CSS" />
       <p><sub><b>View Customization:</b> chat width &amp; font scale, local UI/code fonts (<code>Inter</code>, <code>JetBrains Mono</code>), hide microphone button, 1-line shareable <b><code>AGY-STYLE:...</code></b> codes, and <b>Live Custom CSS</b>.</sub></p>
     </td>
   </tr>
   <tr>
-    <th>05 · Full Daylight Theme — Warm Paper (`#f4efe4`)</th>
-    <th>06 · Full Daylight Theme — Frost Light (`#edf2f8`)</th>
+    <th>05 · Full Daylight Theme — Warm Paper (<code>#f4efe4</code>)</th>
+    <th>06 · Full Daylight Theme — Frost Light (<code>#edf2f8</code>)</th>
   </tr>
   <tr>
     <td>
-      <img src="./assets/preview-v2-warm-paper.png" width="100%" alt="Antigravity Suite v2.0.0 2560x1440 — full Warm Paper daylight theme across entire Antigravity UI" />
+      <img src="./assets/preview-v2-warm-paper-3d.png" width="100%" alt="Antigravity Suite v2.0.0 2560x1440 — full Warm Paper daylight theme across entire Antigravity UI" />
       <p><sub><b>Warm Paper:</b> transforms the entire Antigravity 2.0 workspace, sidebar, composer, panels, and live backdrops into soft cream paper while keeping images and videos in true colors.</sub></p>
     </td>
     <td>
@@ -162,29 +162,29 @@ curl -fsSL https://github.com/Lasckuer/antigravity-ru/releases/latest/download/i
   </tr>
   <tr>
     <th>09 · Real 30-Day Activity Heatmap &amp; Cache Savings (0 CDP)</th>
-    <th>10 · Smart Privacy Curtain (`Alt+Shift+H`) · AI Command Shield</th>
+    <th>10 · Smart Privacy Curtain (<code>Alt+Shift+H</code>) · AI Command Shield</th>
   </tr>
   <tr>
     <td>
-      <img src="./assets/preview-v2-dark-suite.png" width="100%" alt="Antigravity Suite v2.0.0 2560x1440 — real 30-day activity heatmap and KV-cache savings from read-only transcript.jsonl" />
+      <img src="./assets/preview-v2-dark-suite-3d.png" width="100%" alt="Antigravity Suite v2.0.0 2560x1440 — real 30-day activity heatmap and KV-cache savings from read-only transcript.jsonl" />
       <p><sub><b>Real Telemetry (<code>0 CDP</code>):</b> read-only IPC over local <code>transcript.jsonl</code> displaying your 30-day activity calendar, active streak, total cached tokens saved, and average cache hit rate.</sub></p>
     </td>
     <td>
-      <img src="./assets/preview-neural-matrix.png" width="100%" alt="Antigravity Suite v2.0.0 2560x1440 — Neural Matrix, Smart Privacy Curtain Alt+Shift+H and AI Command Shield" />
+      <img src="./assets/preview-neural-matrix-3d.png" width="100%" alt="Antigravity Suite v2.0.0 2560x1440 — Neural Matrix, Smart Privacy Curtain Alt+Shift+H and AI Command Shield" />
       <p><sub><b>Privacy Curtain &amp; Command Shield:</b> zero-DOM <code>CSS.highlights</code> blur for paths, IPs &amp; emails (keeping <code>127.0.0.1</code> readable) + local warnings on risky shell/Git commands.</sub></p>
     </td>
   </tr>
   <tr>
     <th>11 · Local Secret Guard + Prompt Token Meter (−82%)</th>
-    <th>12 · Instant Bilingual Switch (`EN ↔ RU` · `Dev-RU`)</th>
+    <th>12 · Instant Bilingual Switch (<code>EN ↔ RU</code> · <code>Dev-RU</code>)</th>
   </tr>
   <tr>
     <td>
-      <img src="./assets/preview-secret-guard.png" width="100%" alt="Antigravity Suite v2.0.0 2560x1440 — Local Secret Guard and Prompt Token Meter with 1-click log compression" />
+      <img src="./assets/preview-secret-guard-3d.png" width="100%" alt="Antigravity Suite v2.0.0 2560x1440 — Local Secret Guard and Prompt Token Meter with 1-click log compression" />
       <p><sub><b>Secret Guard &amp; Token Meter:</b> catches leaked API keys, JWTs &amp; DB passwords before sending with 1-click <code>[REDACTED]</code> masking + live token estimation and ANSI log trimming.</sub></p>
     </td>
     <td>
-      <img src="./assets/preview-ui-panel.png" width="100%" alt="Antigravity Suite v2.0.0 2560x1440 — optional full Russian localization and Dev-Russian mode" />
+      <img src="./assets/preview-ui-panel-3d.png" width="100%" alt="Antigravity Suite v2.0.0 2560x1440 — optional full Russian localization and Dev-Russian mode" />
       <p><sub><b>Optional Russian Localization:</b> toggle cleanly between native English and 9,593-key Russian UI via <code>Alt+Shift+L</code> at any time with zero restart required.</sub></p>
     </td>
   </tr>
