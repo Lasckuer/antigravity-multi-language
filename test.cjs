@@ -1422,6 +1422,180 @@ test('v2.0.0 Turn Minimap, Live Code Preview (SVG/HTML/JSON/CSV), Quick Chips / 
     assert.strictEqual(qc.getSnippets().length, 0);
 });
 
+test('P0-1: sanitizeCustomCss blocks CSS escape/comment/image-set bypasses and Reset button clears customCss', () => {
+    const s = createSandboxWindow();
+    const cfgApi = s.__antigravity_ru_settings;
+    const attackCss = [
+        '@\\69mport "https://evil.test/a.css";',
+        '@import/**/"https://evil.test/b.css";',
+        'body { background: \\75rl("https://evil.test/c.png"); }',
+        'div { background: url("h\\74tps://evil.test/d.png"); }',
+        'span { background: url/**/(https://evil.test/e.png); }',
+        'p { background-image: image-set("https://evil.test/f.png" 1x); }',
+        'a { background-image: -webkit-image-set("https://evil.test/g.png" 1x); }',
+        'em { background: url(data:image/svg+xml;base64,PHN2Zz4=); }',
+        'b { background: url("data:image/png;base64,iVBORw0KGgo="); color: #38bdf8; }'
+    ].join('\n');
+
+    cfgApi.setCustomCss(attackCss);
+    const sanitized = cfgApi.getCustomCss();
+    assert.strictEqual(sanitized.includes('evil.test'), false, 'all external URL bypass vectors must be blocked');
+    assert.strictEqual(sanitized.includes('svg+xml'), false, 'SVG data URI must be blocked');
+    assert.strictEqual(sanitized.includes('image-set'), false, 'image-set must be neutralized');
+    assert.ok(sanitized.includes('data:image/png;base64,iVBORw0KGgo='), 'safe raster base64 data URI should remain allowed');
+    assert.ok(sanitized.includes('color: #38bdf8'), 'safe CSS declarations should be preserved');
+
+    // Applying AGY-STYLE:... with customCss and clicking Reset button must clear customCss
+    const code = cfgApi.encodeStyleCode();
+    const s2 = createSandboxWindow();
+    const res = s2.__antigravity_ru_settings.applyStyleCode(code);
+    assert.strictEqual(res.ok, true);
+    assert.strictEqual(res.hasCustomCss, true);
+    const resetBtn = s2.__elementsById.get('agy-ru-reset-cfg');
+    assert.ok(resetBtn);
+    resetBtn.click();
+    assert.strictEqual(s2.__antigravity_ru_settings.getCustomCss(), '', 'Reset button must clear customCss');
+    const cssTag = s2.__elementsById.get('antigravity-ru-custom-css');
+    assert.ok(!cssTag || cssTag.textContent === '', 'custom CSS style tag must be cleared on Reset');
+});
+
+test('P0-2: Light themes use valid widget/media selectors without stale broken classes', () => {
+    const s = createSandboxWindow();
+    s.__antigravity_ru_settings.update({ theme: 'warm-paper' });
+    const visStyle = s.__elementsById.get('antigravity-ru-visual-style');
+    assert.ok(visStyle && visStyle.textContent, 'visual style tag should mount for warm-paper');
+    const css = visStyle.textContent;
+    for (const expected of ['.agy-ru-shield-bar', '.agy-ru-preview-card', 'picture img', 'webview', '.agy-qc-btn', '.agy-qcp-head', '.agy-bm-head', '.agy-lt-input']) {
+        assert.ok(css.includes(expected), `light theme CSS must include ${expected}`);
+    }
+    for (const stale of ['.agy-ru-shield-banner', '.agy-ru-preview-panel', 'img img', '.agy-chip-btn', '.agy-cp-head']) {
+        assert.strictEqual(css.includes(stale), false, `light theme CSS must NOT include stale selector ${stale}`);
+    }
+});
+
+test('P0-3: React in-place characterData & title updates roll back accurately on RU -> EN', () => {
+    const s = createSandboxWindow();
+    const eng = s.__antigravity_ru_engine;
+    const labelEl = s.document.createElement('SPAN');
+    const txtNode = { nodeType: 3, nodeValue: 'Stop', parentElement: labelEl };
+    labelEl.appendChild(txtNode);
+
+    eng.translateTextNode(txtNode);
+    assert.strictEqual(txtNode.nodeValue, 'Остановить');
+
+    // Simulate React updating the same text node in place to a new English string
+    txtNode.nodeValue = 'Background Task';
+    eng.translateTextNode(txtNode);
+    assert.strictEqual(txtNode.nodeValue, 'Фоновая задача');
+
+    // Simulate title translated, then React updating title to an untranslated dynamic ID
+    const btnEl = s.document.createElement('BUTTON');
+    btnEl.setAttribute('title', 'Stop');
+    eng.translateTitle(btnEl);
+    assert.strictEqual(btnEl.getAttribute('title'), 'Остановить');
+    btnEl.setAttribute('title', 'custom-id-42');
+    eng.translateTitle(btnEl);
+    assert.strictEqual(btnEl.getAttribute('title'), 'custom-id-42');
+    assert.strictEqual(btnEl.hasAttribute('data-translated-title'), false, 'stale translated-title marker must clear when React sets untranslated title');
+
+    const origQSA = s.document.querySelectorAll;
+    s.document.querySelectorAll = (sel) => {
+        if (sel === '[data-translated="true"]') return labelEl.getAttribute('data-translated') === 'true' ? [labelEl] : [];
+        if (sel === '[data-translated-title="true"]') return btnEl.getAttribute('data-translated-title') === 'true' ? [btnEl] : [];
+        return [];
+    };
+    try {
+        eng.restoreOriginalTree();
+    } finally {
+        s.document.querySelectorAll = origQSA;
+    }
+    assert.strictEqual(txtNode.nodeValue, 'Background Task', 'RU -> EN rollback must restore latest React text, not stale initial text');
+    assert.strictEqual(btnEl.getAttribute('title'), 'custom-id-42', 'RU -> EN rollback must not overwrite untranslated updated title');
+});
+
+test('P1-5: Turn Minimap clears detached tick nodes when switching to a short/empty chat (< 2 turns)', () => {
+    const s = createSandboxWindow();
+    const mm = s.__antigravity_ru_minimap;
+    const rail = s.__elementsById.get('antigravity-ru-minimap');
+    const u1 = s.document.createElement('DIV');
+    u1.setAttribute('data-testid', 'user-message-content');
+    u1.textContent = 'First turn';
+    const a1 = s.document.createElement('DIV');
+    a1.setAttribute('data-testid', 'agent-response');
+    a1.textContent = 'First reply';
+    const u2 = s.document.createElement('DIV');
+    u2.setAttribute('data-testid', 'user-message-content');
+    u2.textContent = 'Second turn';
+
+    let currentNodes = [u1, a1, u2];
+    const origQSA = s.document.querySelectorAll;
+    s.document.querySelectorAll = (sel) => (sel.includes('user-message-content') ? currentNodes : []);
+    try {
+        mm.sync();
+        assert.strictEqual(rail.childNodes.length, 3);
+        // Navigate to new empty chat (< 2 turns)
+        currentNodes = [u1];
+        mm.sync();
+        assert.strictEqual(rail.childNodes.length, 0, 'minimap rail must clear old tick closures when < 2 turns');
+        assert.strictEqual(mm.getTurns().length, 0, 'minimap turns array must clear when < 2 turns');
+    } finally {
+        s.document.querySelectorAll = origQSA;
+    }
+});
+
+test('P1-11: Code Preview handles <pre> without <code>, ignores button text on JSON/MD, and removes stale streaming button', () => {
+    const s = createSandboxWindow();
+    const pv = s.__antigravity_ru_preview;
+    const msg = s.document.createElement('DIV');
+    msg.setAttribute('data-testid', 'agent-response');
+    const pre = s.document.createElement('PRE');
+    const rawText = { nodeType: 3, nodeValue: '{"ok":true,"count":3}', parentElement: pre };
+    pre.appendChild(rawText);
+    msg.appendChild(pre);
+
+    const origQSA = s.document.querySelectorAll;
+    s.document.querySelectorAll = (sel) => (sel === 'pre' ? [pre] : (sel.includes('agent-response') ? [msg] : []));
+    try {
+        pv.scan();
+        const trigger = pre.querySelector('.agy-ru-preview-trigger');
+        assert.ok(trigger, 'preview trigger should attach to <pre> JSON block without <code>');
+        assert.strictEqual(pre.getAttribute('data-agy-ru-previewable'), 'json');
+
+        const card = pv.toggle(pre, 'json', trigger);
+        assert.ok(card && card.querySelector('.agy-ru-preview-tree'), 'JSON tree must parse cleanly without trigger button text');
+        card.remove();
+
+        const mdRes = s.__antigravity_ru_chat.exportMarkdown();
+        assert.ok(mdRes && typeof mdRes.markdown === 'string');
+        assert.strictEqual(mdRes.markdown.includes('Превью'), false, 'Markdown export must strip preview trigger button text');
+        assert.ok(mdRes.markdown.includes('{"ok":true,"count":3}'), 'Markdown export must preserve original JSON code');
+
+        // Streaming completes into normal JS code -> stale preview button must be removed
+        rawText.nodeValue = 'const total = 42;';
+        pv.scan();
+        assert.strictEqual(pre.querySelector('.agy-ru-preview-trigger'), null, 'stale preview trigger must be removed when block stops being previewable');
+        assert.strictEqual(pre.hasAttribute('data-agy-ru-previewable'), false);
+    } finally {
+        s.document.querySelectorAll = origQSA;
+    }
+});
+
+test('P1-9 & P2-13: Secret Guard redacts padded Bearer == and preserves prose after unclosed PRIVATE KEY; Privacy Curtain skips v2.0.0.1', () => {
+    const s = createSandboxWindow();
+    const sec = s.__antigravity_ru_secrets;
+    const bearerOut = sec.redact('Authorization: Bearer abcdefghijklmnopqrstuvwxyz012345== next');
+    assert.strictEqual(bearerOut, 'Authorization: Bearer [REDACTED:BEARER_TOKEN] next');
+
+    const unclosedPem = '-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSj\n\nKeep my prompt question!';
+    const pemOut = sec.redact(unclosedPem);
+    assert.ok(pemOut.includes('[REDACTED:PRIVATE_KEY]'), 'unclosed PEM header/body must be redacted');
+    assert.ok(pemOut.includes('Keep my prompt question!'), 'user prose after blank line must NOT be wiped by unclosed PRIVATE KEY');
+
+    const priv = s.__antigravity_ru_shield;
+    assert.strictEqual(priv.findPrivacySpans('Release v2.0.0.1 is live').length, 0, 'version v2.0.0.1 must not match ipv4');
+    assert.strictEqual(priv.findPrivacySpans('Host 192.168.1.45 connected').length, 1, 'real IPv4 must still be masked');
+});
+
 test('all CLI scripts have valid JS syntax', () => {
     for (const script of ['build.cjs', 'lint-dict.cjs', 'patcher.cjs', 'launch.cjs', 'update.cjs']) {
         const code = fs.readFileSync(path.join(__dirname, script), 'utf8');
@@ -1546,6 +1720,72 @@ async function runAsyncTests() {
         console.log('  PASS  extractAsarWithUnpacked extracts app.asar.bak using live app.asar.unpacked without harming target');
     } finally {
         if (fs.existsSync(tmpBase)) fs.rmSync(tmpBase, { recursive: true, force: true });
+    }
+
+    // P0-4, P1-8, P1-10: macOS --unpatch resign, os.tmpdir() staging & async > 512 KB incremental session-stats
+    {
+        const os = require('os');
+        const { buildUpdaterIpcBlock } = require('./patcher.cjs');
+        const patcherSrc = fs.readFileSync(path.join(__dirname, 'patcher.cjs'), 'utf8');
+        const unpatchMatch = patcherSrc.match(/function runUnpatch\([\s\S]*?\n\}/);
+        assert.ok(unpatchMatch && unpatchMatch[0].includes('resignMacAppPreserveEntitlements'), 'runUnpatch must re-sign macOS app bundle after restoring app.asar.bak');
+        assert.strictEqual(patcherSrc.includes('path.join(ROOT, `temp_asar_'), false, 'temp_asar staging must use os.tmpdir(), not repo ROOT');
+        assert.strictEqual(patcherSrc.includes('path.join(ROOT, `temp_src_'), false, 'temp_src staging must use os.tmpdir(), not repo ROOT');
+        assert.ok(patcherSrc.includes("err.code === 'EACCES'"), 'atomicReplaceFile must retry EACCES on Windows');
+
+        const ipcCode = buildUpdaterIpcBlock('2.0.0', __dirname, process.execPath);
+        const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-stats-test-'));
+        const convId = '11111111-2222-3333-4444-555555555555';
+        const logDir = path.join(fakeHome, '.gemini', 'antigravity', 'brain', convId, '.system_generated', 'logs');
+        fs.mkdirSync(logDir, { recursive: true });
+        const trFile = path.join(logDir, 'transcript.jsonl');
+
+        try {
+            const handlers = new Map();
+            const fakeRequire = (mod) => {
+                if (mod === 'electron') {
+                    return {
+                        ipcMain: { handle: (ch, fn) => handlers.set(ch, fn) },
+                        shell: { openExternal: async () => {} }
+                    };
+                }
+                if (mod === 'os') return Object.assign({}, os, { homedir: () => fakeHome });
+                return require(mod);
+            };
+            const ipcCtx = { global: {}, require: fakeRequire, process, Buffer, console, Date, URL, setTimeout, clearTimeout };
+            vm.createContext(ipcCtx);
+            vm.runInContext(ipcCode, ipcCtx, { filename: 'updater-ipc-runtime.js' });
+
+            const statsHandler = handlers.get('antigravity-ru:session-stats');
+            assert.strictEqual(typeof statsHandler, 'function', 'session-stats IPC handler must register');
+
+            // Write > 600 KB transcript: turn 1 at byte 0 + 580 KB tool-output padding + turn 2 at end
+            const turn1 = JSON.stringify({ type: 'USER_INPUT', created_at: '2026-12-18T10:00:00.000Z' }) + '\n' +
+                JSON.stringify({ type: 'PLANNER_RESPONSE', created_at: '2026-12-18T10:00:05.000Z', input_tokens: 1000, cache_read_tokens: 4000, output_tokens: 200, tool_calls: [{}] }) + '\n';
+            const padLine = JSON.stringify({ type: 'TOOL_OUTPUT', created_at: '2026-12-18T10:00:06.000Z', payload: 'x'.repeat(29000) }) + '\n';
+            const turn2 = JSON.stringify({ type: 'PLANNER_RESPONSE', created_at: '2026-12-18T10:00:10.000Z', input_tokens: 1200, cache_read_tokens: 4800, output_tokens: 300, tool_calls: [{}, {}] }) + '\n';
+            fs.writeFileSync(trFile, turn1 + padLine.repeat(22) + turn2, 'utf8');
+            assert.ok(fs.statSync(trFile).size > 580 * 1024, 'test transcript should exceed 512 KB tail window');
+
+            const st1 = await statsHandler({}, { convId });
+            assert.strictEqual(st1.ok, true);
+            assert.strictEqual(st1.session.turns, 2, 'session-stats must count early turn beyond 512 KB window');
+            assert.strictEqual(st1.session.outputTokens, 500);
+            assert.strictEqual(st1.session.toolCalls, 3);
+
+            // Incremental append of turn 3
+            const turn3 = JSON.stringify({ type: 'PLANNER_RESPONSE', created_at: '2026-12-18T10:00:15.000Z', input_tokens: 500, cache_read_tokens: 5000, output_tokens: 150, tool_calls: [] }) + '\n';
+            fs.appendFileSync(trFile, turn3, 'utf8');
+            const st2 = await statsHandler({}, { convId });
+            assert.strictEqual(st2.ok, true);
+            assert.strictEqual(st2.session.turns, 3, 'incremental delta read must accumulate turn 3');
+            assert.strictEqual(st2.session.outputTokens, 650);
+
+            passed++;
+            console.log('  PASS  P0-4/P1-8/P1-10: macOS --unpatch resign, os.tmpdir() staging & async >512KB incremental session-stats');
+        } finally {
+            fs.rmSync(fakeHome, { recursive: true, force: true });
+        }
     }
     console.log(`\n[test] All ${passed} tests passed!`);
 }

@@ -20,7 +20,44 @@ const PING_PONG_WINDOW_MS = 1500;
 const PING_PONG_MAX_WRITES = 5;
 const PING_PONG_COOLDOWN_MS = 10000;
 const nodePingPongState = typeof WeakMap === 'function' ? new WeakMap() : null;
+let lastTranslatedNodeValue = typeof WeakMap === 'function' ? new WeakMap() : null;
 let pingPongTripsTotal = 0;
+
+function syncUntranslatedSlotOnParent(node, rawText) {
+    if (lastTranslatedNodeValue) lastTranslatedNodeValue.delete(node);
+    const parent = node && node.parentElement;
+    if (!parent || !parent.getAttribute || parent.getAttribute('data-translated') !== 'true') return;
+    const directTextNodes = Array.from(parent.childNodes || []).filter(n => n.nodeType === Node.TEXT_NODE);
+    const nodeIdx = directTextNodes.indexOf(node);
+    let anyStillTranslated = false;
+    if (lastTranslatedNodeValue) {
+        for (let i = 0; i < directTextNodes.length; i++) {
+            const dn = directTextNodes[i];
+            if (dn !== node && lastTranslatedNodeValue.get(dn) === dn.nodeValue) {
+                anyStillTranslated = true;
+                break;
+            }
+        }
+    }
+    if (!anyStillTranslated && directTextNodes.length <= 1) {
+        parent.removeAttribute('data-translated');
+        parent.removeAttribute('data-original-text');
+        parent.removeAttribute('data-original-nodes');
+        return;
+    }
+    if (nodeIdx >= 0 && parent.hasAttribute('data-original-nodes')) {
+        try {
+            const parsedOrig = JSON.parse(parent.getAttribute('data-original-nodes'));
+            if (Array.isArray(parsedOrig) && parsedOrig.length === directTextNodes.length) {
+                parsedOrig[nodeIdx] = rawText;
+                parent.setAttribute('data-original-nodes', JSON.stringify(parsedOrig));
+            }
+        } catch (e) {}
+    }
+    if (directTextNodes.length === 1) {
+        parent.setAttribute('data-original-text', rawText);
+    }
+}
 
 function isExternalI18nYieldActive() {
     return typeof window !== 'undefined' && window.__antigravity_external_i18n === true;
@@ -54,7 +91,9 @@ if (typeof window !== 'undefined') {
     window.__antigravity_ru_engine = {
         getStats: () => ({ pingPongTrips: pingPongTripsTotal }),
         isExternalYieldActive: isExternalI18nYieldActive,
-        translateTextNode: (n) => translateTextNode(n)
+        translateTextNode: (n) => translateTextNode(n),
+        translateTitle: (el) => translateTitle(el),
+        restoreOriginalTree: () => restoreOriginalTree()
     };
 }
 
@@ -90,6 +129,27 @@ function isProtectedChatOrDocProse(node) {
     return false;
 }
 
+const AGY_SHARED_UI_EXACT = new Set(["pinned","swarm","🐝 swarm","running","run","ran","auto (preview)","give feedback","extensions","customize sections","goals","documents","links","modified files","open file","open files","open folder","open folders","select folder(s)","select folder","select folders","select file(s)","sound","volume","created","creating","canceled","cancelled","completed","sort by","sort by:","last updated","last prompt","custom order","stop","stop subagent","stop task","needs attention","started","starting","timed","timing","wait for","found","listing","defined","defining","messaged","messaging","killing","killed","scheduled","asking","asked","timer has expired","every minute","every hour","custom schedule","no active tasks.","no active tasks","no messages.","no messages in inbox.","no outputs.","wait cancelled.","questions cancelled.","checking command status","checked command status","goal verification","idle guard warning","fork environment notice","system message","remote debugging required","browser configuration required","navigate to","enable","proceed anyway","check again","проверка again","checking...","click to copy url","go to","enable best-of-2","full view","previous question","next question","couldn't load message","no message text","scroll turns up","scroll turns down","turn on a flag you don't have","custom flag to turn on","% left","refreshing...","code search","recent conversations","untitled conversation","command:","only unread","only archived","only automations","only scheduled","sort conversations","see less","see more...","see all","no results found","finalizing...","finalizing","record audio","stop recording","recording","stop recording and send","chief of staff voice mode is active","send message","queue message","send immediately","subagent conversation","subagent ended","loading subagent...","loading subagent","background task output","search for content to open","search results","no results","needs your approval","view","viewing","edited","editing","updated","updating","build","building","media","folder","mentions","actions","compacting","mark all as read","disable","remove","add mcp server","copy config file path","parallel search","поиск parallel","search parallel","google cloud app optimize","new tab","+ new tab","cancel task","start recording","use global settings","task log","killed task","checked task","commands","cut","paste","select all","troubleshooting_guide","finished","now","just now","analyzed","marketplace","maximize pane","restore pane","minimize pane","close pane","workspace","workspaces","local checkout","new worktree","worktree","worktrees","featured","details","dropbox for google antigravity","linear for antigravity","bring your linear workspace into antigravity","the plugin uses","1. install from the marketplace","in antigravity, find","in the marketplace, and click","2. connect your linear account","2. click","click","install","customizations → plugins","agent settings → customizations","try it out","3. try it out","ask antigravity:","troubleshooting","installed, but linear tools are unavailable","the connection stopped working","linear mcp documentation","development","what you get","monday.com mcp server","getting started","in antigravity, or from the terminal:","administration → ai governance → ai permissions","support","help:","contact:","notion plugin for antigravity","connects","to the","notion mcp server","and adds the","mcp client skills","purpose","antigravity manifest","notion mcp server at","plugin icon","generated from",". do not edit.","do not edit.","maintain","edit skills in",", then run","and fails when","is out of date.","background commands","background command","view split diff","просмотр split diff","split diff","view inline diff","просмотр inline diff","inline diff","view unified diff","просмотр unified diff","hide whitespace changes","show whitespace changes","staged changes","unstaged changes","merge changes","untracked files","untracked changes","no file changes","no file changes.","no staged changes","no changes","changes","commit","commit...","amend","push","pull","fetch","sync","sync changes","commit & push","commit & sync","search","recent","recent:","trigger","triggers","time zone","timezone","this computer","this computer >","cloud","runs on","schedule","scheduled task","skill","command","note","tip","ui extensions","accounts","hooks","context providers","empty message","unread","context usage","agents","not","free","use","developer","website","repository","design, creative & media","productivity & project management","cloud hosting & deployment","developer tools","business","what's included","whats included","mcp server","prerequisites","example prompts","resources","api key","api key:","sdk installation","sdk installation:","interactions api guide","permission preset","permission presets","built-in browser","external browser","open links in","reopen closed tab","restore_page reopen closed tab","restore_page","move conversation up","move conversation down","5h limit","create","create with prompt","browse the marketplace","new automation","add automation","no custom agents yet","no custom agents yet.","previous card","next card","dismiss tip","explore the plugin marketplace","select a model in the model selector","agent said","you said","expand message","collapse message","to upload","to add to agent"]);
+const AGY_SHARED_UI_PREFIXES = ["(preview & quota heavy)","only for the native-swarm","turn an idea into a website","build a website for my project","сборка a website for my project","publish this dashboard","update the content and design","обновление the content and design","apply a spacefast","create and publish a new spacefast","создать and publish a new spacefast","создано and publish a new spacefast","diagnose a failed spacefast","save branding, design tokens","check the spacefast connection","проверка the spacefast connection","publish an existing website","develop ideas","drafts a design document","runs drift detection","orchestrates the egm","executes the antagonistic-review","query arize ax","invoke this skill","handles llm-as-judge","migrates llm observability","migrate existing phoenix","ai-powered code review","automatically decide","enter tool name","give feedback","no extensions available","проверка ","enable notifications for agent","enable sounds for agent","manage your notification preferences","show system notifications","play a sound when your action","set the volume of agent","created ","creating ","canceled ","cancelled ","plan carefully","invoke the boost","compact the conversation now","сжать контекст the conversation now","assign github coding agent","create an issue for a problem","создать an issue for a problem","создано an issue for a problem","ask a quick question","run until the specified","run an instruction","invoke a browser","interview me to align","invoke a team","reflect on recent","uses chrome devtools","interactive guide to design","guides debugging","diagnoses and resolves","search tool for modern","поиск tool for modern","search tool","поиск tool","build and publish chrome extensions","сборка and publish chrome extensions","comprehensive guide and reference","provides a comprehensive guide","how to render rich","design, implement, and debug","automatically migrate legacy","guidelines for interacting with github","how to manage and create plugins","how to write and run a dynamic workflow","discover ui plugin panels","enable overages","see plans","explored","timed ","timing ","found ","defined ","defining ","messaged ","messaging ","killing ","killed ","scheduled ","asking ","asked ","timer has expired","cron trigger","every hour ","every hour,","waiting for command completion","to use browser tools","chrome on the machine","open google chrome","devtools port is still closed","drag to resize","user cancelled","user canceled","still thinking","configure agent execution","go to turn ","no quota information available","search for files","search files","search for conversations","search for commands","search projects","disk is full.","sort and filter conversations","finalizing transcription","sending transcribed message","voice recording is unavailable","send message ","lines ","whitelist in","line ","ran ","run ","running ","started ","starting ","wants to run:","view ","viewing ","test ","edited ","editing ","updated ","updating ","update ","build ","building ","compacting","this page is going away soon","toggle maximize auxiliary pane","toggle overview panel","see ","+ see ","core tools and knowledge","prototype, build","integration skill","official plugin for dart","this plugin provides","google cloud guidance","the app optimize","search your google cloud","поиск your google cloud","search and reference","поиск and reference","search the live web","поиск the live web","search and retrieve","поиск and retrieve","clear ","clearing ","push ","pushing ","project настройки","project settings","killed task","approve ","approved ","execute ","executed ","commands ","worked for","working","thinking","good response","bad response","error from","failed_precondition","github actions","thought for","thinking for","exploring","analyzed ","automations","local checkout","searched marketplace","searching marketplace","fix quote escaping","resize this canva","review this canva","check this canva","проверка this canva","check a canva","проверка a canva","bulk-create canva","review a canva","read a canva","чтение a canva","make edits to an existing canva","implement reviewer feedback","resize a canva","implement this figma","connect my button","create a figma","find home screen examples","compare how ai tools","review my paywall","tells your agent what mobbin","makes every report a mobbin","redesign any screen","gets better results from every mobbin","help me implement [jira-123]","investigate [jira-123]","review my current changes against [jira-123]","install, upgrade, authenticate, or repair","find and summarize the q4","create a shared link for the launch","review duplicate exports","find, summarize, share, collect uploads","clean up dropbox content","create, inspect, and manage dropbox","find dropbox files","inspect a dropbox","проверка a dropbox","organize dropbox files","share dropbox files","show my assigned linear","summarize recent updates to my linear","find linear issues","create a linear issue","add a progress update","find issues, manage projects","connect your code to the work","the linear plugin connects","installing the plugin is the first step","sign in to linear in your browser","copy the authorization code shown","return to antigravity, paste the code","install from the marketplace","connect your linear account","3. sign in to linear","4. copy the authorization code","5. return to antigravity","paste the code into settings","once antigravity retrieves","check that the plugin is enabled","проверка that the plugin is enabled","and authenticate its linear","browser sign-in finished","copy the authorization code from the browser","this manual handoff is part of","refresh or reconnect the linear","for local installation, package details","onboard me to monday","create a monday.com","bring monday.com into antigravity","- the official monday.com","the official monday.com","), with tools for boards","- first-run setup:","first-run setup:","- create, update, assign","create, update, assign","- create, read, edit","create, read, edit","- create, edit and publish","create, edit and publish","1. install the plugin","install the plugin from","2. on first use, sign in to monday","on first use, sign in to monday","3. try a starter prompt","try a starter prompt","you only get access to what your monday","creates, reads, edits, and comments on monday","creates and edits monday.com workforms","first-run onboarding for people","creates, updates, assigns, and manages items","set up notion so you can","turn this spec in notion","write a weekly update for my project","the first notion tool call","from the repository root and commit","check the plugin the way antigravity","проверка the plugin the way antigravity","turns scattered notes and recurring work","captures conversations and supplied notes","prepares meeting agendas","researches questions across notion","a guided setup flow to get the most","converts notion product or technical","produces evidence-based weekly project","list my 5 most recently modified pandadoc","список my 5 most recently modified pandadoc","show my signing pipeline","find unsigned documents","create a document from a template","build a register of signed","сборка a register of signed","track per-recipient signing progress","sweep documents that are still out","turn a signed quote or proposal","send a standard nda to a counterparty","generate an onboarding or employment","build a priced pandadoc","сборка a priced pandadoc","digest of signed contracts approaching","build a signing pipeline","сборка a signing pipeline","official trello plugin","summarize the cards that are due","create a trello card","show what is in my trello","**mandatory prerequisite**","sends after agent finishes","send after agent finishes","queue message","send immediately","send now","summarize this design doc","draft a launch announcement","reply to the open comments","read and write your google docs","чтение and write your google docs","read, create, edit, and manage google docs","чтение, create, edit, and manage google docs","find the trends and outliers","build a monthly budget tracker","сборка a monthly budget tracker","import this csv and turn it","read, write, and format your google sheets","чтение, write, and format your google sheets","read, write, format, and manage google sheets","чтение, write, format, and manage google sheets","turn my project notes into a 10-slide","add a summary slide and speaker notes","export the final deck as a pdf","build and polish your google slides","сборка and polish your google slides","read, create, and edit google slides","чтение, create, and edit google slides","find last quarter's budget","move this week's design exports","download the q3 report","скачивание the q3 report","find and organize your google drive","browse, search, and manage google drive","book 30 minutes with priya","what's on my calendar today","block focus time before friday","run your google calendar","запуск your google calendar","read, create, and manage google calendar","чтение, create, and manage google calendar","design, creative, and media","plan work, track issues","deploy and host your apps","apis, services, and tools","payments, crm, accounting","google does not control the availability","up-to-date documentation lookup","search intercom conversations","поиск intercom conversations","seo workflows on live semrush","search and read your wispr flow","поиск and read your wispr flow","give your ai agent 600","equip antigravity with specialized postman","set up qodo","connect zoho projects","build and debug pipelines","сборка and debug pipelines","connect 9,000+ apps","create, run and debug leapwork","search the web and read any page","поиск the web and read any page","search the live web and fetch","поиск the live web and fetch","official supabase plugin","create and send proposals","plan and track work in monday","equip your agent with current sdk","so your agent can search and read","environment variable with a key","gemini api documentation","github repository","build applications with the gemini","сборка applications with the gemini","use this skill when writing code","use this skill when building real-time","use this skill for generative video","investigate production issues with real dynatrace","accept payments and grow your business","build and deploy base44","teamwork graph cli is atlassian","manage your bigin crm","official antigravity plugin for mongodb","query your sentinelone","packaged workflows for sca","triage exabeam","use the official crowdstrike","use datadog directly","connect antigravity to your notion","the product development system for teams","turn figma designs","create, edit, review, resize","connect antigravity to dropbox","build and deploy on netlify","deploy, configure, monitor","build and deploy web apps","add auth0 authentication","databricks skills for","give your agent a real browser","configure link opening","choose where links open","+ create","create a ","create an ","find skills, agents","no automations configured","all automations run","checked task","inspect ","compare ","restore ","check ","select project","leaving soon","notice","exploring files","verify ","start using gemini","hey ","hi ","hello ","welcome back","good to see you","welcome to ","find plugins - bundles","new models have been enabled","select model with ","generation steps (","show more (","show submitted (","swarm worker","close swarm","board ("];
+const AGY_SHARED_UI_INCLUDES = ["tabs, files, extensions","for commands","conversations with","(≡ menu)","menu)","subagent running","subagents running","subagents/tasks running","subagent/task running","task running","tasks running","subagent blocked","subagents blocked","allow remote debugging for this browser instance","side question","auxiliary pane","toggle maximize","mark this conversation","as unread","in the top left","in the sidebar","overrides your global permission","every command requires approval","ask before sensitive operations","without restrictions","task log","file changed","files changed","architect session","user location is not supported","marketplace","exited with code","завершено с кодом","hosted mcp server","sign in with your linear account","linear mcp server","oauth flow","low-latency, bidirectional voice","stateful multi-turn chat","real-time audio/video streaming","gemini omni flash","myfirstapp","samsung galaxy ultra","ready to publish to google play","android cli","android virtual devices","jetpack compose","android gradle plugin","android knowledge base","android sdk","device hub","stateful multi-turn chat script","real-time voice agent using the gemini","migrate my project from","generate multi-speaker dialogue audio","baseline quota","ai credit overages","skills & rules","custom agents","mcp servers","messages from board","message from board"];
+const AGY_SPECIAL_ONLY_EXACT = new Set(["see plans","enable overages","add terminal","close terminal","failed to create terminal","don't enter corp passwords","password prompt blocked","allow next non-corp prompt","inspected commit","overview panel","close tab","open conversation history","collapse all folders","expand all folders","open keyboard shortcuts","download diagnostics","toggle between light/dark themes","open command palette","open project picker","copy","copied","copied!","paste as plain text","undo","redo","delete","copy code","copy all","copy message","troubleshooting guide","good response","bad response","thinking","new scheduled task","add scheduled task","environment","execution identity","standalone","no projects created","select workspace","not cloned locally","model cannot be changed while the agent is running","permissions cannot be changed while the agent is running"]);
+const AGY_SPECIAL_ONLY_PREFIXES = ["find, check, and register domains","change the content, design, or source","change who can access a spacefast","bring a named existing spacefast","verify a spacefast source build","проверка a spacefast source build","develop an idea, improve a plan","bootstrap directory readme.md","interactive ideation and brainstorming","the elephant resolution skill","list my arize projects","список my arize projects","manages arize users","creates, reads, updates","creates and manages annotation","creates, manages, and queries arize","creates, runs, and analyzes arize","adds arize ax tracing","audits instrumentation health","generates deep links to the arize","optimizes, improves, and debugs llm","use when one python service","downloads, exports, and inspects","use when the user asks for code review","use when setting up coderabbit","safely review and apply coderabbit","run coderabbit cli reviews","запуск coderabbit cli reviews","create, update, or validate coderabbit","создать, update, or validate coderabbit","создано, update, or validate coderabbit","keep your coding agent up to date","build a chrome extension with a side panel","сборка a chrome extension with a side panel","investigate files, urls","check a file i downloaded","проверка a file i downloaded","help me assess a suspicious link","investigate an ip address","no mcp servers found for","there are currently no ","failed to initialize terminal","failed to delete terminal","terminal sandbox is not supported","requesting your permission in terminal","typing your corp password","captured dom tree","fetched network request","message from","mark all as read","sincpro","split conversation","copy ","error","agent execution","our servers","model unavailable","see our troubleshooting","thinking ","thought ","inspecting","extracting","listing","reading","testing","searching","checking","updating","upgrading","viewing","building","reverting","downloading","untracked","schema","contract","validator","dispatch_cli","git pickaxe","the original gemini 4 model","worked for ","hello,"];
+const AGY_SPECIAL_ONLY_INCLUDES = ["aux pane","terminal","conversation","github actions run","validator and config getter","search app.asar","search thinking for","leaving on ","for better quality with lower quota usage"];
+const AGY_FILENAME_ONLY_EXACT = new Set(["domain / endpoint","tasks / assertions","of","show","more...","more…","more","fill","verbose","middle click","tokens)","token)","domains:","loading app...","fix with agent","change…","change...","hello.","card","hold","188 real-world developer use cases","origin trial opt-in gate"]);
+const AGY_FILENAME_ONLY_PREFIXES = ["copy","copied","the subagent","message from ","sincpro ","inspecting ","extracting ","listing ","reading ","testing ","searching ","checking ","upgrading ","reverting ","downloading ","untracked ","schema ","contract ","validator ","dispatch_cli ","git pickaxe ","fix with agent:","hello, ","find, check, and register","change the content, design","change who can access","bring a named existing","verify a spacefast","проверка a spacefast","develop an idea","bootstrap directory","interactive ideation","the elephant resolution","manages arize","creates,","creates and manages","adds arize ax","audits instrumentation","generates deep links","optimizes, improves","use when ","downloads, exports","safely review and apply","run coderabbit","запуск coderabbit","create, update, or validate","создать, update, or validate","создано, update, or validate","keep your coding agent","investigate ","help me ","open this pane from a conversation","swarms started in this conversation","settings for ","agent settings and permissions for ","manage ","run zoho books","запуск zoho books","run a query against","запуск a query against","check the health of","check the confirmation box","runs one read-only sql","ask a question of the live web","connect to your managed looker","connect antigravity to your managed","1. register the oauth","2. enable and authenticate","looker developer onboarding","guide for connecting to and using the looker","master developer skill for auditing","use this skill","overview of lookml","guidelines for lookml","deep dive into lookml","guide to using lookml","standards and best practices for writing lookml"];
+const AGY_FILENAME_ONLY_INCLUDES = ["what can we get done"];
+
+function agyMatchesPhraseLists(v, exactSet, prefixes, includes) {
+    if (exactSet.has(v)) return true;
+    for (let i = 0; i < prefixes.length; i++) {
+        if (v.startsWith(prefixes[i])) return true;
+    }
+    for (let i = 0; i < includes.length; i++) {
+        if (v.includes(includes[i])) return true;
+    }
+    return false;
+}
+
 function shouldIgnore(node) {
     if (!node) return true;
     if (node.tagName === 'INPUT' || node.tagName === 'TEXTAREA') {
@@ -102,16 +162,34 @@ function shouldIgnore(node) {
     const tooltipVal = normalizeText(node.getAttribute && node.getAttribute('data-tooltip') || '').toLowerCase();
     const placeholderVal = normalizeText(node.getAttribute && node.getAttribute('placeholder') || '').toLowerCase();
 
-    const parentText = (node.parentElement ? (node.parentElement.textContent || '') : '').toLowerCase();
-    const grandParentText = (node.parentElement && node.parentElement.parentElement ? (node.parentElement.parentElement.textContent || '') : '').toLowerCase();
-    const fullContext = parentText + ' ' + grandParentText;
-
-    const isTroubleshootingSentence = (
-        fullContext.includes('troubleshooting_guide') ||
-        fullContext.includes('troubleshooting guide') ||
-        fullContext.includes('руководстве по устранению неполадок') ||
-        fullContext.includes('подробнее см. в')
-    );
+    let _parentTextCache = null;
+    let _fullContextCache = null;
+    let _troubleshootingCache = null;
+    const getParentText = () => {
+        if (_parentTextCache === null) {
+            _parentTextCache = (node.parentElement ? (node.parentElement.textContent || '') : '').toLowerCase();
+        }
+        return _parentTextCache;
+    };
+    const getFullContext = () => {
+        if (_fullContextCache === null) {
+            const gp = (node.parentElement && node.parentElement.parentElement ? (node.parentElement.parentElement.textContent || '') : '').toLowerCase();
+            _fullContextCache = getParentText() + ' ' + gp;
+        }
+        return _fullContextCache;
+    };
+    const isTroubleshootingSentence = () => {
+        if (_troubleshootingCache === null) {
+            const ctx = getFullContext();
+            _troubleshootingCache = (
+                ctx.includes('troubleshooting_guide') ||
+                ctx.includes('troubleshooting guide') ||
+                ctx.includes('руководстве по устранению неполадок') ||
+                ctx.includes('подробнее см. в')
+            );
+        }
+        return _troubleshootingCache;
+    };
 
     const checkEl = (node.nodeType === 1 ? node : node.parentElement);
     const isPluginFrame = (typeof window !== 'undefined' && window.location && window.location.protocol === 'plugin:');
@@ -124,1044 +202,67 @@ function shouldIgnore(node) {
         if (!val) return false;
         const activeDict = getActiveDictionary();
         if (!isInsideCodeOrPre && (val.includes(' ') || (isPluginFrame && !isInsideSwarmPostOrCode) || isPluginMarketplaceOverlay || (typeof window !== 'undefined' && window.location && window.location.pathname && window.location.pathname.startsWith('/customizations'))) && lookupDictValue(activeDict, val)) return true;
+        if (agyMatchesPhraseLists(val, AGY_SHARED_UI_EXACT, AGY_SHARED_UI_PREFIXES, AGY_SHARED_UI_INCLUDES)) return true;
+        if (agyMatchesPhraseLists(val, AGY_SPECIAL_ONLY_EXACT, AGY_SPECIAL_ONLY_PREFIXES, AGY_SPECIAL_ONLY_INCLUDES)) return true;
         return (
             /^\d+\s*(?:s|sec|m|min|h|hr|d|w|wk|mo|mos|yr|y)$/.test(val) ||
             /^\d+\s*(?:h|hr)\s+\d+\s*(?:m|min)$/.test(val) ||
             /^\d+\s*(?:m|min)\s+\d+\s*(?:s|sec)$/.test(val) ||
             /^\d+\s+pinned(?:\s+conversations?)?$/i.test(val) ||
-            val === 'pinned' ||
-            val === 'swarm' ||
-            val === '🐝 swarm' ||
-            val.startsWith('(preview & quota heavy)') ||
-            val.startsWith('only for the native-swarm') ||
-            val.startsWith('turn an idea into a website') ||
-            val.startsWith('build a website for my project') ||
-            val.startsWith('сборка a website for my project') ||
-            val.startsWith('publish this dashboard') ||
-            val.startsWith('update the content and design') ||
-            val.startsWith('обновление the content and design') ||
-            val.startsWith('apply a spacefast') ||
-            val.startsWith('create and publish a new spacefast') ||
-            val.startsWith('создать and publish a new spacefast') ||
-            val.startsWith('создано and publish a new spacefast') ||
-            val.startsWith('find, check, and register domains') ||
-            val.startsWith('change the content, design, or source') ||
-            val.startsWith('diagnose a failed spacefast') ||
-            val.startsWith('save branding, design tokens') ||
-            val.startsWith('check the spacefast connection') ||
-            val.startsWith('проверка the spacefast connection') ||
-            val.startsWith('change who can access a spacefast') ||
-            val.startsWith('publish an existing website') ||
-            val.startsWith('bring a named existing spacefast') ||
-            val.startsWith('verify a spacefast source build') ||
-            val.startsWith('проверка a spacefast source build') ||
-            val.startsWith('develop an idea, improve a plan') ||
-            val.startsWith('develop ideas') ||
-            val.startsWith('bootstrap directory readme.md') ||
-            val.startsWith('interactive ideation and brainstorming') ||
-            val.startsWith('drafts a design document') ||
-            val.startsWith('runs drift detection') ||
-            val.startsWith('the elephant resolution skill') ||
-            val.startsWith('orchestrates the egm') ||
-            val.startsWith('executes the antagonistic-review') ||
-            val.startsWith('query arize ax') ||
-            val.startsWith('list my arize projects') ||
-            val.startsWith('список my arize projects') ||
-            val.startsWith('manages arize users') ||
-            val.startsWith('creates, reads, updates') ||
-            val.startsWith('creates and manages annotation') ||
-            val.startsWith('invoke this skill') ||
-            val.startsWith('creates, manages, and queries arize') ||
-            val.startsWith('handles llm-as-judge') ||
-            val.startsWith('creates, runs, and analyzes arize') ||
-            val.startsWith('adds arize ax tracing') ||
-            val.startsWith('audits instrumentation health') ||
-            val.startsWith('generates deep links to the arize') ||
-            val.startsWith('migrates llm observability') ||
-            val.startsWith('migrate existing phoenix') ||
-            val.startsWith('optimizes, improves, and debugs llm') ||
-            val.startsWith('use when one python service') ||
-            val.startsWith('downloads, exports, and inspects') ||
-            val.startsWith('ai-powered code review') ||
-            val.startsWith('use when the user asks for code review') ||
-            val.startsWith('use when setting up coderabbit') ||
-            val.startsWith('safely review and apply coderabbit') ||
-            val.startsWith('run coderabbit cli reviews') ||
-            val.startsWith('запуск coderabbit cli reviews') ||
-            val.startsWith('create, update, or validate coderabbit') ||
-            val.startsWith('создать, update, or validate coderabbit') ||
-            val.startsWith('создано, update, or validate coderabbit') ||
-            val.startsWith('keep your coding agent up to date') ||
-            val.startsWith('build a chrome extension with a side panel') ||
-            val.startsWith('сборка a chrome extension with a side panel') ||
-            val.startsWith('investigate files, urls') ||
-            val.startsWith('check a file i downloaded') ||
-            val.startsWith('проверка a file i downloaded') ||
-            val.startsWith('help me assess a suspicious link') ||
-            val.startsWith('investigate an ip address') ||
-            val.startsWith('no mcp servers found for') ||
-            val.startsWith('there are currently no ') ||
             /^show\s+\d+\s+earlier\s+steps?$/i.test(val) ||
             /^\d+\s+comments?$/i.test(val) ||
-            val === 'see plans' ||
-            val === 'running' ||
-            val === 'run' ||
-            val === 'ran' ||
-            val === 'auto (preview)' ||
-            val.startsWith('automatically decide') ||
-            val.startsWith('enter tool name') ||
-            val === 'give feedback' ||
-            val.startsWith('give feedback') ||
-            val === 'extensions' ||
-            val.startsWith('no extensions available') ||
-            val === 'customize sections' ||
-            val === 'goals' ||
-            val === 'documents' ||
-            val === 'links' ||
-            val === 'modified files' ||
-            val.includes('tabs, files, extensions') ||
-            val === 'open file' ||
-            val === 'open files' ||
-            val === 'open folder' ||
-            val === 'open folders' ||
-            val === 'select folder(s)' ||
-            val === 'select folder' ||
-            val === 'select folders' ||
-            val === 'select file(s)' ||
-            val.startsWith('проверка ') ||
-            val === 'sound' ||
-            val === 'volume' ||
-            val.startsWith('enable notifications for agent') ||
-            val.startsWith('enable sounds for agent') ||
-            val.startsWith('manage your notification preferences') ||
-            val.startsWith('show system notifications') ||
-            val.startsWith('play a sound when your action') ||
-            val.startsWith('set the volume of agent') ||
-            val.includes('for commands') ||
-            val.includes('conversations with') ||
-            val.includes('(≡ menu)') ||
-            val.includes('menu)') ||
-            val === 'created' ||
-            val.startsWith('created ') ||
-            val === 'creating' ||
-            val.startsWith('creating ') ||
-            val === 'canceled' ||
-            val === 'cancelled' ||
-            val.startsWith('canceled ') ||
-            val.startsWith('cancelled ') ||
-            val === 'completed' ||
-            val.startsWith('plan carefully') ||
-            val.startsWith('invoke the boost') ||
-            val.startsWith('compact the conversation now') ||
-            val.startsWith('сжать контекст the conversation now') ||
-            val.startsWith('assign github coding agent') ||
-            val.startsWith('create an issue for a problem') ||
-            val.startsWith('создать an issue for a problem') ||
-            val.startsWith('создано an issue for a problem') ||
-            val.startsWith('ask a quick question') ||
-            val.startsWith('run until the specified') ||
-            val.startsWith('run an instruction') ||
-            val.startsWith('invoke a browser') ||
-            val.startsWith('interview me to align') ||
-            val.startsWith('invoke a team') ||
-            val.startsWith('reflect on recent') ||
-            val.startsWith('uses chrome devtools') ||
-            val.startsWith('interactive guide to design') ||
-            val.startsWith('guides debugging') ||
-            val.startsWith('diagnoses and resolves') ||
-            val.startsWith('search tool for modern') ||
-            val.startsWith('поиск tool for modern') ||
-            val.startsWith('search tool') ||
-            val.startsWith('поиск tool') ||
-            val.startsWith('build and publish chrome extensions') ||
-            val.startsWith('сборка and publish chrome extensions') ||
-            val.startsWith('comprehensive guide and reference') ||
-            val.startsWith('provides a comprehensive guide') ||
-            val.startsWith('how to render rich') ||
-            val.startsWith('design, implement, and debug') ||
-            val.startsWith('automatically migrate legacy') ||
-            val.startsWith('guidelines for interacting with github') ||
-            val.startsWith('how to manage and create plugins') ||
-            val.startsWith('how to write and run a dynamic workflow') ||
-            val.startsWith('discover ui plugin panels') ||
-            val === 'enable overages' ||
-            val.startsWith('enable overages') ||
-            val.startsWith('see plans') ||
-            val.startsWith('explored') ||
-            val === 'sort by' ||
-            val === 'sort by:' ||
-            val === 'last updated' ||
-            val === 'last prompt' ||
-            val === 'custom order' ||
-            val.includes('subagent running') ||
-            val.includes('subagents running') ||
-            val.includes('subagents/tasks running') ||
-            val.includes('subagent/task running') ||
-            val.includes('task running') ||
-            val.includes('tasks running') ||
-            val.includes('subagent blocked') ||
-            val.includes('subagents blocked') ||
             /^\d+\s+blocked$/i.test(val) ||
-            val === 'stop' ||
-            val === 'stop subagent' ||
-            val === 'stop task' ||
-            val === 'needs attention' ||
-            val === 'started' ||
-            val === 'starting' ||
-            val === 'timed' ||
-            val === 'timing' ||
-            val.startsWith('timed ') ||
-            val.startsWith('timing ') ||
-            val === 'wait for' ||
-            val === 'found' ||
-            val.startsWith('found ') ||
-            val === 'listing' ||
-            val === 'defined' ||
-            val.startsWith('defined ') ||
-            val === 'defining' ||
-            val.startsWith('defining ') ||
-            val === 'messaged' ||
-            val.startsWith('messaged ') ||
-            val === 'messaging' ||
-            val.startsWith('messaging ') ||
-            val === 'killing' ||
-            val.startsWith('killing ') ||
-            val === 'killed' ||
-            val.startsWith('killed ') ||
-            val === 'scheduled' ||
-            val.startsWith('scheduled ') ||
-            val === 'asking' ||
-            val.startsWith('asking ') ||
-            val === 'asked' ||
-            val.startsWith('asked ') ||
-            val === 'timer has expired' ||
-            val.startsWith('timer has expired') ||
-            val.startsWith('cron trigger') ||
             /^cron\s*\(/i.test(val) ||
-            val === 'every minute' ||
-            val === 'every hour' ||
-            val.startsWith('every hour ') ||
-            val.startsWith('every hour,') ||
-            val === 'custom schedule' ||
             /^every\s+\d+\s+(?:seconds?|minutes?|hours?|days?)/i.test(val) ||
             /^daily\s+at\s+\d/i.test(val) ||
             /^(?:weekdays|weekends|sundays|mondays|tuesdays|wednesdays|thursdays|fridays|saturdays|(?:sun|mon|tue|wed|thu|fri|sat)\b.*)\s+at\s+\d/i.test(val) ||
             /^monthly\s+on\s+the\s+/i.test(val) ||
             /^next\s+run\s+(?:today|tomorrow|on\s+)/i.test(val) ||
-            val === 'add terminal' ||
-            val === 'close terminal' ||
-            val === 'failed to create terminal' ||
-            val.startsWith('failed to initialize terminal') ||
-            val.startsWith('failed to delete terminal') ||
-            val.startsWith('terminal sandbox is not supported') ||
-            val.startsWith('requesting your permission in terminal') ||
-            val === "don't enter corp passwords" ||
-            val.startsWith('typing your corp password') ||
-            val === 'password prompt blocked' ||
-            val === 'allow next non-corp prompt' ||
-            val === 'no active tasks.' ||
-            val === 'no active tasks' ||
-            val === 'no messages.' ||
-            val === 'no messages in inbox.' ||
-            val === 'no outputs.' ||
-            val === 'wait cancelled.' ||
-            val === 'questions cancelled.' ||
-            val === 'checking command status' ||
-            val === 'checked command status' ||
-            val.startsWith('waiting for command completion') ||
-            val === 'goal verification' ||
-            val === 'idle guard warning' ||
-            val === 'fork environment notice' ||
-            val === 'system message' ||
-            val === 'remote debugging required' ||
-            val === 'browser configuration required' ||
-            val.startsWith('to use browser tools') ||
-            val.startsWith('chrome on the machine') ||
-            val.startsWith('open google chrome') ||
-            val === 'navigate to' ||
-            val === 'enable' ||
-            val.includes('allow remote debugging for this browser instance') ||
-            val.startsWith('devtools port is still closed') ||
-            val === 'proceed anyway' ||
-            val === 'check again' ||
-            val === 'проверка again' ||
-            val === 'checking...' ||
-            val === 'click to copy url' ||
-            val === 'go to' ||
-            val === 'enable best-of-2' ||
-            val === 'full view' ||
             /^(?:\d+\s*(?:s|sec|secs|second|seconds|m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days|w|wk|wks|week|weeks|mo|mos|month|months|y|yr|yrs|year|years)|(?:a|an|a\s+few|several)\s+(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?))\s+ago$/i.test(val) ||
-            val.includes('side question') ||
             /^question\s+\d+\s+of\s+\d+$/i.test(val) ||
-            val === 'previous question' ||
-            val === 'next question' ||
-            val.startsWith('drag to resize') ||
-            val.startsWith('user cancelled') ||
-            val.startsWith('user canceled') ||
-            val.startsWith('still thinking') ||
-            val.startsWith('configure agent execution') ||
             /^turns?\s+\d+/i.test(val) ||
             /\b\d+\s+turns?$/i.test(val) ||
             /^\d+\s+of\s+\d+$/i.test(val) ||
             /^card\s+\d+\s+of\s+\d+$/i.test(val) ||
             /^step\s+\d+\s+of\s+\d+$/i.test(val) ||
-            (val === 'of' && /^(?:(?:card|карточка|step|шаг|page|страница|question|вопрос|turn|ход)\s+)?\d+\s+of\s+\d+$/i.test(parentText.trim())) ||
-            (val === 'card' && /(?:^|\s)(?:card|карточка)\s*\d+\s+(?:of|из)\s+\d+/i.test(fullContext)) ||
-            (val === 'hold' && /(?:to upload|to add to agent|для загрузки|чтобы добавить)/i.test(fullContext)) ||
-            val.startsWith('go to turn ') ||
-            val === "couldn't load message" ||
-            val === 'no message text' ||
-            val === 'scroll turns up' ||
-            val === 'scroll turns down' ||
-            val === "turn on a flag you don't have" ||
-            val === 'custom flag to turn on' ||
-            val === '% left' ||
-            val === 'refreshing...' ||
-            val.startsWith('no quota information available') ||
-            val.startsWith('search for files') ||
-            val.startsWith('search files') ||
-            val.startsWith('search for conversations') ||
-            val.startsWith('search for commands') ||
-            val.startsWith('search projects') ||
-            val === 'code search' ||
-            val === 'recent conversations' ||
-            val === 'untitled conversation' ||
-            val === 'command:' ||
-            val.startsWith('disk is full.') ||
-            val === 'only unread' ||
-            val === 'only archived' ||
-            val === 'only automations' ||
-            val === 'only scheduled' ||
-            val === 'sort conversations' ||
-            val.startsWith('sort and filter conversations') ||
+            (val === 'of' && /^(?:(?:card|карточка|step|шаг|page|страница|question|вопрос|turn|ход)\s+)?\d+\s+of\s+\d+$/i.test(getParentText().trim())) ||
+            (val === 'card' && /(?:^|\s)(?:card|карточка)\s*\d+\s+(?:of|из)\s+\d+/i.test(getFullContext())) ||
+            (val === 'hold' && /(?:to upload|to add to agent|для загрузки|чтобы добавить)/i.test(getFullContext())) ||
             /^show\s+\d+\s+more/i.test(val) ||
-            ((val === 'show' || val === 'more...' || val === 'more…' || val === 'more') && /^(?:show|показать(?:\s+ещё)?)\s+\d+\s+(?:more(?:\.{3}|…)?|\.{3}|…)$/i.test(parentText.trim())) ||
-            val === 'see less' ||
-            val === 'see more...' ||
-            val === 'see all' ||
-            val === 'no results found' ||
-            val === 'finalizing...' ||
-            val === 'finalizing' ||
-            val.startsWith('finalizing transcription') ||
-            val.startsWith('sending transcribed message') ||
-            val === 'record audio' ||
-            val === 'stop recording' ||
-            val === 'recording' ||
-            val === 'stop recording and send' ||
-            val === 'chief of staff voice mode is active' ||
-            val.startsWith('voice recording is unavailable') ||
-            val === 'send message' ||
-            val.startsWith('send message ') ||
-            val === 'queue message' ||
-            val === 'send immediately' ||
-            val === 'subagent conversation' ||
-            val === 'subagent ended' ||
-            val === 'loading subagent...' ||
-            val === 'loading subagent' ||
-            val === 'background task output' ||
-            val === 'search for content to open' ||
-            val === 'search results' ||
-            val === 'no results' ||
-            val.includes('tabs, files, extensions') ||
+            ((val === 'show' || val === 'more...' || val === 'more…' || val === 'more') && /^(?:show|показать(?:\s+ещё)?)\s+\d+\s+(?:more(?:\.{3}|…)?|\.{3}|…)$/i.test(getParentText().trim())) ||
             /^(?:\d+(?:\.\d+)?\s*(?:s|sec|secs|second|seconds|m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days)\s*)+timer\b/i.test(val) ||
             /^(?:(?:found|listing|killing|killed|started|starting|asking|asked|найдено|найден|найдена)\s+)?\d+\s+(?:subagents?|субагент(?:а|ов)?|tasks?|задач[аи]?|results?|результат(?:а|ов)?|questions?|вопрос(?:а|ов)?)(?:\s*[>˅^v\u02c5\u2304\u25bc\u25be\u2228\ufe40›»])?$/i.test(val) ||
             /^(?:(?:defined|defining|killing|killed)\s+)?[a-z0-9_\-]+\s+subagent(?:\s*[>˅^v\u02c5\u2304\u25bc\u25be\u2228\ufe40›»])?$/i.test(val) ||
             /^\d+\s+subagents?$/i.test(val) ||
             /^\d+(?:\.\d+)?\s*(?:s|sec|secs|m|min|mins|h|hr|hrs|d|day|days)(?:\s+\d+(?:\.\d+)?\s*(?:s|sec|secs|m|min|mins|h|hr|hrs))?(?:\s*[>˅^v\u02c5\u2304\u25bc\u25be\u2228\ufe40›»])?$/i.test(val) ||
-            val.startsWith('lines ') ||
-            val.startsWith('whitelist in') ||
-            val.startsWith('line ') ||
-            val.startsWith('ran ') ||
-            val.startsWith('run ') ||
-            val.startsWith('running ') ||
-            val.startsWith('started ') ||
-            val.startsWith('starting ') ||
-            val.startsWith('wants to run:') ||
-            val === 'needs your approval' ||
-            val === 'inspected commit' ||
-            val.startsWith('captured dom tree') ||
-            val.startsWith('fetched network request') ||
-            val === 'view' ||
-            val === 'viewing' ||
-            val.startsWith('view ') ||
-            val.startsWith('viewing ') ||
-            val.startsWith('test ') ||
-            val === 'edited' ||
-            val.startsWith('edited ') ||
-            val === 'editing' ||
-            val.startsWith('editing ') ||
-            val === 'updated' ||
-            val.startsWith('updated ') ||
-            val === 'updating' ||
-            val.startsWith('updating ') ||
-            val.startsWith('update ') ||
-            val === 'build' ||
-            val === 'building' ||
-            val.startsWith('build ') ||
-            val.startsWith('building ') ||
-            val.startsWith('message from') ||
-            val === 'media' ||
-            val === 'folder' ||
-            val === 'mentions' ||
-            val === 'actions' ||
-            val === 'compacting' ||
-            val.startsWith('compacting') ||
-            val === 'mark all as read' ||
-            val.startsWith('mark all as read') ||
-            val.startsWith('this page is going away soon') ||
-            val.startsWith('toggle maximize auxiliary pane') ||
-            val.startsWith('toggle overview panel') ||
-            val === 'overview panel' ||
-            val === 'disable' ||
-            val === 'remove' ||
-            val === 'add mcp server' ||
-            val === 'copy config file path' ||
-            val.startsWith('see ') ||
-            val.startsWith('+ see ') ||
-            val.startsWith('core tools and knowledge') ||
-            val.startsWith('prototype, build') ||
-            val.startsWith('integration skill') ||
-            val.startsWith('official plugin for dart') ||
-            val.startsWith('this plugin provides') ||
-            val.startsWith('google cloud guidance') ||
-            val === 'parallel search' ||
-            val === 'поиск parallel' ||
-            val === 'search parallel' ||
-            val === 'google cloud app optimize' ||
-            val.startsWith('the app optimize') ||
-            val.startsWith('search your google cloud') ||
-            val.startsWith('поиск your google cloud') ||
-            val.startsWith('search and reference') ||
-            val.startsWith('поиск and reference') ||
-            val.startsWith('search the live web') ||
-            val.startsWith('поиск the live web') ||
-            val.startsWith('search and retrieve') ||
-            val.startsWith('поиск and retrieve') ||
-            val === 'new tab' ||
-            val === '+ new tab' ||
             val.endsWith('new tab') ||
-            val.includes('auxiliary pane') ||
-            val.includes('toggle maximize') ||
-            val.includes('mark this conversation') ||
-            val.includes('as unread') ||
-            val.includes('in the top left') ||
-            val.includes('in the sidebar') ||
-            val.startsWith('sincpro') ||
-            val.startsWith('clear ') ||
-            val.startsWith('clearing ') ||
-            val.startsWith('push ') ||
-            val.startsWith('pushing ') ||
-            val === 'cancel task' ||
-            val === 'stop recording' ||
-            val === 'start recording' ||
-            val === 'use global settings' ||
-            val.includes('overrides your global permission') ||
-            val.includes('every command requires approval') ||
-            val.includes('ask before sensitive operations') ||
-            val.includes('without restrictions') ||
-            val.startsWith('project настройки') ||
-            val.startsWith('project settings') ||
-            val === 'task log' ||
-            val.includes('task log') ||
-            val.startsWith('killed task') ||
-            val === 'killed task' ||
-            val === 'checked task' ||
-            val.startsWith('approve ') ||
-            val.startsWith('approved ') ||
-            val.startsWith('execute ') ||
-            val.startsWith('executed ') ||
-            val === 'commands' ||
-            val.startsWith('commands ') ||
-            val === 'close tab' ||
-            val.startsWith('split conversation') ||
-            val === 'open conversation history' ||
-            val === 'collapse all folders' ||
-            val === 'expand all folders' ||
-            val === 'open keyboard shortcuts' ||
-            val === 'download diagnostics' ||
-            val === 'toggle between light/dark themes' ||
-            val.includes('aux pane') ||
-            val.includes('terminal') ||
-            val.includes('conversation') ||
-            val === 'open command palette' ||
-            val === 'open project picker' ||
-            val === 'cut' ||
-            val === 'copy' ||
-            val === 'copied' ||
-            val === 'copied!' ||
-            val === 'paste' ||
-            val === 'paste as plain text' ||
-            val === 'select all' ||
-            val === 'undo' ||
-            val === 'redo' ||
-            val === 'delete' ||
-            val === 'copy code' ||
-            val === 'copy all' ||
-            val === 'copy message' ||
-            val.startsWith('copy ') ||
-            val.startsWith('error') ||
-            val.startsWith('agent execution') ||
-            val.startsWith('our servers') ||
-            val.startsWith('model unavailable') ||
-            val.startsWith('worked for') ||
-            val.startsWith('working') ||
-            val.startsWith('thinking') ||
-            val.startsWith('see our troubleshooting') ||
-            val === 'troubleshooting_guide' ||
-            val === 'troubleshooting guide' ||
-            val === 'good response' ||
-            val === 'bad response' ||
-            val.startsWith('good response') ||
-            val.startsWith('bad response') ||
-            val.includes('file changed') ||
-            val.includes('files changed') ||
             val.endsWith(' finished') ||
-            val === 'finished' ||
-            val.includes('architect session') ||
-            val.startsWith('error from') ||
             (val.startsWith('the subagent') && (val.includes('encountered an error') || val.includes('stopped or failed'))) ||
-            val.startsWith('failed_precondition') ||
-            val.includes('user location is not supported') ||
-            val === 'now' ||
-            val === 'just now' ||
-            val === 'thinking' ||
-            val.startsWith('thinking ') ||
-            val.startsWith('thought ') ||
             (val.startsWith('for ') && /\b\d+\s*(s|sec|m|min|h|d)\b/i.test(val)) ||
-            val.startsWith('inspecting') ||
-            val.startsWith('extracting') ||
-            val.startsWith('listing') ||
-            val.startsWith('reading') ||
-            val.startsWith('testing') ||
-            val.startsWith('searching') ||
-            val.startsWith('checking') ||
-            val.startsWith('updating') ||
-            val.startsWith('upgrading') ||
-            val.startsWith('viewing') ||
-            val.startsWith('building') ||
-            val.startsWith('message from') ||
-            val.startsWith('github actions') ||
-            val.includes('github actions run') ||
-            val.startsWith('reverting') ||
-            val.startsWith('downloading') ||
-            val.startsWith('untracked') ||
-            val.startsWith('schema') ||
-            val.startsWith('contract') ||
-            val.startsWith('validator') ||
-            val.includes('validator and config getter') ||
-            val.startsWith('dispatch_cli') ||
-            val.startsWith('git pickaxe') ||
             val.endsWith(' stat') ||
             val.endsWith(' help') ||
             val.endsWith(' body') ||
             val.endsWith(' toolchain') ||
-            val.includes('search app.asar') ||
-            val.includes('search thinking for') ||
-            val.startsWith('thought for') ||
-            val.startsWith('thinking for') ||
-            val.startsWith('exploring') ||
-            val === 'analyzed' ||
-            val.startsWith('analyzed ') ||
-            val.startsWith('automations') ||
-            val === 'marketplace' ||
-            val.includes('marketplace') ||
-            val === 'maximize pane' ||
-            val === 'restore pane' ||
-            val === 'minimize pane' ||
-            val === 'close pane' ||
-            val === 'workspace' ||
-            val === 'workspaces' ||
-            val === 'local checkout' ||
-            val.startsWith('local checkout') ||
-            val === 'new worktree' ||
-            val === 'worktree' ||
-            val === 'worktrees' ||
-            val === 'featured' ||
-            val === 'details' ||
-            val.includes('exited with code') ||
-            val.includes('завершено с кодом') ||
-            val.startsWith('searched marketplace') ||
-            val.startsWith('searching marketplace') ||
-            val.startsWith('fix quote escaping') ||
-            val.startsWith('resize this canva') ||
-            val.startsWith('review this canva') ||
-            val.startsWith('check this canva') ||
-            val.startsWith('проверка this canva') ||
-            val.startsWith('check a canva') ||
-            val.startsWith('проверка a canva') ||
-            val.startsWith('bulk-create canva') ||
-            val.startsWith('review a canva') ||
-            val.startsWith('read a canva') ||
-            val.startsWith('чтение a canva') ||
-            val.startsWith('make edits to an existing canva') ||
-            val.startsWith('implement reviewer feedback') ||
-            val.startsWith('resize a canva') ||
-            val.startsWith('implement this figma') ||
-            val.startsWith('connect my button') ||
-            val.startsWith('create a figma') ||
-            val.startsWith('find home screen examples') ||
-            val.startsWith('compare how ai tools') ||
-            val.startsWith('review my paywall') ||
-            val.startsWith('tells your agent what mobbin') ||
-            val.startsWith('makes every report a mobbin') ||
-            val.startsWith('redesign any screen') ||
-            val.startsWith('gets better results from every mobbin') ||
-            val.startsWith('help me implement [jira-123]') ||
-            val.startsWith('investigate [jira-123]') ||
-            val.startsWith('review my current changes against [jira-123]') ||
-            val.startsWith('install, upgrade, authenticate, or repair') ||
-            val.startsWith('find and summarize the q4') ||
-            val.startsWith('create a shared link for the launch') ||
-            val.startsWith('review duplicate exports') ||
-            val === 'dropbox for google antigravity' ||
-            val.startsWith('find, summarize, share, collect uploads') ||
-            val.startsWith('clean up dropbox content') ||
-            val.startsWith('create, inspect, and manage dropbox') ||
-            val.startsWith('find dropbox files') ||
-            val.startsWith('inspect a dropbox') ||
-            val.startsWith('проверка a dropbox') ||
-            val.startsWith('organize dropbox files') ||
-            val.startsWith('share dropbox files') ||
-            val.startsWith('show my assigned linear') ||
-            val.startsWith('summarize recent updates to my linear') ||
-            val.startsWith('find linear issues') ||
-            val.startsWith('create a linear issue') ||
-            val.startsWith('add a progress update') ||
-            val === 'linear for antigravity' ||
-            val === 'bring your linear workspace into antigravity' ||
-            val.startsWith('find issues, manage projects') ||
-            val.startsWith('connect your code to the work') ||
-            val.startsWith('the linear plugin connects') ||
-            val === 'the plugin uses' ||
-            val.includes('hosted mcp server') ||
-            val.includes('sign in with your linear account') ||
-            val === '1. install from the marketplace' ||
-            val === 'in antigravity, find' ||
-            val === 'in the marketplace, and click' ||
-            val === '2. connect your linear account' ||
-            val.startsWith('installing the plugin is the first step') ||
             val.endsWith('on macos).') ||
-            val === '2. click' ||
-            val === 'click' ||
-            val === 'install' ||
-            val === 'customizations → plugins' ||
-            val === 'agent settings → customizations' ||
-            val.startsWith('sign in to linear in your browser') ||
-            val.startsWith('copy the authorization code shown') ||
-            val.startsWith('return to antigravity, paste the code') ||
-            val.startsWith('install from the marketplace') ||
-            val.startsWith('connect your linear account') ||
-            val === 'try it out' ||
-            val.includes('linear mcp server') ||
-            val.startsWith('3. sign in to linear') ||
-            val.startsWith('4. copy the authorization code') ||
-            val.startsWith('5. return to antigravity') ||
-            val.startsWith('paste the code into settings') ||
-            val === '3. try it out' ||
-            val === 'ask antigravity:' ||
-            val.startsWith('once antigravity retrieves') ||
-            val === 'troubleshooting' ||
-            val === 'installed, but linear tools are unavailable' ||
-            val.startsWith('check that the plugin is enabled') ||
-            val.startsWith('проверка that the plugin is enabled') ||
-            val.startsWith('and authenticate its linear') ||
-            val.startsWith('browser sign-in finished') ||
-            val.startsWith('copy the authorization code from the browser') ||
-            val.startsWith('this manual handoff is part of') ||
-            val.includes('oauth flow') ||
-            val === 'the connection stopped working' ||
-            val.startsWith('refresh or reconnect the linear') ||
-            val === 'linear mcp documentation' ||
-            val === 'development' ||
-            val.startsWith('for local installation, package details') ||
-            val.startsWith('onboard me to monday') ||
-            val.startsWith('create a monday.com') ||
-            val.startsWith('bring monday.com into antigravity') ||
-            val === 'what you get' ||
-            val === 'monday.com mcp server' ||
-            val.startsWith('- the official monday.com') ||
-            val.startsWith('the official monday.com') ||
-            val.startsWith('), with tools for boards') ||
-            val.startsWith('- first-run setup:') ||
-            val.startsWith('first-run setup:') ||
-            val.startsWith('- create, update, assign') ||
-            val.startsWith('create, update, assign') ||
-            val.startsWith('- create, read, edit') ||
-            val.startsWith('create, read, edit') ||
-            val.startsWith('- create, edit and publish') ||
-            val.startsWith('create, edit and publish') ||
-            val === 'getting started' ||
-            val.startsWith('1. install the plugin') ||
-            val.startsWith('install the plugin from') ||
-            val === 'in antigravity, or from the terminal:' ||
-            val.startsWith('2. on first use, sign in to monday') ||
-            val.startsWith('on first use, sign in to monday') ||
-            val.startsWith('3. try a starter prompt') ||
-            val.startsWith('try a starter prompt') ||
-            val.startsWith('you only get access to what your monday') ||
-            val === 'administration → ai governance → ai permissions' ||
-            val === 'support' ||
-            val === 'help:' ||
-            val === 'contact:' ||
-            val.startsWith('creates, reads, edits, and comments on monday') ||
-            val.startsWith('creates and edits monday.com workforms') ||
-            val.startsWith('first-run onboarding for people') ||
-            val.startsWith('creates, updates, assigns, and manages items') ||
-            val.startsWith('set up notion so you can') ||
-            val.startsWith('turn this spec in notion') ||
-            val.startsWith('write a weekly update for my project') ||
-            val === 'notion plugin for antigravity' ||
-            val === 'connects' ||
-            val === 'to the' ||
-            val === 'notion mcp server' ||
-            val === 'and adds the' ||
-            val === 'mcp client skills' ||
-            val.startsWith('the first notion tool call') ||
-            val === 'purpose' ||
-            val === 'antigravity manifest' ||
-            val === 'notion mcp server at' ||
-            val === 'plugin icon' ||
-            val === 'generated from' ||
-            val === '. do not edit.' ||
-            val === 'do not edit.' ||
-            val === 'maintain' ||
-            val === 'edit skills in' ||
-            val === ', then run' ||
-            val.startsWith('from the repository root and commit') ||
-            val === 'and fails when' ||
-            val === 'is out of date.' ||
-            val.startsWith('check the plugin the way antigravity') ||
-            val.startsWith('проверка the plugin the way antigravity') ||
-            val.startsWith('turns scattered notes and recurring work') ||
-            val.startsWith('captures conversations and supplied notes') ||
-            val.startsWith('prepares meeting agendas') ||
-            val.startsWith('researches questions across notion') ||
-            val.startsWith('a guided setup flow to get the most') ||
-            val.startsWith('converts notion product or technical') ||
-            val.startsWith('produces evidence-based weekly project') ||
-            val.startsWith('list my 5 most recently modified pandadoc') ||
-            val.startsWith('список my 5 most recently modified pandadoc') ||
-            val.startsWith('show my signing pipeline') ||
-            val.startsWith('find unsigned documents') ||
-            val.startsWith('create a document from a template') ||
-            val.startsWith('build a register of signed') ||
-            val.startsWith('сборка a register of signed') ||
-            val.startsWith('track per-recipient signing progress') ||
-            val.startsWith('sweep documents that are still out') ||
-            val.startsWith('turn a signed quote or proposal') ||
-            val.startsWith('send a standard nda to a counterparty') ||
-            val.startsWith('generate an onboarding or employment') ||
-            val.startsWith('build a priced pandadoc') ||
-            val.startsWith('сборка a priced pandadoc') ||
-            val.startsWith('digest of signed contracts approaching') ||
-            val.startsWith('build a signing pipeline') ||
-            val.startsWith('сборка a signing pipeline') ||
-            val.startsWith('official trello plugin') ||
-            val.startsWith('summarize the cards that are due') ||
-            val.startsWith('create a trello card') ||
-            val.startsWith('show what is in my trello') ||
-            val.startsWith('**mandatory prerequisite**') ||
-            val === 'background commands' ||
-            val === 'background command' ||
             /^background\s+commands?(?:\s+\d+)?$/i.test(val) ||
             /^(?:\d+(?:\.\d+)?\s*(?:s|sec|secs|m|min|mins|h|hr|hrs|d|day|days)\s*)+timer$/i.test(val) ||
-            val === 'view split diff' ||
-            val === 'просмотр split diff' ||
-            val === 'split diff' ||
-            val === 'view inline diff' ||
-            val === 'просмотр inline diff' ||
-            val === 'inline diff' ||
-            val === 'view unified diff' ||
-            val === 'просмотр unified diff' ||
-            val === 'hide whitespace changes' ||
-            val === 'show whitespace changes' ||
             /^\+?\s*\d+\s+more\s+lines?(?:\.{3}|…)?$/i.test(val) ||
-            val === 'staged changes' ||
-            val === 'unstaged changes' ||
-            val === 'merge changes' ||
-            val === 'untracked files' ||
-            val === 'untracked changes' ||
-            val === 'no file changes' ||
-            val === 'no file changes.' ||
-            val === 'no staged changes' ||
-            val === 'no changes' ||
-            val === 'changes' ||
-            val === 'commit' ||
-            val === 'commit...' ||
-            val === 'amend' ||
-            val === 'push' ||
-            val === 'pull' ||
-            val === 'fetch' ||
-            val === 'sync' ||
-            val === 'sync changes' ||
-            val === 'commit & push' ||
-            val === 'commit & sync' ||
-            val === 'search' ||
             /^cancel\s*\(/i.test(val) ||
-            val.startsWith('sends after agent finishes') ||
-            val.startsWith('send after agent finishes') ||
-            val.startsWith('queue message') ||
-            val.startsWith('send immediately') ||
-            val.startsWith('send now') ||
-            val.startsWith('summarize this design doc') ||
-            val.startsWith('draft a launch announcement') ||
-            val.startsWith('reply to the open comments') ||
-            val.startsWith('read and write your google docs') ||
-            val.startsWith('чтение and write your google docs') ||
-            val.startsWith('read, create, edit, and manage google docs') ||
-            val.startsWith('чтение, create, edit, and manage google docs') ||
             /^tool\s+(arguments?|outputs?|inputs?|results?|parameters?|calls?)$/i.test(val) ||
-            val === 'recent' ||
-            val === 'recent:' ||
-            val === 'trigger' ||
-            val === 'triggers' ||
-            val === 'time zone' ||
-            val === 'timezone' ||
-            val === 'this computer' ||
-            val === 'this computer >' ||
-            val === 'cloud' ||
-            val === 'runs on' ||
-            val === 'schedule' ||
-            val === 'scheduled task' ||
-            val === 'new scheduled task' ||
-            val === 'add scheduled task' ||
-            val === 'environment' ||
-            val === 'execution identity' ||
-            val === 'standalone' ||
-            val === 'no projects created' ||
-            val === 'select workspace' ||
-            val === 'not cloned locally' ||
-            val === 'skill' ||
-            val === 'command' ||
-            val === 'note' ||
-            val === 'tip' ||
-            val === 'ui extensions' ||
-            val === 'accounts' ||
-            val === 'hooks' ||
-            val === 'context providers' ||
-            val === 'empty message' ||
-            val === 'unread' ||
-            val === 'context usage' ||
-            val === 'agents' ||
-            val === 'not' ||
-            val === 'free' ||
-            val === 'use' ||
-            val.includes('low-latency, bidirectional voice') ||
-            val.includes('stateful multi-turn chat') ||
-            val.includes('real-time audio/video streaming') ||
-            val.includes('gemini omni flash') ||
-            val.includes('myfirstapp') ||
-            val.includes('samsung galaxy ultra') ||
-            val.includes('ready to publish to google play') ||
-            val.includes('android cli') ||
-            val.includes('android virtual devices') ||
-            val.includes('jetpack compose') ||
-            val.includes('android gradle plugin') ||
-            val.includes('android knowledge base') ||
-            val.includes('android sdk') ||
-            val.includes('device hub') ||
-            val.startsWith('find the trends and outliers') ||
-            val.startsWith('build a monthly budget tracker') ||
-            val.startsWith('сборка a monthly budget tracker') ||
-            val.startsWith('import this csv and turn it') ||
-            val.startsWith('read, write, and format your google sheets') ||
-            val.startsWith('чтение, write, and format your google sheets') ||
-            val.startsWith('read, write, format, and manage google sheets') ||
-            val.startsWith('чтение, write, format, and manage google sheets') ||
-            val.startsWith('turn my project notes into a 10-slide') ||
-            val.startsWith('add a summary slide and speaker notes') ||
-            val.startsWith('export the final deck as a pdf') ||
-            val.startsWith('build and polish your google slides') ||
-            val.startsWith('сборка and polish your google slides') ||
-            val.startsWith('read, create, and edit google slides') ||
-            val.startsWith('чтение, create, and edit google slides') ||
-            val.startsWith("find last quarter's budget") ||
-            val.startsWith("move this week's design exports") ||
-            val.startsWith('download the q3 report') ||
-            val.startsWith('скачивание the q3 report') ||
-            val.startsWith('find and organize your google drive') ||
-            val.startsWith('browse, search, and manage google drive') ||
-            val.startsWith('book 30 minutes with priya') ||
-            val.startsWith("what's on my calendar today") ||
-            val.startsWith("block focus time before friday") ||
-            val.startsWith('run your google calendar') ||
-            val.startsWith('запуск your google calendar') ||
-            val.startsWith('read, create, and manage google calendar') ||
-            val.startsWith('чтение, create, and manage google calendar') ||
             /^\d+\s+turns?$/i.test(val) ||
             /^(?:\d{1,2}:\d{2}(?:\s*[ap]m)?\s+)?\d+\s+(?:(?:image|file|video|audio|media|code)\s+)?attachments?$/i.test(val) ||
-            val === 'developer' ||
-            val === 'website' ||
-            val === 'repository' ||
-            val === 'design, creative & media' ||
-            val.startsWith('design, creative, and media') ||
-            val === 'productivity & project management' ||
-            val.startsWith('plan work, track issues') ||
-            val === 'cloud hosting & deployment' ||
-            val.startsWith('deploy and host your apps') ||
-            val === 'developer tools' ||
-            val.startsWith('apis, services, and tools') ||
-            val === 'business' ||
-            val.startsWith('payments, crm, accounting') ||
-            val.startsWith('google does not control the availability') ||
-            val.startsWith('ai-powered code review') ||
-            val.startsWith('up-to-date documentation lookup') ||
-            val.startsWith('search intercom conversations') ||
-            val.startsWith('поиск intercom conversations') ||
-            val.startsWith('seo workflows on live semrush') ||
-            val.startsWith('search and read your wispr flow') ||
-            val.startsWith('поиск and read your wispr flow') ||
-            val.startsWith('give your ai agent 600') ||
-            val.startsWith('equip antigravity with specialized postman') ||
-            val.startsWith('set up qodo') ||
-            val.startsWith('connect zoho projects') ||
-            val.startsWith('build and debug pipelines') ||
-            val.startsWith('сборка and debug pipelines') ||
-            val.startsWith('connect 9,000+ apps') ||
-            val.startsWith('create, run and debug leapwork') ||
-            val.startsWith('search the web and read any page') ||
-            val.startsWith('поиск the web and read any page') ||
-            val.startsWith('search the live web and fetch') ||
-            val.startsWith('поиск the live web and fetch') ||
-            val.startsWith('official supabase plugin') ||
-            val.startsWith('create and send proposals') ||
-            val.startsWith('plan and track work in monday') ||
-            val === "what's included" ||
-            val === 'whats included' ||
-            val === 'mcp server' ||
-            val === 'prerequisites' ||
-            val === 'example prompts' ||
-            val === 'resources' ||
-            val === 'api key' ||
-            val === 'api key:' ||
-            val === 'sdk installation' ||
-            val === 'sdk installation:' ||
-            val.startsWith('equip your agent with current sdk') ||
-            val.startsWith('so your agent can search and read') ||
-            val.startsWith('environment variable with a key') ||
-            val.startsWith('gemini api documentation') ||
-            val === 'interactions api guide' ||
-            val.startsWith('github repository') ||
-            val.startsWith('build applications with the gemini') ||
-            val.startsWith('сборка applications with the gemini') ||
-            val.includes('stateful multi-turn chat script') ||
-            val.includes('real-time voice agent using the gemini') ||
-            val.includes('migrate my project from') ||
-            val.includes('generate multi-speaker dialogue audio') ||
-            val.startsWith('use this skill when writing code') ||
-            val.startsWith('use this skill when building real-time') ||
-            val.startsWith('use this skill for generative video') ||
-            val.startsWith('investigate production issues with real dynatrace') ||
-            val.startsWith('accept payments and grow your business') ||
-            val.startsWith('build and deploy base44') ||
-            val.startsWith('teamwork graph cli is atlassian') ||
-            val.startsWith('manage your bigin crm') ||
-            val.startsWith('official antigravity plugin for mongodb') ||
-            val.startsWith('query your sentinelone') ||
-            val.startsWith('packaged workflows for sca') ||
-            val.startsWith('triage exabeam') ||
-            val.startsWith('use the official crowdstrike') ||
-            val.startsWith('use datadog directly') ||
-            val.startsWith('connect antigravity to your notion') ||
-            val.startsWith('the product development system for teams') ||
-            val.startsWith('turn figma designs') ||
-            val.startsWith('create, edit, review, resize') ||
-            val.startsWith('connect antigravity to dropbox') ||
-            val.startsWith('build and deploy on netlify') ||
-            val.startsWith('deploy, configure, monitor') ||
-            val.startsWith('build and deploy web apps') ||
-            val.startsWith('add auth0 authentication') ||
-            val.startsWith('databricks skills for') ||
-            val.startsWith('give your agent a real browser') ||
-            val === 'permission preset' ||
-            val === 'permission presets' ||
-            val === 'built-in browser' ||
-            val === 'external browser' ||
-            val === 'open links in' ||
-            val.startsWith('configure link opening') ||
-            val.startsWith('choose where links open') ||
-            val === 'reopen closed tab' ||
-            val === 'restore_page reopen closed tab' ||
-            val === 'restore_page' ||
-            val === 'move conversation up' ||
-            val === 'move conversation down' ||
-            val === '5h limit' ||
             /^\d+\s*(?:s|m|h|hr|hour|hours|d|day|days)[\s-]*limit$/i.test(val) ||
             /\blimit,\s*resets\s+in\b/i.test(val) ||
             /,\s*resets\s+in\s+(?:<\s*)?\d+\s*[smhd]/i.test(val) ||
             val.endsWith('% left') ||
             val.endsWith('% remaining') ||
-            val === 'create' ||
-            val === 'create with prompt' ||
-            val.startsWith('+ create') ||
-            val.startsWith('create a ') ||
-            val.startsWith('create an ') ||
-            val === 'browse the marketplace' ||
-            val.startsWith('find skills, agents') ||
-            val.startsWith('no automations configured') ||
-            val.includes('baseline quota') ||
-            val.includes('ai credit overages') ||
-            val.includes('skills & rules') ||
-            val.includes('custom agents') ||
-            val.includes('mcp servers') ||
-            val.startsWith('all automations run') ||
-            val === 'new automation' ||
-            val === 'add automation' ||
-            val === 'no custom agents yet' ||
-            val === 'no custom agents yet.' ||
             (val.startsWith('search ') && val.includes('in transcript')) ||
-            val.startsWith('checked task') ||
-            val.startsWith('inspect ') ||
-            val.startsWith('compare ') ||
-            val.startsWith('restore ') ||
-            val.startsWith('check ') ||
-            val.startsWith('select project') ||
-            val.startsWith('leaving soon') ||
-            val.includes('leaving on ') ||
-            val.includes('for better quality with lower quota usage') ||
-            val.startsWith('the original gemini 4 model') ||
-            val === 'model cannot be changed while the agent is running' ||
-            val === 'permissions cannot be changed while the agent is running' ||
-            val.startsWith('worked for ') ||
-            val.startsWith('notice') ||
-            val.startsWith('exploring files') ||
-            val.startsWith('verify ') ||
-            val.startsWith('start using gemini') ||
-            val.startsWith('hey ') ||
-            val.startsWith('hi ') ||
-            val.startsWith('hello,') ||
-            val.startsWith('hello ') ||
-            val.startsWith('welcome back') ||
-            val.startsWith('good to see you') ||
-            val.startsWith('welcome to ') ||
-            val === 'previous card' ||
-            val === 'next card' ||
-            val === 'dismiss tip' ||
-            val === 'explore the plugin marketplace' ||
-            val.startsWith('find plugins - bundles') ||
-            val.startsWith('new models have been enabled') ||
-            val === 'select a model in the model selector' ||
-            val.startsWith('select model with ') ||
-            val === 'agent said' ||
-            val === 'you said' ||
-            val === 'expand message' ||
-            val === 'collapse message' ||
-            val === 'to upload' ||
-            val === 'to add to agent' ||
-            val.startsWith('generation steps (') ||
-            val.startsWith('show more (') ||
-            val.startsWith('show submitted (') ||
-            val.startsWith('swarm worker') ||
-            val.startsWith('close swarm') ||
-            val.includes('messages from board') ||
-            val.includes('message from board') ||
-            val.startsWith('board (') ||
-            (isTroubleshootingSentence && (
+            ((
                 val === 'see our' ||
                 val === 'see our:' ||
                 val.startsWith('for more help') ||
                 val.startsWith('see our')
-            ))
+            ) && isTroubleshootingSentence())
         );
     };
 
@@ -1314,1051 +415,7 @@ function shouldIgnore(node) {
     return false;
 }
 
-function isFileName(text, parent) {
-    if (!text) return false;
-    if (parent && typeof parent.closest === 'function' && parent.closest('[data-testid="browser-subagent-step"]')) {
-        return false;
-    }
-    if (parent) {
-        let pWalk = parent;
-        for (let d = 0; pWalk && d < 4; d++, pWalk = pWalk.parentElement) {
-            const prevSib = pWalk.previousElementSibling;
-            if (!prevSib) continue;
-            const prevOrig = (prevSib.getAttribute && prevSib.getAttribute('data-original-text') || '').trim();
-            const prevTxt = (prevSib.textContent || '').trim();
-            if (/^(?:Ran|Running|Killed\s+task|Killing\s+task|Stopped\s+task|Checked\s+task|Checking\s+task|Запущено:?|Выполнено:?|Выполняется:?|Задача\s+остановлена:?)$/i.test(prevOrig) ||
-                /^(?:Ran|Running|Killed\s+task|Killing\s+task|Stopped\s+task|Checked\s+task|Checking\s+task|Запущено:?|Выполнено:?|Выполняется:?|Задача\s+остановлена:?)$/i.test(prevTxt)) {
-                return false;
-            }
-        }
-    }
-    if (parent && typeof parent.className === 'string' && text.trim().includes(' ')) {
-        if ((parent.className.includes('agy-hover-label') && parent.className.includes('font-mono')) || parent.className.includes('agy-aux-tab-title')) {
-            return false;
-        }
-    }
-    const trimmed = text.trim();
-    const lowerTrimmed = trimmed.toLowerCase();
-    const inCode = !!(parent && typeof parent.closest === 'function' && parent.closest('code, pre'));
-    const inChatMsg = !!(parent && typeof parent.closest === 'function' && parent.closest('.message-content, .message-text, .chat-output'));
-    const activeDictFn = getActiveDictionary();
-    if (!inCode && (lowerTrimmed.includes(' ') || (typeof window !== 'undefined' && window.location && ((window.location.pathname && window.location.pathname.startsWith('/customizations')) || (!inChatMsg && window.location.search && window.location.search.includes('marketplace='))))) && lookupDictValue(activeDictFn, lowerTrimmed)) return false;
-    
-    if (
-        lowerTrimmed === 'troubleshooting_guide' || 
-        lowerTrimmed === 'running' ||
-        lowerTrimmed === 'run' ||
-        lowerTrimmed === 'ran' ||
-        lowerTrimmed === 'auto (preview)' ||
-        lowerTrimmed.startsWith('automatically decide') ||
-        lowerTrimmed.startsWith('enter tool name') ||
-        lowerTrimmed === 'give feedback' ||
-        lowerTrimmed.startsWith('give feedback') ||
-        lowerTrimmed === 'extensions' ||
-        lowerTrimmed.startsWith('no extensions available') ||
-        lowerTrimmed === 'customize sections' ||
-        lowerTrimmed === 'goals' ||
-        lowerTrimmed === 'documents' ||
-        lowerTrimmed === 'links' ||
-        lowerTrimmed === 'modified files' ||
-        lowerTrimmed.includes('tabs, files, extensions') ||
-        lowerTrimmed === 'open file' ||
-        lowerTrimmed === 'open files' ||
-        lowerTrimmed === 'open folder' ||
-        lowerTrimmed === 'open folders' ||
-        lowerTrimmed === 'select folder(s)' ||
-        lowerTrimmed === 'select folder' ||
-        lowerTrimmed === 'select folders' ||
-        lowerTrimmed === 'select file(s)' ||
-        lowerTrimmed.startsWith('проверка ') ||
-        lowerTrimmed === 'sound' ||
-        lowerTrimmed === 'volume' ||
-        lowerTrimmed.startsWith('enable notifications for agent') ||
-        lowerTrimmed.startsWith('enable sounds for agent') ||
-        lowerTrimmed.startsWith('manage your notification preferences') ||
-        lowerTrimmed.startsWith('show system notifications') ||
-        lowerTrimmed.startsWith('play a sound when your action') ||
-        lowerTrimmed.startsWith('set the volume of agent') ||
-        lowerTrimmed.includes('for commands') ||
-        lowerTrimmed.includes('conversations with') ||
-        lowerTrimmed.includes('(≡ menu)') ||
-        lowerTrimmed.includes('menu)') ||
-        lowerTrimmed === 'created' ||
-        lowerTrimmed.startsWith('created ') ||
-        lowerTrimmed === 'creating' ||
-        lowerTrimmed.startsWith('creating ') ||
-        lowerTrimmed === 'canceled' ||
-        lowerTrimmed === 'cancelled' ||
-        lowerTrimmed.startsWith('canceled ') ||
-        lowerTrimmed.startsWith('cancelled ') ||
-        lowerTrimmed === 'completed' ||
-        lowerTrimmed.startsWith('plan carefully') ||
-        lowerTrimmed.startsWith('invoke the boost') ||
-        lowerTrimmed.startsWith('compact the conversation now') ||
-        lowerTrimmed.startsWith('сжать контекст the conversation now') ||
-        lowerTrimmed.startsWith('assign github coding agent') ||
-        lowerTrimmed.startsWith('create an issue for a problem') ||
-        lowerTrimmed.startsWith('создать an issue for a problem') ||
-        lowerTrimmed.startsWith('создано an issue for a problem') ||
-        lowerTrimmed.startsWith('ask a quick question') ||
-        lowerTrimmed.startsWith('run until the specified') ||
-        lowerTrimmed.startsWith('run an instruction') ||
-        lowerTrimmed.startsWith('invoke a browser') ||
-        lowerTrimmed.startsWith('interview me to align') ||
-        lowerTrimmed.startsWith('invoke a team') ||
-        lowerTrimmed.startsWith('reflect on recent') ||
-        lowerTrimmed.startsWith('uses chrome devtools') ||
-        lowerTrimmed.startsWith('interactive guide to design') ||
-        lowerTrimmed.startsWith('guides debugging') ||
-        lowerTrimmed.startsWith('diagnoses and resolves') ||
-        lowerTrimmed.startsWith('search tool for modern') ||
-        lowerTrimmed.startsWith('поиск tool for modern') ||
-        lowerTrimmed.startsWith('search tool') ||
-        lowerTrimmed.startsWith('поиск tool') ||
-        lowerTrimmed.startsWith('build and publish chrome extensions') ||
-        lowerTrimmed.startsWith('сборка and publish chrome extensions') ||
-        lowerTrimmed.startsWith('comprehensive guide and reference') ||
-        lowerTrimmed.startsWith('provides a comprehensive guide') ||
-        lowerTrimmed.startsWith('how to render rich') ||
-        lowerTrimmed.startsWith('design, implement, and debug') ||
-        lowerTrimmed.startsWith('automatically migrate legacy') ||
-        lowerTrimmed.startsWith('guidelines for interacting with github') ||
-        lowerTrimmed.startsWith('how to manage and create plugins') ||
-        lowerTrimmed.startsWith('how to write and run a dynamic workflow') ||
-        lowerTrimmed.startsWith('discover ui plugin panels') ||
-        lowerTrimmed.startsWith('working') || 
-        lowerTrimmed.startsWith('thinking') || 
-        lowerTrimmed.startsWith('worked for') || 
-        lowerTrimmed.startsWith('copy') || 
-        lowerTrimmed.startsWith('copied') || 
-        lowerTrimmed === 'cut' || 
-        lowerTrimmed === 'paste' || 
-        lowerTrimmed === 'select all' || 
-        lowerTrimmed.includes('file changed') || 
-        lowerTrimmed.includes('files changed') || 
-        lowerTrimmed.startsWith('good response') || 
-        lowerTrimmed.startsWith('bad response') ||
-        lowerTrimmed.endsWith(' finished') ||
-        lowerTrimmed === 'finished' ||
-        lowerTrimmed.includes('architect session') ||
-        lowerTrimmed.startsWith('error from') ||
-        lowerTrimmed.startsWith('the subagent') ||
-        lowerTrimmed.startsWith('failed_precondition') ||
-        lowerTrimmed.includes('user location is not supported') ||
-        lowerTrimmed === 'now' ||
-        lowerTrimmed === 'just now' ||
-        lowerTrimmed.startsWith('thought for') ||
-        lowerTrimmed.startsWith('thinking for') ||
-        lowerTrimmed.startsWith('exploring') ||
-        lowerTrimmed === 'analyzed' ||
-        lowerTrimmed.startsWith('analyzed ') ||
-        lowerTrimmed.startsWith('automations') ||
-        lowerTrimmed === 'marketplace' ||
-        lowerTrimmed.includes('marketplace') ||
-        lowerTrimmed === 'maximize pane' ||
-        lowerTrimmed === 'restore pane' ||
-        lowerTrimmed === 'minimize pane' ||
-        lowerTrimmed === 'close pane' ||
-        lowerTrimmed === 'workspace' ||
-        lowerTrimmed === 'workspaces' ||
-        lowerTrimmed === 'local checkout' ||
-        lowerTrimmed.startsWith('local checkout') ||
-        lowerTrimmed === 'new worktree' ||
-        lowerTrimmed === 'worktree' ||
-        lowerTrimmed === 'worktrees' ||
-        lowerTrimmed === 'featured' ||
-        lowerTrimmed === 'details' ||
-        lowerTrimmed.includes('exited with code') ||
-        lowerTrimmed.includes('завершено с кодом') ||
-        lowerTrimmed.startsWith('searched marketplace') ||
-        lowerTrimmed.startsWith('searching marketplace') ||
-        lowerTrimmed.startsWith('fix quote escaping') ||
-        lowerTrimmed.startsWith('resize this canva') ||
-        lowerTrimmed.startsWith('review this canva') ||
-        lowerTrimmed.startsWith('check this canva') ||
-        lowerTrimmed.startsWith('проверка this canva') ||
-        lowerTrimmed.startsWith('check a canva') ||
-        lowerTrimmed.startsWith('проверка a canva') ||
-        lowerTrimmed.startsWith('bulk-create canva') ||
-        lowerTrimmed.startsWith('review a canva') ||
-        lowerTrimmed.startsWith('read a canva') ||
-        lowerTrimmed.startsWith('чтение a canva') ||
-        lowerTrimmed.startsWith('make edits to an existing canva') ||
-        lowerTrimmed.startsWith('implement reviewer feedback') ||
-        lowerTrimmed.startsWith('resize a canva') ||
-        lowerTrimmed.startsWith('implement this figma') ||
-        lowerTrimmed.startsWith('connect my button') ||
-        lowerTrimmed.startsWith('create a figma') ||
-        lowerTrimmed.startsWith('find home screen examples') ||
-        lowerTrimmed.startsWith('compare how ai tools') ||
-        lowerTrimmed.startsWith('review my paywall') ||
-        lowerTrimmed.startsWith('tells your agent what mobbin') ||
-        lowerTrimmed.startsWith('makes every report a mobbin') ||
-        lowerTrimmed.startsWith('redesign any screen') ||
-        lowerTrimmed.startsWith('gets better results from every mobbin') ||
-        lowerTrimmed.startsWith('help me implement [jira-123]') ||
-        lowerTrimmed.startsWith('investigate [jira-123]') ||
-        lowerTrimmed.startsWith('review my current changes against [jira-123]') ||
-        lowerTrimmed.startsWith('install, upgrade, authenticate, or repair') ||
-        lowerTrimmed.startsWith('find and summarize the q4') ||
-        lowerTrimmed.startsWith('create a shared link for the launch') ||
-        lowerTrimmed.startsWith('review duplicate exports') ||
-        lowerTrimmed === 'dropbox for google antigravity' ||
-        lowerTrimmed.startsWith('find, summarize, share, collect uploads') ||
-        lowerTrimmed.startsWith('clean up dropbox content') ||
-        lowerTrimmed.startsWith('create, inspect, and manage dropbox') ||
-        lowerTrimmed.startsWith('find dropbox files') ||
-        lowerTrimmed.startsWith('inspect a dropbox') ||
-        lowerTrimmed.startsWith('проверка a dropbox') ||
-        lowerTrimmed.startsWith('organize dropbox files') ||
-        lowerTrimmed.startsWith('share dropbox files') ||
-        lowerTrimmed.startsWith('show my assigned linear') ||
-        lowerTrimmed.startsWith('summarize recent updates to my linear') ||
-        lowerTrimmed.startsWith('find linear issues') ||
-        lowerTrimmed.startsWith('create a linear issue') ||
-        lowerTrimmed.startsWith('add a progress update') ||
-        lowerTrimmed === 'linear for antigravity' ||
-        lowerTrimmed === 'bring your linear workspace into antigravity' ||
-        lowerTrimmed.startsWith('find issues, manage projects') ||
-        lowerTrimmed.startsWith('connect your code to the work') ||
-        lowerTrimmed.startsWith('the linear plugin connects') ||
-        lowerTrimmed === 'the plugin uses' ||
-        lowerTrimmed.includes('hosted mcp server') ||
-        lowerTrimmed.includes('sign in with your linear account') ||
-        lowerTrimmed === '1. install from the marketplace' ||
-        lowerTrimmed === 'in antigravity, find' ||
-        lowerTrimmed === 'in the marketplace, and click' ||
-        lowerTrimmed === '2. connect your linear account' ||
-        lowerTrimmed.startsWith('installing the plugin is the first step') ||
-        lowerTrimmed.endsWith('on macos).') ||
-        lowerTrimmed === '2. click' ||
-        lowerTrimmed === 'click' ||
-        lowerTrimmed === 'install' ||
-        lowerTrimmed === 'customizations → plugins' ||
-        lowerTrimmed === 'agent settings → customizations' ||
-        lowerTrimmed.startsWith('sign in to linear in your browser') ||
-        lowerTrimmed.startsWith('copy the authorization code shown') ||
-        lowerTrimmed.startsWith('return to antigravity, paste the code') ||
-        lowerTrimmed.startsWith('install from the marketplace') ||
-        lowerTrimmed.startsWith('connect your linear account') ||
-        lowerTrimmed === 'try it out' ||
-        lowerTrimmed.includes('linear mcp server') ||
-        lowerTrimmed.startsWith('3. sign in to linear') ||
-        lowerTrimmed.startsWith('4. copy the authorization code') ||
-        lowerTrimmed.startsWith('5. return to antigravity') ||
-        lowerTrimmed.startsWith('paste the code into settings') ||
-        lowerTrimmed === '3. try it out' ||
-        lowerTrimmed === 'ask antigravity:' ||
-        lowerTrimmed.startsWith('once antigravity retrieves') ||
-        lowerTrimmed === 'troubleshooting' ||
-        lowerTrimmed === 'installed, but linear tools are unavailable' ||
-        lowerTrimmed.startsWith('check that the plugin is enabled') ||
-        lowerTrimmed.startsWith('проверка that the plugin is enabled') ||
-        lowerTrimmed.startsWith('and authenticate its linear') ||
-        lowerTrimmed.startsWith('browser sign-in finished') ||
-        lowerTrimmed.startsWith('copy the authorization code from the browser') ||
-        lowerTrimmed.startsWith('this manual handoff is part of') ||
-        lowerTrimmed.includes('oauth flow') ||
-        lowerTrimmed === 'the connection stopped working' ||
-        lowerTrimmed.startsWith('refresh or reconnect the linear') ||
-        lowerTrimmed === 'linear mcp documentation' ||
-        lowerTrimmed === 'development' ||
-        lowerTrimmed.startsWith('for local installation, package details') ||
-        lowerTrimmed === 'developer' ||
-        lowerTrimmed === 'website' ||
-        lowerTrimmed === 'repository' ||
-        lowerTrimmed === 'design, creative & media' ||
-        lowerTrimmed.startsWith('design, creative, and media') ||
-        lowerTrimmed === 'productivity & project management' ||
-        lowerTrimmed.startsWith('plan work, track issues') ||
-        lowerTrimmed === 'cloud hosting & deployment' ||
-        lowerTrimmed.startsWith('deploy and host your apps') ||
-        lowerTrimmed === 'developer tools' ||
-        lowerTrimmed.startsWith('apis, services, and tools') ||
-        lowerTrimmed === 'business' ||
-        lowerTrimmed.startsWith('payments, crm, accounting') ||
-        lowerTrimmed.startsWith('google does not control the availability') ||
-        lowerTrimmed.startsWith('ai-powered code review') ||
-        lowerTrimmed.startsWith('up-to-date documentation lookup') ||
-        lowerTrimmed.startsWith('search intercom conversations') ||
-        lowerTrimmed.startsWith('поиск intercom conversations') ||
-        lowerTrimmed.startsWith('seo workflows on live semrush') ||
-        lowerTrimmed.startsWith('search and read your wispr flow') ||
-        lowerTrimmed.startsWith('поиск and read your wispr flow') ||
-        lowerTrimmed.startsWith('give your ai agent 600') ||
-        lowerTrimmed.startsWith('equip antigravity with specialized postman') ||
-        lowerTrimmed.startsWith('set up qodo') ||
-        lowerTrimmed.startsWith('connect zoho projects') ||
-        lowerTrimmed.startsWith('build and debug pipelines') ||
-        lowerTrimmed.startsWith('сборка and debug pipelines') ||
-        lowerTrimmed.startsWith('connect 9,000+ apps') ||
-        lowerTrimmed.startsWith('create, run and debug leapwork') ||
-        lowerTrimmed.startsWith('search the web and read any page') ||
-        lowerTrimmed.startsWith('поиск the web and read any page') ||
-        lowerTrimmed.startsWith('search the live web and fetch') ||
-        lowerTrimmed.startsWith('поиск the live web and fetch') ||
-        lowerTrimmed.startsWith('official supabase plugin') ||
-        lowerTrimmed.startsWith('create and send proposals') ||
-        lowerTrimmed.startsWith('plan and track work in monday') ||
-        lowerTrimmed.startsWith('onboard me to monday') ||
-        lowerTrimmed.startsWith('create a monday.com') ||
-        lowerTrimmed.startsWith('bring monday.com into antigravity') ||
-        lowerTrimmed === 'what you get' ||
-        lowerTrimmed === 'monday.com mcp server' ||
-        lowerTrimmed.startsWith('- the official monday.com') ||
-        lowerTrimmed.startsWith('the official monday.com') ||
-        lowerTrimmed.startsWith('), with tools for boards') ||
-        lowerTrimmed.startsWith('- first-run setup:') ||
-        lowerTrimmed.startsWith('first-run setup:') ||
-        lowerTrimmed.startsWith('- create, update, assign') ||
-        lowerTrimmed.startsWith('create, update, assign') ||
-        lowerTrimmed.startsWith('- create, read, edit') ||
-        lowerTrimmed.startsWith('create, read, edit') ||
-        lowerTrimmed.startsWith('- create, edit and publish') ||
-        lowerTrimmed.startsWith('create, edit and publish') ||
-        lowerTrimmed === 'getting started' ||
-        lowerTrimmed.startsWith('1. install the plugin') ||
-        lowerTrimmed.startsWith('install the plugin from') ||
-        lowerTrimmed === 'in antigravity, or from the terminal:' ||
-        lowerTrimmed.startsWith('2. on first use, sign in to monday') ||
-        lowerTrimmed.startsWith('on first use, sign in to monday') ||
-        lowerTrimmed.startsWith('3. try a starter prompt') ||
-        lowerTrimmed.startsWith('try a starter prompt') ||
-        lowerTrimmed.startsWith('you only get access to what your monday') ||
-        lowerTrimmed === 'administration → ai governance → ai permissions' ||
-        lowerTrimmed === 'support' ||
-        lowerTrimmed === 'help:' ||
-        lowerTrimmed === 'contact:' ||
-        lowerTrimmed.startsWith('creates, reads, edits, and comments on monday') ||
-        lowerTrimmed.startsWith('creates and edits monday.com workforms') ||
-        lowerTrimmed.startsWith('first-run onboarding for people') ||
-        lowerTrimmed.startsWith('creates, updates, assigns, and manages items') ||
-        lowerTrimmed.startsWith('set up notion so you can') ||
-        lowerTrimmed.startsWith('turn this spec in notion') ||
-        lowerTrimmed.startsWith('write a weekly update for my project') ||
-        lowerTrimmed === 'notion plugin for antigravity' ||
-        lowerTrimmed === 'connects' ||
-        lowerTrimmed === 'to the' ||
-        lowerTrimmed === 'notion mcp server' ||
-        lowerTrimmed === 'and adds the' ||
-        lowerTrimmed === 'mcp client skills' ||
-        lowerTrimmed.startsWith('the first notion tool call') ||
-        lowerTrimmed === 'purpose' ||
-        lowerTrimmed === 'antigravity manifest' ||
-        lowerTrimmed === 'notion mcp server at' ||
-        lowerTrimmed === 'plugin icon' ||
-        lowerTrimmed === 'generated from' ||
-        lowerTrimmed === '. do not edit.' ||
-        lowerTrimmed === 'do not edit.' ||
-        lowerTrimmed === 'maintain' ||
-        lowerTrimmed === 'edit skills in' ||
-        lowerTrimmed === ', then run' ||
-        lowerTrimmed.startsWith('from the repository root and commit') ||
-        lowerTrimmed === 'and fails when' ||
-        lowerTrimmed === 'is out of date.' ||
-        lowerTrimmed.startsWith('check the plugin the way antigravity') ||
-        lowerTrimmed.startsWith('проверка the plugin the way antigravity') ||
-        lowerTrimmed.startsWith('turns scattered notes and recurring work') ||
-        lowerTrimmed.startsWith('captures conversations and supplied notes') ||
-        lowerTrimmed.startsWith('prepares meeting agendas') ||
-        lowerTrimmed.startsWith('researches questions across notion') ||
-        lowerTrimmed.startsWith('a guided setup flow to get the most') ||
-        lowerTrimmed.startsWith('converts notion product or technical') ||
-        lowerTrimmed.startsWith('produces evidence-based weekly project') ||
-        lowerTrimmed.startsWith('list my 5 most recently modified pandadoc') ||
-        lowerTrimmed.startsWith('список my 5 most recently modified pandadoc') ||
-        lowerTrimmed.startsWith('show my signing pipeline') ||
-        lowerTrimmed.startsWith('find unsigned documents') ||
-        lowerTrimmed.startsWith('create a document from a template') ||
-        lowerTrimmed.startsWith('build a register of signed') ||
-        lowerTrimmed.startsWith('сборка a register of signed') ||
-        lowerTrimmed.startsWith('track per-recipient signing progress') ||
-        lowerTrimmed.startsWith('sweep documents that are still out') ||
-        lowerTrimmed.startsWith('turn a signed quote or proposal') ||
-        lowerTrimmed.startsWith('send a standard nda to a counterparty') ||
-        lowerTrimmed.startsWith('generate an onboarding or employment') ||
-        lowerTrimmed.startsWith('build a priced pandadoc') ||
-        lowerTrimmed.startsWith('сборка a priced pandadoc') ||
-        lowerTrimmed.startsWith('digest of signed contracts approaching') ||
-        lowerTrimmed.startsWith('build a signing pipeline') ||
-        lowerTrimmed.startsWith('сборка a signing pipeline') ||
-        lowerTrimmed.startsWith('official trello plugin') ||
-        lowerTrimmed.startsWith('summarize the cards that are due') ||
-        lowerTrimmed.startsWith('create a trello card') ||
-        lowerTrimmed.startsWith('show what is in my trello') ||
-        lowerTrimmed.startsWith('**mandatory prerequisite**') ||
-        lowerTrimmed === 'background commands' ||
-        lowerTrimmed === 'background command' ||
-            /^background\s+commands?(?:\s+\d+)?$/i.test(lowerTrimmed) ||
-            /^(?:\d+(?:\.\d+)?\s*(?:s|sec|secs|m|min|mins|h|hr|hrs|d|day|days)\s*)+timer$/i.test(lowerTrimmed) ||
-        lowerTrimmed === 'view split diff' ||
-        lowerTrimmed === 'просмотр split diff' ||
-        lowerTrimmed === 'split diff' ||
-        lowerTrimmed === 'view inline diff' ||
-        lowerTrimmed === 'просмотр inline diff' ||
-        lowerTrimmed === 'inline diff' ||
-        lowerTrimmed === 'view unified diff' ||
-        lowerTrimmed === 'просмотр unified diff' ||
-        lowerTrimmed === 'hide whitespace changes' ||
-        lowerTrimmed === 'show whitespace changes' ||
-            /^\+?\s*\d+\s+more\s+lines?(?:\.{3}|…)?$/i.test(lowerTrimmed) ||
-        lowerTrimmed === 'staged changes' ||
-        lowerTrimmed === 'unstaged changes' ||
-        lowerTrimmed === 'merge changes' ||
-        lowerTrimmed === 'untracked files' ||
-        lowerTrimmed === 'untracked changes' ||
-        lowerTrimmed === 'no file changes' ||
-        lowerTrimmed === 'no file changes.' ||
-        lowerTrimmed === 'no staged changes' ||
-        lowerTrimmed === 'no changes' ||
-        lowerTrimmed === 'changes' ||
-        lowerTrimmed === 'commit' ||
-        lowerTrimmed === 'commit...' ||
-        lowerTrimmed === 'amend' ||
-        lowerTrimmed === 'push' ||
-        lowerTrimmed === 'pull' ||
-        lowerTrimmed === 'fetch' ||
-        lowerTrimmed === 'sync' ||
-        lowerTrimmed === 'sync changes' ||
-        lowerTrimmed === 'commit & push' ||
-        lowerTrimmed === 'commit & sync' ||
-        lowerTrimmed === 'search' ||
-            /^cancel\s*\(/i.test(lowerTrimmed) ||
-        lowerTrimmed.startsWith('sends after agent finishes') ||
-        lowerTrimmed.startsWith('send after agent finishes') ||
-        lowerTrimmed.startsWith('queue message') ||
-        lowerTrimmed.startsWith('send immediately') ||
-        lowerTrimmed.startsWith('send now') ||
-        lowerTrimmed.startsWith('summarize this design doc') ||
-        lowerTrimmed.startsWith('draft a launch announcement') ||
-        lowerTrimmed.startsWith('reply to the open comments') ||
-        lowerTrimmed.startsWith('read and write your google docs') ||
-        lowerTrimmed.startsWith('чтение and write your google docs') ||
-        lowerTrimmed.startsWith('read, create, edit, and manage google docs') ||
-        lowerTrimmed.startsWith('чтение, create, edit, and manage google docs') ||
-        /^tool\s+(arguments?|outputs?|inputs?|results?|parameters?|calls?)$/i.test(lowerTrimmed) ||
-        lowerTrimmed === 'recent' ||
-        lowerTrimmed === 'recent:' ||
-        lowerTrimmed === 'trigger' ||
-        lowerTrimmed === 'triggers' ||
-        lowerTrimmed === 'time zone' ||
-        lowerTrimmed === 'timezone' ||
-        lowerTrimmed === 'this computer' ||
-        lowerTrimmed === 'this computer >' ||
-        lowerTrimmed === 'cloud' ||
-        lowerTrimmed === 'runs on' ||
-        lowerTrimmed === 'schedule' ||
-        lowerTrimmed === 'scheduled task' ||
-        lowerTrimmed === 'skill' ||
-        lowerTrimmed === 'command' ||
-        lowerTrimmed === 'note' ||
-        lowerTrimmed === 'tip' ||
-        lowerTrimmed === 'ui extensions' ||
-        lowerTrimmed === 'accounts' ||
-        lowerTrimmed === 'hooks' ||
-        lowerTrimmed === 'context providers' ||
-        lowerTrimmed === 'empty message' ||
-        lowerTrimmed === 'unread' ||
-        lowerTrimmed === 'context usage' ||
-        lowerTrimmed === 'agents' ||
-        lowerTrimmed === 'not' ||
-        lowerTrimmed === 'free' ||
-        lowerTrimmed === 'use' ||
-        lowerTrimmed === 'domain / endpoint' ||
-        lowerTrimmed === 'tasks / assertions' ||
-        lowerTrimmed.includes('low-latency, bidirectional voice') ||
-        lowerTrimmed.includes('stateful multi-turn chat') ||
-        lowerTrimmed.includes('real-time audio/video streaming') ||
-        lowerTrimmed.includes('gemini omni flash') ||
-        lowerTrimmed.includes('myfirstapp') ||
-        lowerTrimmed.includes('samsung galaxy ultra') ||
-        lowerTrimmed.includes('ready to publish to google play') ||
-        lowerTrimmed.includes('android cli') ||
-        lowerTrimmed.includes('android virtual devices') ||
-        lowerTrimmed.includes('jetpack compose') ||
-        lowerTrimmed.includes('android gradle plugin') ||
-        lowerTrimmed.includes('android knowledge base') ||
-        lowerTrimmed.includes('android sdk') ||
-        lowerTrimmed.includes('device hub') ||
-        lowerTrimmed.startsWith('find the trends and outliers') ||
-        lowerTrimmed.startsWith('build a monthly budget tracker') ||
-        lowerTrimmed.startsWith('сборка a monthly budget tracker') ||
-        lowerTrimmed.startsWith('import this csv and turn it') ||
-        lowerTrimmed.startsWith('read, write, and format your google sheets') ||
-        lowerTrimmed.startsWith('чтение, write, and format your google sheets') ||
-        lowerTrimmed.startsWith('read, write, format, and manage google sheets') ||
-        lowerTrimmed.startsWith('чтение, write, format, and manage google sheets') ||
-        lowerTrimmed.startsWith('turn my project notes into a 10-slide') ||
-        lowerTrimmed.startsWith('add a summary slide and speaker notes') ||
-        lowerTrimmed.startsWith('export the final deck as a pdf') ||
-        lowerTrimmed.startsWith('build and polish your google slides') ||
-        lowerTrimmed.startsWith('сборка and polish your google slides') ||
-        lowerTrimmed.startsWith('read, create, and edit google slides') ||
-        lowerTrimmed.startsWith('чтение, create, and edit google slides') ||
-        lowerTrimmed.startsWith("find last quarter's budget") ||
-        lowerTrimmed.startsWith("move this week's design exports") ||
-        lowerTrimmed.startsWith('download the q3 report') ||
-        lowerTrimmed.startsWith('скачивание the q3 report') ||
-        lowerTrimmed.startsWith('find and organize your google drive') ||
-        lowerTrimmed.startsWith('browse, search, and manage google drive') ||
-        lowerTrimmed.startsWith('book 30 minutes with priya') ||
-        lowerTrimmed.startsWith("what's on my calendar today") ||
-        lowerTrimmed.startsWith("block focus time before friday") ||
-        lowerTrimmed.startsWith('run your google calendar') ||
-        lowerTrimmed.startsWith('запуск your google calendar') ||
-        lowerTrimmed.startsWith('read, create, and manage google calendar') ||
-        lowerTrimmed.startsWith('чтение, create, and manage google calendar') ||
-            /^\d+\s+turns?$/i.test(lowerTrimmed) ||
-            /^(?:\d{1,2}:\d{2}(?:\s*[ap]m)?\s+)?\d+\s+(?:(?:image|file|video|audio|media|code)\s+)?attachments?$/i.test(lowerTrimmed) ||
-        lowerTrimmed === "what's included" ||
-        lowerTrimmed === 'whats included' ||
-        lowerTrimmed === 'mcp server' ||
-        lowerTrimmed === 'prerequisites' ||
-        lowerTrimmed === 'example prompts' ||
-        lowerTrimmed === 'resources' ||
-        lowerTrimmed === 'api key' ||
-        lowerTrimmed === 'api key:' ||
-        lowerTrimmed === 'sdk installation' ||
-        lowerTrimmed === 'sdk installation:' ||
-        lowerTrimmed.startsWith('equip your agent with current sdk') ||
-        lowerTrimmed.startsWith('so your agent can search and read') ||
-        lowerTrimmed.startsWith('environment variable with a key') ||
-        lowerTrimmed.startsWith('gemini api documentation') ||
-        lowerTrimmed === 'interactions api guide' ||
-        lowerTrimmed.startsWith('github repository') ||
-        lowerTrimmed.startsWith('build applications with the gemini') ||
-        lowerTrimmed.startsWith('сборка applications with the gemini') ||
-        lowerTrimmed.includes('stateful multi-turn chat script') ||
-        lowerTrimmed.includes('real-time voice agent using the gemini') ||
-        lowerTrimmed.includes('migrate my project from') ||
-        lowerTrimmed.includes('generate multi-speaker dialogue audio') ||
-        lowerTrimmed.startsWith('use this skill when writing code') ||
-        lowerTrimmed.startsWith('use this skill when building real-time') ||
-        lowerTrimmed.startsWith('use this skill for generative video') ||
-        lowerTrimmed.startsWith('investigate production issues with real dynatrace') ||
-        lowerTrimmed.startsWith('accept payments and grow your business') ||
-        lowerTrimmed.startsWith('build and deploy base44') ||
-        lowerTrimmed.startsWith('teamwork graph cli is atlassian') ||
-        lowerTrimmed.startsWith('manage your bigin crm') ||
-        lowerTrimmed.startsWith('official antigravity plugin for mongodb') ||
-        lowerTrimmed.startsWith('query your sentinelone') ||
-        lowerTrimmed.startsWith('packaged workflows for sca') ||
-        lowerTrimmed.startsWith('triage exabeam') ||
-        lowerTrimmed.startsWith('use the official crowdstrike') ||
-        lowerTrimmed.startsWith('use datadog directly') ||
-        lowerTrimmed.startsWith('connect antigravity to your notion') ||
-        lowerTrimmed.startsWith('the product development system for teams') ||
-        lowerTrimmed.startsWith('turn figma designs') ||
-        lowerTrimmed.startsWith('create, edit, review, resize') ||
-        lowerTrimmed.startsWith('connect antigravity to dropbox') ||
-        lowerTrimmed.startsWith('build and deploy on netlify') ||
-        lowerTrimmed.startsWith('deploy, configure, monitor') ||
-        lowerTrimmed.startsWith('build and deploy web apps') ||
-        lowerTrimmed.startsWith('add auth0 authentication') ||
-        lowerTrimmed.startsWith('databricks skills for') ||
-        lowerTrimmed.startsWith('give your agent a real browser') ||
-        lowerTrimmed === 'permission preset' ||
-        lowerTrimmed === 'permission presets' ||
-        lowerTrimmed === 'built-in browser' ||
-        lowerTrimmed === 'external browser' ||
-        lowerTrimmed === 'open links in' ||
-        lowerTrimmed.startsWith('configure link opening') ||
-        lowerTrimmed.startsWith('choose where links open') ||
-        lowerTrimmed === 'reopen closed tab' ||
-        lowerTrimmed === 'restore_page reopen closed tab' ||
-        lowerTrimmed === 'restore_page' ||
-        lowerTrimmed === 'move conversation up' ||
-        lowerTrimmed === 'move conversation down' ||
-        lowerTrimmed === '5h limit' ||
-        /^\d+\s*(?:h|hr|hour|hours)[\s-]*limit$/i.test(lowerTrimmed) ||
-        lowerTrimmed.endsWith('% left') ||
-        lowerTrimmed.endsWith('% remaining') ||
-        lowerTrimmed === 'create' ||
-        lowerTrimmed === 'create with prompt' ||
-        lowerTrimmed.startsWith('+ create') ||
-        lowerTrimmed.startsWith('create a ') ||
-        lowerTrimmed.startsWith('create an ') ||
-        lowerTrimmed === 'browse the marketplace' ||
-        lowerTrimmed.startsWith('find skills, agents') ||
-        lowerTrimmed.startsWith('no automations configured') ||
-        lowerTrimmed.includes('baseline quota') ||
-        lowerTrimmed.includes('ai credit overages') ||
-        lowerTrimmed.includes('skills & rules') ||
-        lowerTrimmed.includes('custom agents') ||
-        lowerTrimmed.includes('mcp servers') ||
-        lowerTrimmed.startsWith('all automations run') ||
-        lowerTrimmed === 'new automation' ||
-        lowerTrimmed === 'add automation' ||
-        lowerTrimmed === 'no custom agents yet' ||
-        lowerTrimmed === 'no custom agents yet.' ||
-        (lowerTrimmed.startsWith('search ') && lowerTrimmed.includes('in transcript')) ||
-        lowerTrimmed.startsWith('checked task') ||
-        lowerTrimmed.startsWith('inspect ') ||
-        lowerTrimmed.startsWith('compare ') ||
-        lowerTrimmed.startsWith('restore ') ||
-        lowerTrimmed.startsWith('check ') ||
-        lowerTrimmed.startsWith('select project') ||
-        lowerTrimmed.startsWith('leaving soon') ||
-        lowerTrimmed.startsWith('notice') ||
-        lowerTrimmed.startsWith('exploring files') ||
-        lowerTrimmed.startsWith('verify ') ||
-        lowerTrimmed.startsWith('start using gemini') ||
-        lowerTrimmed === 'commands' ||
-        lowerTrimmed.startsWith('commands ') ||
-        lowerTrimmed.startsWith('explored') ||
-        lowerTrimmed === 'sort by' ||
-        lowerTrimmed === 'sort by:' ||
-        lowerTrimmed === 'last updated' ||
-        lowerTrimmed === 'last prompt' ||
-        lowerTrimmed === 'custom order' ||
-        lowerTrimmed.includes('subagent running') ||
-        lowerTrimmed.includes('subagents running') ||
-        lowerTrimmed.includes('subagents/tasks running') ||
-        lowerTrimmed.includes('subagent/task running') ||
-        lowerTrimmed.includes('task running') ||
-        lowerTrimmed.includes('tasks running') ||
-        lowerTrimmed.includes('subagent blocked') ||
-        lowerTrimmed.includes('subagents blocked') ||
-        /^\d+\s+blocked$/i.test(lowerTrimmed) ||
-        lowerTrimmed === 'stop' ||
-        lowerTrimmed === 'stop subagent' ||
-        lowerTrimmed === 'stop task' ||
-        lowerTrimmed === 'needs attention' ||
-        lowerTrimmed === 'needs your approval' ||
-        lowerTrimmed === 'started' ||
-        lowerTrimmed === 'starting' ||
-        lowerTrimmed.startsWith('started ') ||
-        lowerTrimmed.startsWith('starting ') ||
-        lowerTrimmed.startsWith('wants to run:') ||
-        lowerTrimmed === 'timed' ||
-        lowerTrimmed === 'timing' ||
-        lowerTrimmed.startsWith('timed ') ||
-        lowerTrimmed.startsWith('timing ') ||
-        lowerTrimmed === 'wait for' ||
-        lowerTrimmed === 'found' ||
-        lowerTrimmed.startsWith('found ') ||
-        lowerTrimmed === 'listing' ||
-        lowerTrimmed === 'defined' ||
-        lowerTrimmed.startsWith('defined ') ||
-        lowerTrimmed === 'defining' ||
-        lowerTrimmed.startsWith('defining ') ||
-        lowerTrimmed === 'messaged' ||
-        lowerTrimmed.startsWith('messaged ') ||
-        lowerTrimmed === 'messaging' ||
-        lowerTrimmed.startsWith('messaging ') ||
-        lowerTrimmed === 'killing' ||
-        lowerTrimmed.startsWith('killing ') ||
-        lowerTrimmed === 'killed' ||
-        lowerTrimmed.startsWith('killed ') ||
-        lowerTrimmed === 'scheduled' ||
-        lowerTrimmed.startsWith('scheduled ') ||
-        lowerTrimmed === 'asking' ||
-        lowerTrimmed.startsWith('asking ') ||
-        lowerTrimmed === 'asked' ||
-        lowerTrimmed.startsWith('asked ') ||
-        lowerTrimmed === 'timer has expired' ||
-        lowerTrimmed.startsWith('timer has expired') ||
-        lowerTrimmed.startsWith('cron trigger') ||
-        /^cron\s*\(/i.test(lowerTrimmed) ||
-        lowerTrimmed === 'every minute' ||
-        lowerTrimmed === 'every hour' ||
-        lowerTrimmed.startsWith('every hour ') ||
-        lowerTrimmed.startsWith('every hour,') ||
-        lowerTrimmed === 'custom schedule' ||
-        /^every\s+\d+\s+(?:seconds?|minutes?|hours?|days?)/i.test(lowerTrimmed) ||
-        /^daily\s+at\s+\d/i.test(lowerTrimmed) ||
-        /^(?:weekdays|weekends|sundays|mondays|tuesdays|wednesdays|thursdays|fridays|saturdays|(?:sun|mon|tue|wed|thu|fri|sat)\b.*)\s+at\s+\d/i.test(lowerTrimmed) ||
-        /^monthly\s+on\s+the\s+/i.test(lowerTrimmed) ||
-        /^next\s+run\s+(?:today|tomorrow|on\s+)/i.test(lowerTrimmed) ||
-        lowerTrimmed === 'no active tasks.' ||
-        lowerTrimmed === 'no active tasks' ||
-        lowerTrimmed === 'no messages.' ||
-        lowerTrimmed === 'no messages in inbox.' ||
-        lowerTrimmed === 'no outputs.' ||
-        lowerTrimmed === 'wait cancelled.' ||
-        lowerTrimmed === 'questions cancelled.' ||
-        lowerTrimmed === 'checking command status' ||
-        lowerTrimmed === 'checked command status' ||
-        lowerTrimmed.startsWith('waiting for command completion') ||
-        lowerTrimmed === 'goal verification' ||
-        lowerTrimmed === 'idle guard warning' ||
-        lowerTrimmed === 'fork environment notice' ||
-        lowerTrimmed === 'system message' ||
-        lowerTrimmed === 'remote debugging required' ||
-        lowerTrimmed === 'browser configuration required' ||
-        lowerTrimmed.startsWith('to use browser tools') ||
-        lowerTrimmed.startsWith('chrome on the machine') ||
-        lowerTrimmed.startsWith('open google chrome') ||
-        lowerTrimmed === 'navigate to' ||
-        lowerTrimmed === 'enable' ||
-        lowerTrimmed.includes('allow remote debugging for this browser instance') ||
-        lowerTrimmed.startsWith('devtools port is still closed') ||
-        lowerTrimmed === 'proceed anyway' ||
-        lowerTrimmed === 'check again' ||
-        lowerTrimmed === 'проверка again' ||
-        lowerTrimmed === 'checking...' ||
-        lowerTrimmed === 'click to copy url' ||
-        lowerTrimmed === 'go to' ||
-        lowerTrimmed === 'enable best-of-2' ||
-        lowerTrimmed === 'full view' ||
-        /^(?:\d+\s*(?:s|sec|secs|second|seconds|m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days|w|wk|wks|week|weeks|mo|mos|month|months|y|yr|yrs|year|years)|(?:a|an|a\s+few|several)\s+(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?))\s+ago$/i.test(lowerTrimmed) ||
-        lowerTrimmed.includes('side question') ||
-        /^question\s+\d+\s+of\s+\d+$/i.test(lowerTrimmed) ||
-        lowerTrimmed === 'previous question' ||
-        lowerTrimmed === 'next question' ||
-        lowerTrimmed.startsWith('drag to resize') ||
-        lowerTrimmed.startsWith('user cancelled') ||
-        lowerTrimmed.startsWith('user canceled') ||
-        lowerTrimmed.startsWith('still thinking') ||
-        lowerTrimmed.startsWith('configure agent execution') ||
-        /^turns?\s+\d+/i.test(lowerTrimmed) ||
-        /\b\d+\s+turns?$/i.test(lowerTrimmed) ||
-        /^\d+\s+of\s+\d+$/i.test(lowerTrimmed) ||
-        lowerTrimmed === 'of' ||
-        lowerTrimmed.startsWith('go to turn ') ||
-        lowerTrimmed === "couldn't load message" ||
-        lowerTrimmed === 'no message text' ||
-        lowerTrimmed === 'scroll turns up' ||
-        lowerTrimmed === 'scroll turns down' ||
-        lowerTrimmed === "turn on a flag you don't have" ||
-        lowerTrimmed === 'custom flag to turn on' ||
-        lowerTrimmed === '% left' ||
-        lowerTrimmed === 'refreshing...' ||
-        lowerTrimmed.startsWith('no quota information available') ||
-        lowerTrimmed.startsWith('search for files') ||
-        lowerTrimmed.startsWith('search files') ||
-        lowerTrimmed.startsWith('search for conversations') ||
-        lowerTrimmed.startsWith('search for commands') ||
-        lowerTrimmed.startsWith('search projects') ||
-        lowerTrimmed === 'code search' ||
-        lowerTrimmed === 'recent conversations' ||
-        lowerTrimmed === 'untitled conversation' ||
-        lowerTrimmed === 'command:' ||
-        lowerTrimmed.startsWith('disk is full.') ||
-        lowerTrimmed === 'only unread' ||
-        lowerTrimmed === 'only archived' ||
-        lowerTrimmed === 'only automations' ||
-        lowerTrimmed === 'only scheduled' ||
-        lowerTrimmed === 'sort conversations' ||
-        lowerTrimmed.startsWith('sort and filter conversations') ||
-        /^show\s+\d+\s+more/i.test(lowerTrimmed) ||
-        lowerTrimmed === 'show' ||
-        lowerTrimmed === 'more...' ||
-        lowerTrimmed === 'more…' ||
-        lowerTrimmed === 'more' ||
-        lowerTrimmed === 'see less' ||
-        lowerTrimmed === 'see more...' ||
-        lowerTrimmed === 'see all' ||
-        lowerTrimmed === 'no results found' ||
-        lowerTrimmed === 'finalizing...' ||
-        lowerTrimmed === 'finalizing' ||
-        lowerTrimmed.startsWith('finalizing transcription') ||
-        lowerTrimmed.startsWith('sending transcribed message') ||
-        lowerTrimmed === 'record audio' ||
-        lowerTrimmed === 'stop recording' ||
-        lowerTrimmed === 'recording' ||
-        lowerTrimmed === 'stop recording and send' ||
-        lowerTrimmed === 'chief of staff voice mode is active' ||
-        lowerTrimmed.startsWith('voice recording is unavailable') ||
-        lowerTrimmed === 'send message' ||
-        lowerTrimmed.startsWith('send message ') ||
-        lowerTrimmed === 'queue message' ||
-        lowerTrimmed === 'send immediately' ||
-        lowerTrimmed === 'subagent conversation' ||
-        lowerTrimmed === 'subagent ended' ||
-        lowerTrimmed === 'loading subagent...' ||
-        lowerTrimmed === 'loading subagent' ||
-        lowerTrimmed === 'background task output' ||
-        lowerTrimmed === 'search for content to open' ||
-        lowerTrimmed === 'search results' ||
-        lowerTrimmed === 'no results' ||
-        /^(?:\d+(?:\.\d+)?\s*(?:s|sec|secs|second|seconds|m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days)\s*)+timer\b/i.test(lowerTrimmed) ||
-        /^(?:(?:found|listing|killing|killed|started|starting|asking|asked|найдено|найден|найдена)\s+)?\d+\s+(?:subagents?|субагент(?:а|ов)?|tasks?|задач[аи]?|results?|результат(?:а|ов)?|questions?|вопрос(?:а|ов)?)(?:\s*[>˅^v\u02c5\u2304\u25bc\u25be\u2228\ufe40›»])?$/i.test(lowerTrimmed) ||
-        /^(?:(?:defined|defining|killing|killed)\s+)?[a-z0-9_\-]+\s+subagent(?:\s*[>˅^v\u02c5\u2304\u25bc\u25be\u2228\ufe40›»])?$/i.test(lowerTrimmed) ||
-        /^\d+\s+subagents?$/i.test(lowerTrimmed) ||
-        /^\d+(?:\.\d+)?\s*(?:s|sec|secs|m|min|mins|h|hr|hrs|d|day|days)(?:\s+\d+(?:\.\d+)?\s*(?:s|sec|secs|m|min|mins|h|hr|hrs))?(?:\s*[>˅^v\u02c5\u2304\u25bc\u25be\u2228\ufe40›»])?$/i.test(lowerTrimmed) ||
-        lowerTrimmed.startsWith('lines ') ||
-        lowerTrimmed.startsWith('whitelist in') ||
-        lowerTrimmed.startsWith('line ') ||
-        lowerTrimmed.startsWith('ran ') ||
-        lowerTrimmed.startsWith('run ') ||
-        lowerTrimmed.startsWith('running ') ||
-        lowerTrimmed === 'view' ||
-        lowerTrimmed === 'viewing' ||
-        lowerTrimmed.startsWith('view ') ||
-        lowerTrimmed.startsWith('viewing ') ||
-        lowerTrimmed.startsWith('test ') ||
-        lowerTrimmed.startsWith('see plans') ||
-        lowerTrimmed.startsWith('enable overages') ||
-        lowerTrimmed === 'edited' ||
-        lowerTrimmed.startsWith('edited ') ||
-        lowerTrimmed === 'editing' ||
-        lowerTrimmed.startsWith('editing ') ||
-        lowerTrimmed === 'updated' ||
-        lowerTrimmed.startsWith('updated ') ||
-        lowerTrimmed === 'updating' ||
-        lowerTrimmed.startsWith('updating ') ||
-        lowerTrimmed.startsWith('update ') ||
-        lowerTrimmed === 'build' ||
-        lowerTrimmed === 'building' ||
-        lowerTrimmed.startsWith('build ') ||
-        lowerTrimmed.startsWith('building ') ||
-        lowerTrimmed.startsWith('message from ') ||
-        lowerTrimmed === 'media' ||
-        lowerTrimmed === 'folder' ||
-        lowerTrimmed === 'mentions' ||
-        lowerTrimmed === 'actions' ||
-        lowerTrimmed === 'compacting' ||
-        lowerTrimmed.startsWith('compacting') ||
-        lowerTrimmed === 'mark all as read' ||
-        lowerTrimmed.startsWith('this page is going away soon') ||
-        lowerTrimmed.startsWith('toggle maximize auxiliary pane') ||
-        lowerTrimmed.startsWith('toggle overview panel') ||
-        lowerTrimmed.includes('in the top left') ||
-        lowerTrimmed === 'disable' ||
-        lowerTrimmed === 'remove' ||
-        lowerTrimmed === 'add mcp server' ||
-        lowerTrimmed === 'copy config file path' ||
-        lowerTrimmed.startsWith('see ') ||
-        lowerTrimmed.startsWith('+ see ') ||
-        lowerTrimmed.startsWith('core tools and knowledge') ||
-        lowerTrimmed.startsWith('prototype, build') ||
-        lowerTrimmed.startsWith('integration skill') ||
-        lowerTrimmed.startsWith('official plugin for dart') ||
-        lowerTrimmed.startsWith('this plugin provides') ||
-        lowerTrimmed.startsWith('google cloud guidance') ||
-        lowerTrimmed === 'parallel search' ||
-        lowerTrimmed === 'поиск parallel' ||
-        lowerTrimmed === 'search parallel' ||
-        lowerTrimmed === 'google cloud app optimize' ||
-        lowerTrimmed.startsWith('the app optimize') ||
-        lowerTrimmed.startsWith('search your google cloud') ||
-        lowerTrimmed.startsWith('поиск your google cloud') ||
-        lowerTrimmed.startsWith('search and reference') ||
-        lowerTrimmed.startsWith('поиск and reference') ||
-        lowerTrimmed.startsWith('search the live web') ||
-        lowerTrimmed.startsWith('поиск the live web') ||
-        lowerTrimmed.startsWith('search and retrieve') ||
-        lowerTrimmed.startsWith('поиск and retrieve') ||
-        lowerTrimmed === 'new tab' ||
-        lowerTrimmed === '+ new tab' ||
-        lowerTrimmed.endsWith('new tab') ||
-        lowerTrimmed.includes('auxiliary pane') ||
-        lowerTrimmed.includes('toggle maximize') ||
-        lowerTrimmed.includes('mark this conversation') ||
-        lowerTrimmed.includes('as unread') ||
-        lowerTrimmed.includes('in the sidebar') ||
-        lowerTrimmed.startsWith('sincpro ') ||
-        lowerTrimmed.startsWith('clear ') ||
-        lowerTrimmed.startsWith('clearing ') ||
-        lowerTrimmed.startsWith('push ') ||
-        lowerTrimmed.startsWith('pushing ') ||
-        lowerTrimmed === 'cancel task' ||
-        lowerTrimmed === 'stop recording' ||
-        lowerTrimmed === 'start recording' ||
-        lowerTrimmed === 'use global settings' ||
-        lowerTrimmed.includes('overrides your global permission') ||
-        lowerTrimmed.includes('every command requires approval') ||
-        lowerTrimmed.includes('ask before sensitive operations') ||
-        lowerTrimmed.includes('without restrictions') ||
-        lowerTrimmed.startsWith('project настройки') ||
-        lowerTrimmed.startsWith('project settings') ||
-        lowerTrimmed === 'task log' ||
-        lowerTrimmed.includes('task log') ||
-        lowerTrimmed.startsWith('killed task') ||
-        lowerTrimmed === 'killed task' ||
-        lowerTrimmed === 'checked task' ||
-        lowerTrimmed.startsWith('approve ') ||
-        lowerTrimmed.startsWith('approved ') ||
-        lowerTrimmed.startsWith('execute ') ||
-        lowerTrimmed.startsWith('executed ') ||
-        lowerTrimmed.startsWith('inspecting ') ||
-        lowerTrimmed.startsWith('extracting ') ||
-        lowerTrimmed.startsWith('listing ') ||
-        lowerTrimmed.startsWith('reading ') ||
-        lowerTrimmed.startsWith('testing ') ||
-        lowerTrimmed.startsWith('searching ') ||
-        lowerTrimmed.startsWith('checking ') ||
-        lowerTrimmed.startsWith('updating ') ||
-        lowerTrimmed.startsWith('upgrading ') ||
-        lowerTrimmed.startsWith('reverting ') ||
-        lowerTrimmed.startsWith('downloading ') ||
-        lowerTrimmed.startsWith('github actions') ||
-        lowerTrimmed.startsWith('untracked ') ||
-        lowerTrimmed.startsWith('schema ') ||
-        lowerTrimmed.startsWith('contract ') ||
-        lowerTrimmed.startsWith('validator ') ||
-        lowerTrimmed.startsWith('dispatch_cli ') ||
-        lowerTrimmed.startsWith('git pickaxe ') ||
-        lowerTrimmed.endsWith(' stat') ||
-        lowerTrimmed.endsWith(' help') ||
-        lowerTrimmed.endsWith(' body') ||
-        lowerTrimmed.endsWith(' toolchain') ||
-        lowerTrimmed === 'fill' ||
-        lowerTrimmed === 'verbose' ||
-        lowerTrimmed === 'middle click' ||
-        lowerTrimmed === 'tokens)' ||
-        lowerTrimmed === 'token)' ||
-        lowerTrimmed === 'domains:' ||
-        lowerTrimmed === 'loading app...' ||
-        lowerTrimmed === 'fix with agent' ||
-        lowerTrimmed.startsWith('fix with agent:') ||
-        lowerTrimmed === 'change\u2026' ||
-        lowerTrimmed === 'change...' ||
-        lowerTrimmed === 'hello.' ||
-        lowerTrimmed.startsWith('hi ') ||
-        lowerTrimmed.startsWith('hey ') ||
-        lowerTrimmed.startsWith('hello, ') ||
-        lowerTrimmed.startsWith('hello ') ||
-        lowerTrimmed.startsWith('welcome back') ||
-        lowerTrimmed.startsWith('welcome to ') ||
-        lowerTrimmed.startsWith('good to see you') ||
-        lowerTrimmed === 'previous card' ||
-        lowerTrimmed === 'next card' ||
-        lowerTrimmed === 'card' ||
-        lowerTrimmed === 'hold' ||
-        lowerTrimmed === 'dismiss tip' ||
-        lowerTrimmed === 'explore the plugin marketplace' ||
-        lowerTrimmed.startsWith('find plugins - bundles') ||
-        lowerTrimmed.startsWith('new models have been enabled') ||
-        lowerTrimmed === 'select a model in the model selector' ||
-        lowerTrimmed.startsWith('select model with ') ||
-        lowerTrimmed === 'agent said' ||
-        lowerTrimmed === 'you said' ||
-        lowerTrimmed === 'expand message' ||
-        lowerTrimmed === 'collapse message' ||
-        lowerTrimmed === 'to upload' ||
-        lowerTrimmed === 'to add to agent' ||
-        lowerTrimmed.startsWith('generation steps (') ||
-        lowerTrimmed.startsWith('show more (') ||
-        lowerTrimmed.startsWith('show submitted (') ||
-        lowerTrimmed.startsWith('swarm worker') ||
-        lowerTrimmed.startsWith('close swarm') ||
-        lowerTrimmed.includes('messages from board') ||
-        lowerTrimmed.includes('message from board') ||
-        lowerTrimmed.startsWith('board (') ||
-        /^card\s+\d+\s+of\s+\d+$/i.test(lowerTrimmed) ||
-        /^step\s+\d+\s+of\s+\d+$/i.test(lowerTrimmed) ||
-        /^\d+\s*(?:s|sec|m|min|h|hr|d|w|wk|mo|mos|yr|y)$/i.test(lowerTrimmed) ||
-        /^\d+\s+pinned(?:\s+conversations?)?$/i.test(lowerTrimmed) ||
-        lowerTrimmed === 'pinned' ||
-        lowerTrimmed === 'swarm' ||
-        lowerTrimmed === '🐝 swarm' ||
-        lowerTrimmed.startsWith('(preview & quota heavy)') ||
-        lowerTrimmed.startsWith('only for the native-swarm') ||
-        lowerTrimmed.startsWith('turn an idea into a website') ||
-        lowerTrimmed.startsWith('build a website for my project') ||
-        lowerTrimmed.startsWith('сборка a website for my project') ||
-        lowerTrimmed.startsWith('publish this dashboard') ||
-        lowerTrimmed.startsWith('update the content and design') ||
-        lowerTrimmed.startsWith('обновление the content and design') ||
-        lowerTrimmed.startsWith('apply a spacefast') ||
-        lowerTrimmed.startsWith('create and publish a new spacefast') ||
-        lowerTrimmed.startsWith('создать and publish a new spacefast') ||
-        lowerTrimmed.startsWith('создано and publish a new spacefast') ||
-        lowerTrimmed.startsWith('find, check, and register') ||
-        lowerTrimmed.startsWith('change the content, design') ||
-        lowerTrimmed.startsWith('diagnose a failed spacefast') ||
-        lowerTrimmed.startsWith('save branding, design tokens') ||
-        lowerTrimmed.startsWith('check the spacefast connection') ||
-        lowerTrimmed.startsWith('проверка the spacefast connection') ||
-        lowerTrimmed.startsWith('change who can access') ||
-        lowerTrimmed.startsWith('publish an existing website') ||
-        lowerTrimmed.startsWith('bring a named existing') ||
-        lowerTrimmed.startsWith('verify a spacefast') ||
-        lowerTrimmed.startsWith('проверка a spacefast') ||
-        lowerTrimmed.startsWith('develop an idea') ||
-        lowerTrimmed.startsWith('develop ideas') ||
-        lowerTrimmed.startsWith('bootstrap directory') ||
-        lowerTrimmed.startsWith('interactive ideation') ||
-        lowerTrimmed.startsWith('drafts a design document') ||
-        lowerTrimmed.startsWith('runs drift detection') ||
-        lowerTrimmed.startsWith('the elephant resolution') ||
-        lowerTrimmed.startsWith('orchestrates the egm') ||
-        lowerTrimmed.startsWith('executes the antagonistic-review') ||
-        lowerTrimmed.startsWith('query arize ax') ||
-        lowerTrimmed.startsWith('manages arize') ||
-        lowerTrimmed.startsWith('creates,') ||
-        lowerTrimmed.startsWith('creates and manages') ||
-        lowerTrimmed.startsWith('invoke this skill') ||
-        lowerTrimmed.startsWith('handles llm-as-judge') ||
-        lowerTrimmed.startsWith('adds arize ax') ||
-        lowerTrimmed.startsWith('audits instrumentation') ||
-        lowerTrimmed.startsWith('generates deep links') ||
-        lowerTrimmed.startsWith('migrates llm observability') ||
-        lowerTrimmed.startsWith('migrate existing phoenix') ||
-        lowerTrimmed.startsWith('optimizes, improves') ||
-        lowerTrimmed.startsWith('use when ') ||
-        lowerTrimmed.startsWith('downloads, exports') ||
-        lowerTrimmed.startsWith('ai-powered code review') ||
-        lowerTrimmed.startsWith('safely review and apply') ||
-        lowerTrimmed.startsWith('run coderabbit') ||
-        lowerTrimmed.startsWith('запуск coderabbit') ||
-        lowerTrimmed.startsWith('create, update, or validate') ||
-        lowerTrimmed.startsWith('создать, update, or validate') ||
-        lowerTrimmed.startsWith('создано, update, or validate') ||
-        lowerTrimmed.startsWith('keep your coding agent') ||
-        lowerTrimmed.startsWith('investigate ') ||
-        lowerTrimmed.startsWith('help me ') ||
-        lowerTrimmed.startsWith('open this pane from a conversation') ||
-        lowerTrimmed.startsWith('swarms started in this conversation') ||
-        lowerTrimmed.includes('what can we get done') ||
-        lowerTrimmed.startsWith('settings for ') ||
-        lowerTrimmed.startsWith('agent settings and permissions for ') ||
-        lowerTrimmed.startsWith('manage ') ||
-        lowerTrimmed.startsWith('run zoho books') ||
-        lowerTrimmed.startsWith('запуск zoho books') ||
-        lowerTrimmed.startsWith('run a query against') ||
-        lowerTrimmed.startsWith('запуск a query against') ||
-        lowerTrimmed.startsWith('check the health of') ||
-        lowerTrimmed.startsWith('check the confirmation box') ||
-        lowerTrimmed.startsWith('runs one read-only sql') ||
-        lowerTrimmed.startsWith('ask a question of the live web') ||
-        lowerTrimmed.startsWith('connect to your managed looker') ||
-        lowerTrimmed.startsWith('connect antigravity to your managed') ||
-        lowerTrimmed.startsWith('1. register the oauth') ||
-        lowerTrimmed.startsWith('2. enable and authenticate') ||
-        lowerTrimmed.startsWith('looker developer onboarding') ||
-        lowerTrimmed.startsWith('guide for connecting to and using the looker') ||
-        lowerTrimmed.startsWith('master developer skill for auditing') ||
-        lowerTrimmed.startsWith('use this skill') ||
-        lowerTrimmed.startsWith('overview of lookml') ||
-        lowerTrimmed.startsWith('guidelines for lookml') ||
-        lowerTrimmed.startsWith('deep dive into lookml') ||
-        lowerTrimmed.startsWith('guide to using lookml') ||
-        lowerTrimmed.startsWith('standards and best practices for writing lookml') ||
-        lowerTrimmed === '188 real-world developer use cases' ||
-        lowerTrimmed === 'origin trial opt-in gate'
-    ) {
-        return false;
-    }
-    
-    // Исключения: фразы с пробелами, содержащие email или известные глаголы интерфейса — не имена файлов!
-    if (trimmed.includes(' ')) {
-        if (/@/.test(trimmed) || /^(?:\d+\s*h\s+limit|\d+(?:[.,]\d+)?%\s+left|create\s+(?:a|an)\s+|no\s+extensions\s+available|customize\s+sections|modified\s+files|open\s+file|select\s+folder|поиск\s+tabs|auto\s*\(preview\)|automatically\s+decide|enter\s+tool\s+name|give\s+feedback|проверка\s+|enable\s+(?:notifications|sounds)\s+for\s+agent|manage\s+your\s+notification|show\s+system\s+notifications|play\s+a\s+sound|set\s+the\s+volume)\b/i.test(trimmed) || /for\s+commands/i.test(trimmed) || /conversations\s+with/i.test(trimmed) || /\(.*?menu\)/i.test(trimmed) || /^created\s+/i.test(trimmed) || /^creating\s+/i.test(trimmed) || /^(?:canceled|cancelled)\s+/i.test(trimmed) || /^plan\s+carefully/i.test(trimmed) || /^invoke\s+the\s+boost/i.test(trimmed) || /^compact\s+the\s+conversation/i.test(trimmed) || /^assign\s+github\s+coding/i.test(trimmed) || /^create\s+an\s+issue/i.test(trimmed) || /^ask\s+a\s+quick\s+question/i.test(trimmed) || /^interview\s+me/i.test(trimmed) || /^invoke\s+a\s+(?:browser|team)/i.test(trimmed) || /^reflect\s+on\s+recent/i.test(trimmed) || /^uses\s+chrome\s+devtools/i.test(trimmed) || /^interactive\s+guide/i.test(trimmed) || /^guides\s+debugging/i.test(trimmed) || /^diagnoses\s+and\s+resolves/i.test(trimmed) || /^(?:search|поиск)\s+tool\s+for\s+modern/i.test(trimmed) || /^(?:build|сборка)\s+and\s+publish/i.test(trimmed) || /^comprehensive\s+guide/i.test(trimmed) || /^provides\s+a\s+comprehensive/i.test(trimmed) || /^how\s+to\s+render\s+rich/i.test(trimmed) || /^design,\s*implement/i.test(trimmed) || /^automatically\s+migrate/i.test(trimmed) || /^guidelines\s+for\s+interacting/i.test(trimmed) || /^how\s+to\s+manage\s+and\s+create/i.test(trimmed) || /^how\s+to\s+write\s+and\s+run/i.test(trimmed) || /^discover\s+ui\s+plugin/i.test(trimmed) || /^inspecting\s+/i.test(trimmed) || /^extracting\s+/i.test(trimmed) || /^listing\s+/i.test(trimmed) || /^reading\s+/i.test(trimmed) || /^testing\s+/i.test(trimmed) || /^searching\s+/i.test(trimmed) || /^checking\s+/i.test(trimmed) || /^updating\s+/i.test(trimmed) || /^updated\s+/i.test(trimmed) || /^update\s+/i.test(trimmed) || /^upgrading\s+/i.test(trimmed) || /^viewing\s+/i.test(trimmed) || /^message\s+from\s+/i.test(trimmed) || /^compacting/i.test(trimmed) || /^mark\s+all\s+as\s+read/i.test(trimmed) || /^this\s+page\s+is\s+going/i.test(trimmed) || /^toggle\s+maximize/i.test(trimmed) || /^toggle\s+overview/i.test(trimmed) || /^sincpro\s+/i.test(trimmed) || /^reverting\s+/i.test(trimmed) || /^downloading\s+/i.test(trimmed) || /^github\s+actions/i.test(trimmed) || /^untracked\s+/i.test(trimmed) || /^consilium\s+/i.test(trimmed) || /^schema\s+/i.test(trimmed) || /^contract\s+/i.test(trimmed) || /^validator\s+/i.test(trimmed) || /^dispatch_cli\s+/i.test(trimmed) || /^git\s+pickaxe/i.test(trimmed) || /\s+stat$/i.test(trimmed) || /\s+help$/i.test(trimmed) || /\s+body$/i.test(trimmed) || /\s+toolchain$/i.test(trimmed) || /^edited\s+/i.test(trimmed) || /^editing\s+/i.test(trimmed) || /^build\s+/i.test(trimmed) || /^building\s+/i.test(trimmed) || /^clear\s+/i.test(trimmed) || /^clearing\s+/i.test(trimmed) || /^push\s+/i.test(trimmed) || /^pushing\s+/i.test(trimmed) || /^killed\s+task/i.test(trimmed) || /^cancel\s+task/i.test(trimmed) || /^stop\s+recording/i.test(trimmed) || /^approve\s+/i.test(trimmed) || /^approved\s+/i.test(trimmed) || /^execute\s+/i.test(trimmed) || /^executed\s+/i.test(trimmed) || /^see\s+plans/i.test(trimmed) || /^enable\s+overages/i.test(trimmed) || /^explored\s+/i.test(trimmed) || /^ran\s+/i.test(trimmed) || /^run\s+/i.test(trimmed) || /^running\s+/i.test(trimmed) || /^view\s+/i.test(trimmed) || /^test\s+/i.test(trimmed) || /^commands/i.test(trimmed) || /^close\s+tab/i.test(trimmed) || /^split\s+/i.test(trimmed) || /^open\s+/i.test(trimmed) || /^collapse\s+/i.test(trimmed) || /^expand\s+/i.test(trimmed) || /^unpin\s+/i.test(trimmed) || /^pin\s+/i.test(trimmed) || /^rename\s+/i.test(trimmed) || /^archive\s+/i.test(trimmed) || /^download\s+/i.test(trimmed) || /^toggle\s+/i.test(trimmed) || /^next\s+aux/i.test(trimmed) || /^previous\s+aux/i.test(trimmed) || /^send\s+feedback/i.test(trimmed) || /^this\s+conversation/i.test(trimmed) || /^visit\s+/i.test(trimmed) || /^the\s+canva/i.test(trimmed) || /^our\s+servers/i.test(trimmed) || /^error\s+/i.test(trimmed) || /^model\s+unavailable/i.test(trimmed) || /^agent\s+execution/i.test(trimmed) || /^working/i.test(trimmed) || /^worked\s+for/i.test(trimmed) || /^copy/i.test(trimmed) || /^select\s+all/i.test(trimmed) || /files?\s+changed/i.test(trimmed) || /^(good|bad)\s+response/i.test(trimmed) || / finished$/i.test(trimmed) || /^the\s+subagent/i.test(trimmed) || /^failed_precondition/i.test(trimmed) || /architect\s+session/i.test(trimmed) || /^thought\s+for/i.test(trimmed) || /^thinking\s+for/i.test(trimmed) || /^exploring\s+/i.test(trimmed) || /^analyzed\s+/i.test(trimmed) || /^automations/i.test(trimmed) || /marketplace/i.test(trimmed) || /pane$/i.test(trimmed) || /^\+\s*create/i.test(trimmed) || /baseline quota/i.test(trimmed) || /ai credit overages/i.test(trimmed) || /all automations run/i.test(trimmed) || /google workspace/i.test(trimmed) || /custom agents/i.test(trimmed) || /skills & rules/i.test(trimmed) || /mcp servers/i.test(trimmed) || /^search\s+/i.test(trimmed) || /^inspect\s+/i.test(trimmed) || /^compare\s+/i.test(trimmed) || /^restore\s+/i.test(trimmed) || /^check\s+/i.test(trimmed) || /^checked\s+task/i.test(trimmed) || /^select\s+project/i.test(trimmed) || /^leaving\s+soon/i.test(trimmed) || /^notice/i.test(trimmed) || /^verify\s+/i.test(trimmed) || /^start\s+/i.test(trimmed) || /^stop\s+/i.test(trimmed) || /^restart\s+/i.test(trimmed) || /^re-?run\s+/i.test(trimmed) || /^lint\s+/i.test(trimmed) || /^type[\s-]?check\s+/i.test(trimmed) || /^format\s+/i.test(trimmed) || /^compile\s+/i.test(trimmed) || /^patch\s+/i.test(trimmed) || /^fix\s+/i.test(trimmed) || /^clean\s+/i.test(trimmed) || /^install\s+/i.test(trimmed) || /^deploy\s+/i.test(trimmed) || /^commit\s+/i.test(trimmed) || /^stage\s+/i.test(trimmed) || /^validate\s+/i.test(trimmed) || /^audit\s+/i.test(trimmed) || /^analyze\s+/i.test(trimmed) || /^started\s+/i.test(trimmed) || /^starting\s+/i.test(trimmed) || /^wants\s+to\s+run:/i.test(trimmed)) {
-            return false;
-        }
-    }
-    
-    // 1. Проверяем наличие расширения файла на конце (только если нет пробелов или не более двух слов без email)
-    if (/\.[a-zA-Z0-9]{1,5}$/.test(trimmed)) {
-        if (!trimmed.includes(' ') || trimmed.split(' ').length <= 2) {
-            if (!/@\w+\.[a-zA-Z]{2,}$/.test(trimmed)) {
-                return true;
-            }
-        }
-    }
-    
-    // 2. Проверяем наличие путей к файлам (содержат слэши, исключая простые даты)
-    const hasPathChar = trimmed.startsWith('/') || trimmed.startsWith('\\') || /^[a-zA-Z]:\\/.test(trimmed) || trimmed.startsWith('file://');
-    if ((trimmed.includes('/') || trimmed.includes('\\')) && !/^\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}$/.test(trimmed)) {
-        if (trimmed.includes(' ') && !hasPathChar) {
-            return false;
-        }
-        return true;
-    }
-    
-    // 3. Проверяем родительские классы
+function hasFileAncestorClass(parent) {
     let current = parent;
     while (current) {
         if (current.nodeType === Node.ELEMENT_NODE) {
@@ -2382,8 +439,106 @@ function isFileName(text, parent) {
         }
         current = current.parentElement;
     }
-    
     return false;
+}
+
+function isFileName(text, parent) {
+    if (!text) return false;
+    const trimmed = text.trim();
+    if (!trimmed) return false;
+
+    // Fast O(1) pre-filter: if the string cannot match Rules 1 (extension), 2 (path slash) or 3 (file ancestor),
+    // skip all exclusion lists immediately (100% equivalent to evaluating Rules 1-3 at the end).
+    const looksLikeExt = /\.[a-zA-Z0-9]{1,5}$/.test(trimmed) && (!trimmed.includes(' ') || trimmed.split(' ').length <= 2) && !/@\w+\.[a-zA-Z]{2,}$/.test(trimmed);
+    const hasPathChar = trimmed.startsWith('/') || trimmed.startsWith('\\') || /^[a-zA-Z]:\\/.test(trimmed) || trimmed.startsWith('file://');
+    const looksLikePath = (trimmed.includes('/') || trimmed.includes('\\')) && !/^\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}$/.test(trimmed) && (!trimmed.includes(' ') || hasPathChar);
+    const hasFileAncestor = (!looksLikeExt && !looksLikePath) ? hasFileAncestorClass(parent) : false;
+    if (!looksLikeExt && !looksLikePath && !hasFileAncestor) {
+        return false;
+    }
+
+    if (parent && typeof parent.closest === 'function' && parent.closest('[data-testid="browser-subagent-step"]')) {
+        return false;
+    }
+    if (parent) {
+        let pWalk = parent;
+        for (let d = 0; pWalk && d < 4; d++, pWalk = pWalk.parentElement) {
+            const prevSib = pWalk.previousElementSibling;
+            if (!prevSib) continue;
+            const prevOrig = (prevSib.getAttribute && prevSib.getAttribute('data-original-text') || '').trim();
+            const prevTxt = (prevSib.textContent || '').trim();
+            if (/^(?:Ran|Running|Killed\s+task|Killing\s+task|Stopped\s+task|Checked\s+task|Checking\s+task|Запущено:?|Выполнено:?|Выполняется:?|Задача\s+остановлена:?)$/i.test(prevOrig) ||
+                /^(?:Ran|Running|Killed\s+task|Killing\s+task|Stopped\s+task|Checked\s+task|Checking\s+task|Запущено:?|Выполнено:?|Выполняется:?|Задача\s+остановлена:?)$/i.test(prevTxt)) {
+                return false;
+            }
+        }
+    }
+    if (parent && typeof parent.className === 'string' && trimmed.includes(' ')) {
+        if ((parent.className.includes('agy-hover-label') && parent.className.includes('font-mono')) || parent.className.includes('agy-aux-tab-title')) {
+            return false;
+        }
+    }
+    const lowerTrimmed = trimmed.toLowerCase();
+    const inCode = !!(parent && typeof parent.closest === 'function' && parent.closest('code, pre'));
+    const inChatMsg = !!(parent && typeof parent.closest === 'function' && parent.closest('.message-content, .message-text, .chat-output'));
+    const activeDictFn = getActiveDictionary();
+    if (!inCode && (lowerTrimmed.includes(' ') || (typeof window !== 'undefined' && window.location && ((window.location.pathname && window.location.pathname.startsWith('/customizations')) || (!inChatMsg && window.location.search && window.location.search.includes('marketplace='))))) && lookupDictValue(activeDictFn, lowerTrimmed)) return false;
+    
+    if (agyMatchesPhraseLists(lowerTrimmed, AGY_SHARED_UI_EXACT, AGY_SHARED_UI_PREFIXES, AGY_SHARED_UI_INCLUDES)) return false;
+    if (agyMatchesPhraseLists(lowerTrimmed, AGY_FILENAME_ONLY_EXACT, AGY_FILENAME_ONLY_PREFIXES, AGY_FILENAME_ONLY_INCLUDES)) return false;
+    if (
+        lowerTrimmed.endsWith(' finished') ||
+        lowerTrimmed.endsWith('on macos).') ||
+            /^background\s+commands?(?:\s+\d+)?$/i.test(lowerTrimmed) ||
+            /^(?:\d+(?:\.\d+)?\s*(?:s|sec|secs|m|min|mins|h|hr|hrs|d|day|days)\s*)+timer$/i.test(lowerTrimmed) ||
+            /^\+?\s*\d+\s+more\s+lines?(?:\.{3}|…)?$/i.test(lowerTrimmed) ||
+            /^cancel\s*\(/i.test(lowerTrimmed) ||
+        /^tool\s+(arguments?|outputs?|inputs?|results?|parameters?|calls?)$/i.test(lowerTrimmed) ||
+            /^\d+\s+turns?$/i.test(lowerTrimmed) ||
+            /^(?:\d{1,2}:\d{2}(?:\s*[ap]m)?\s+)?\d+\s+(?:(?:image|file|video|audio|media|code)\s+)?attachments?$/i.test(lowerTrimmed) ||
+        /^\d+\s*(?:h|hr|hour|hours)[\s-]*limit$/i.test(lowerTrimmed) ||
+        lowerTrimmed.endsWith('% left') ||
+        lowerTrimmed.endsWith('% remaining') ||
+        (lowerTrimmed.startsWith('search ') && lowerTrimmed.includes('in transcript')) ||
+        /^\d+\s+blocked$/i.test(lowerTrimmed) ||
+        /^cron\s*\(/i.test(lowerTrimmed) ||
+        /^every\s+\d+\s+(?:seconds?|minutes?|hours?|days?)/i.test(lowerTrimmed) ||
+        /^daily\s+at\s+\d/i.test(lowerTrimmed) ||
+        /^(?:weekdays|weekends|sundays|mondays|tuesdays|wednesdays|thursdays|fridays|saturdays|(?:sun|mon|tue|wed|thu|fri|sat)\b.*)\s+at\s+\d/i.test(lowerTrimmed) ||
+        /^monthly\s+on\s+the\s+/i.test(lowerTrimmed) ||
+        /^next\s+run\s+(?:today|tomorrow|on\s+)/i.test(lowerTrimmed) ||
+        /^(?:\d+\s*(?:s|sec|secs|second|seconds|m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days|w|wk|wks|week|weeks|mo|mos|month|months|y|yr|yrs|year|years)|(?:a|an|a\s+few|several)\s+(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?))\s+ago$/i.test(lowerTrimmed) ||
+        /^question\s+\d+\s+of\s+\d+$/i.test(lowerTrimmed) ||
+        /^turns?\s+\d+/i.test(lowerTrimmed) ||
+        /\b\d+\s+turns?$/i.test(lowerTrimmed) ||
+        /^\d+\s+of\s+\d+$/i.test(lowerTrimmed) ||
+        /^show\s+\d+\s+more/i.test(lowerTrimmed) ||
+        /^(?:\d+(?:\.\d+)?\s*(?:s|sec|secs|second|seconds|m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days)\s*)+timer\b/i.test(lowerTrimmed) ||
+        /^(?:(?:found|listing|killing|killed|started|starting|asking|asked|найдено|найден|найдена)\s+)?\d+\s+(?:subagents?|субагент(?:а|ов)?|tasks?|задач[аи]?|results?|результат(?:а|ов)?|questions?|вопрос(?:а|ов)?)(?:\s*[>˅^v\u02c5\u2304\u25bc\u25be\u2228\ufe40›»])?$/i.test(lowerTrimmed) ||
+        /^(?:(?:defined|defining|killing|killed)\s+)?[a-z0-9_\-]+\s+subagent(?:\s*[>˅^v\u02c5\u2304\u25bc\u25be\u2228\ufe40›»])?$/i.test(lowerTrimmed) ||
+        /^\d+\s+subagents?$/i.test(lowerTrimmed) ||
+        /^\d+(?:\.\d+)?\s*(?:s|sec|secs|m|min|mins|h|hr|hrs|d|day|days)(?:\s+\d+(?:\.\d+)?\s*(?:s|sec|secs|m|min|mins|h|hr|hrs))?(?:\s*[>˅^v\u02c5\u2304\u25bc\u25be\u2228\ufe40›»])?$/i.test(lowerTrimmed) ||
+        lowerTrimmed.endsWith('new tab') ||
+        lowerTrimmed.endsWith(' stat') ||
+        lowerTrimmed.endsWith(' help') ||
+        lowerTrimmed.endsWith(' body') ||
+        lowerTrimmed.endsWith(' toolchain') ||
+        /^card\s+\d+\s+of\s+\d+$/i.test(lowerTrimmed) ||
+        /^step\s+\d+\s+of\s+\d+$/i.test(lowerTrimmed) ||
+        /^\d+\s*(?:s|sec|m|min|h|hr|d|w|wk|mo|mos|yr|y)$/i.test(lowerTrimmed) ||
+        /^\d+\s+pinned(?:\s+conversations?)?$/i.test(lowerTrimmed)
+    ) {
+        return false;
+    }
+    
+    // Исключения: фразы с пробелами, содержащие email или известные глаголы интерфейса — не имена файлов!
+    if (trimmed.includes(' ')) {
+        if (/@/.test(trimmed) || /^(?:\d+\s*h\s+limit|\d+(?:[.,]\d+)?%\s+left|create\s+(?:a|an)\s+|no\s+extensions\s+available|customize\s+sections|modified\s+files|open\s+file|select\s+folder|поиск\s+tabs|auto\s*\(preview\)|automatically\s+decide|enter\s+tool\s+name|give\s+feedback|проверка\s+|enable\s+(?:notifications|sounds)\s+for\s+agent|manage\s+your\s+notification|show\s+system\s+notifications|play\s+a\s+sound|set\s+the\s+volume)\b/i.test(trimmed) || /for\s+commands/i.test(trimmed) || /conversations\s+with/i.test(trimmed) || /\(.*?menu\)/i.test(trimmed) || /^created\s+/i.test(trimmed) || /^creating\s+/i.test(trimmed) || /^(?:canceled|cancelled)\s+/i.test(trimmed) || /^plan\s+carefully/i.test(trimmed) || /^invoke\s+the\s+boost/i.test(trimmed) || /^compact\s+the\s+conversation/i.test(trimmed) || /^assign\s+github\s+coding/i.test(trimmed) || /^create\s+an\s+issue/i.test(trimmed) || /^ask\s+a\s+quick\s+question/i.test(trimmed) || /^interview\s+me/i.test(trimmed) || /^invoke\s+a\s+(?:browser|team)/i.test(trimmed) || /^reflect\s+on\s+recent/i.test(trimmed) || /^uses\s+chrome\s+devtools/i.test(trimmed) || /^interactive\s+guide/i.test(trimmed) || /^guides\s+debugging/i.test(trimmed) || /^diagnoses\s+and\s+resolves/i.test(trimmed) || /^(?:search|поиск)\s+tool\s+for\s+modern/i.test(trimmed) || /^(?:build|сборка)\s+and\s+publish/i.test(trimmed) || /^comprehensive\s+guide/i.test(trimmed) || /^provides\s+a\s+comprehensive/i.test(trimmed) || /^how\s+to\s+render\s+rich/i.test(trimmed) || /^design,\s*implement/i.test(trimmed) || /^automatically\s+migrate/i.test(trimmed) || /^guidelines\s+for\s+interacting/i.test(trimmed) || /^how\s+to\s+manage\s+and\s+create/i.test(trimmed) || /^how\s+to\s+write\s+and\s+run/i.test(trimmed) || /^discover\s+ui\s+plugin/i.test(trimmed) || /^inspecting\s+/i.test(trimmed) || /^extracting\s+/i.test(trimmed) || /^listing\s+/i.test(trimmed) || /^reading\s+/i.test(trimmed) || /^testing\s+/i.test(trimmed) || /^searching\s+/i.test(trimmed) || /^checking\s+/i.test(trimmed) || /^updating\s+/i.test(trimmed) || /^updated\s+/i.test(trimmed) || /^update\s+/i.test(trimmed) || /^upgrading\s+/i.test(trimmed) || /^viewing\s+/i.test(trimmed) || /^message\s+from\s+/i.test(trimmed) || /^compacting/i.test(trimmed) || /^mark\s+all\s+as\s+read/i.test(trimmed) || /^this\s+page\s+is\s+going/i.test(trimmed) || /^toggle\s+maximize/i.test(trimmed) || /^toggle\s+overview/i.test(trimmed) || /^sincpro\s+/i.test(trimmed) || /^reverting\s+/i.test(trimmed) || /^downloading\s+/i.test(trimmed) || /^github\s+actions/i.test(trimmed) || /^untracked\s+/i.test(trimmed) || /^consilium\s+/i.test(trimmed) || /^schema\s+/i.test(trimmed) || /^contract\s+/i.test(trimmed) || /^validator\s+/i.test(trimmed) || /^dispatch_cli\s+/i.test(trimmed) || /^git\s+pickaxe/i.test(trimmed) || /\s+stat$/i.test(trimmed) || /\s+help$/i.test(trimmed) || /\s+body$/i.test(trimmed) || /\s+toolchain$/i.test(trimmed) || /^edited\s+/i.test(trimmed) || /^editing\s+/i.test(trimmed) || /^build\s+/i.test(trimmed) || /^building\s+/i.test(trimmed) || /^clear\s+/i.test(trimmed) || /^clearing\s+/i.test(trimmed) || /^push\s+/i.test(trimmed) || /^pushing\s+/i.test(trimmed) || /^killed\s+task/i.test(trimmed) || /^cancel\s+task/i.test(trimmed) || /^stop\s+recording/i.test(trimmed) || /^approve\s+/i.test(trimmed) || /^approved\s+/i.test(trimmed) || /^execute\s+/i.test(trimmed) || /^executed\s+/i.test(trimmed) || /^see\s+plans/i.test(trimmed) || /^enable\s+overages/i.test(trimmed) || /^explored\s+/i.test(trimmed) || /^ran\s+/i.test(trimmed) || /^run\s+/i.test(trimmed) || /^running\s+/i.test(trimmed) || /^view\s+/i.test(trimmed) || /^test\s+/i.test(trimmed) || /^commands/i.test(trimmed) || /^close\s+tab/i.test(trimmed) || /^split\s+/i.test(trimmed) || /^open\s+/i.test(trimmed) || /^collapse\s+/i.test(trimmed) || /^expand\s+/i.test(trimmed) || /^unpin\s+/i.test(trimmed) || /^pin\s+/i.test(trimmed) || /^rename\s+/i.test(trimmed) || /^archive\s+/i.test(trimmed) || /^download\s+/i.test(trimmed) || /^toggle\s+/i.test(trimmed) || /^next\s+aux/i.test(trimmed) || /^previous\s+aux/i.test(trimmed) || /^send\s+feedback/i.test(trimmed) || /^this\s+conversation/i.test(trimmed) || /^visit\s+/i.test(trimmed) || /^the\s+canva/i.test(trimmed) || /^our\s+servers/i.test(trimmed) || /^error\s+/i.test(trimmed) || /^model\s+unavailable/i.test(trimmed) || /^agent\s+execution/i.test(trimmed) || /^working/i.test(trimmed) || /^worked\s+for/i.test(trimmed) || /^copy/i.test(trimmed) || /^select\s+all/i.test(trimmed) || /files?\s+changed/i.test(trimmed) || /^(good|bad)\s+response/i.test(trimmed) || / finished$/i.test(trimmed) || /^the\s+subagent/i.test(trimmed) || /^failed_precondition/i.test(trimmed) || /architect\s+session/i.test(trimmed) || /^thought\s+for/i.test(trimmed) || /^thinking\s+for/i.test(trimmed) || /^exploring\s+/i.test(trimmed) || /^analyzed\s+/i.test(trimmed) || /^automations/i.test(trimmed) || /marketplace/i.test(trimmed) || /pane$/i.test(trimmed) || /^\+\s*create/i.test(trimmed) || /baseline quota/i.test(trimmed) || /ai credit overages/i.test(trimmed) || /all automations run/i.test(trimmed) || /google workspace/i.test(trimmed) || /custom agents/i.test(trimmed) || /skills & rules/i.test(trimmed) || /mcp servers/i.test(trimmed) || /^search\s+/i.test(trimmed) || /^inspect\s+/i.test(trimmed) || /^compare\s+/i.test(trimmed) || /^restore\s+/i.test(trimmed) || /^check\s+/i.test(trimmed) || /^checked\s+task/i.test(trimmed) || /^select\s+project/i.test(trimmed) || /^leaving\s+soon/i.test(trimmed) || /^notice/i.test(trimmed) || /^verify\s+/i.test(trimmed) || /^start\s+/i.test(trimmed) || /^stop\s+/i.test(trimmed) || /^restart\s+/i.test(trimmed) || /^re-?run\s+/i.test(trimmed) || /^lint\s+/i.test(trimmed) || /^type[\s-]?check\s+/i.test(trimmed) || /^format\s+/i.test(trimmed) || /^compile\s+/i.test(trimmed) || /^patch\s+/i.test(trimmed) || /^fix\s+/i.test(trimmed) || /^clean\s+/i.test(trimmed) || /^install\s+/i.test(trimmed) || /^deploy\s+/i.test(trimmed) || /^commit\s+/i.test(trimmed) || /^stage\s+/i.test(trimmed) || /^validate\s+/i.test(trimmed) || /^audit\s+/i.test(trimmed) || /^analyze\s+/i.test(trimmed) || /^started\s+/i.test(trimmed) || /^starting\s+/i.test(trimmed) || /^wants\s+to\s+run:/i.test(trimmed)) {
+            return false;
+        }
+    }
+    
+    return looksLikeExt || looksLikePath || hasFileAncestor;
 }
 
 const STEP_PREFIX_EXACT_RE = /^(?:Ran|Running|Killed\s+task|Killing\s+task|Stopped\s+task|Checked\s+task|Checking\s+task|Sent\s+input\s+to\s+task|Sending\s+input\s+to\s+task|Запущено:?|Выполнено:?|Выполняется:?|Задача\s+остановлена:?|Завершена\s+задача:?|Остановка\s+задачи:?|Задача\s+проверена:?|Проверена\s+задача:?|Проверка\s+задачи:?|Ввод\s+отправлен\s+в\s+задачу:?|Отправка\s+ввода\s+в\s+задачу:?)$/i;
@@ -2517,15 +672,25 @@ function translateTextNode(node) {
         if (isProtectedChatOrDocProse(node)) return;
 
         const text = node.nodeValue;
+        if (lastTranslatedNodeValue && lastTranslatedNodeValue.get(node) === text) return;
         const normalized = text.replace(/[\s\u00a0\xa0\u2007\u202f\r\n\t]+/g, ' ').trim();
         if (!normalized) return;
 
-        if (isSlashCommandNameNode(node, normalized)) return;
+        if (isSlashCommandNameNode(node, normalized)) {
+            syncUntranslatedSlotOnParent(node, text);
+            return;
+        }
         
-        if (isFileName(normalized, node.parentElement)) return;
+        if (isFileName(normalized, node.parentElement)) {
+            syncUntranslatedSlotOnParent(node, text);
+            return;
+        }
         
         const lowerText = normalized.toLowerCase();
-        if (typeof isDevRussianKeptTerm === 'function' && isDevRussianKeptTerm(lowerText)) return;
+        if (typeof isDevRussianKeptTerm === 'function' && isDevRussianKeptTerm(lowerText)) {
+            syncUntranslatedSlotOnParent(node, text);
+            return;
+        }
         let translated = null;
 
         // Защита от перевода имён файлов-ссылок вроде [LICENSE](LICENSE) и коротких inline-тегов внутри непереведённого английского абзаца
@@ -2555,62 +720,41 @@ function translateTextNode(node) {
             }
         }
 
-        const parentText = (pEl ? (pEl.textContent || '') : '').toLowerCase();
-        const grandParentText = (pEl && pEl.parentElement ? (pEl.parentElement.textContent || '') : '').toLowerCase();
-        const fullContext = parentText + ' ' + grandParentText;
-        const isTroubleshootingSentence = (
-            fullContext.includes('troubleshooting_guide') ||
-            fullContext.includes('troubleshooting guide') ||
-            fullContext.includes('руководстве по устранению неполадок') ||
-            fullContext.includes('подробнее см. в')
-        );
-
-        const activeLang = getSavedLanguage();
-        const isRuLang = (activeLang === 'ru');
-        const activeDict = getActiveDictionary();
-
-        // Context-aware 12-language translation for native Antigravity Context Window popup
-        // (avoids translating "Free" [available tokens] as "Бесплатно" [free of charge] and handles split text nodes)
-        if (!translated && pEl && typeof pEl.closest === 'function' && pEl.closest('[data-testid="context-usage-panel"]')) {
-            const ctxPack = {
-                ru:      { free: 'Свободно', pctUsed: '% использовано', of: 'из', tokens: 'токенов' },
-                'zh-CN': { free: '可用',     pctUsed: '% 已使用',        of: '/',  tokens: 'tokens' },
-                'zh-TW': { free: '可用',     pctUsed: '% 已使用',        of: '/',  tokens: 'tokens' },
-                es:      { free: 'Libre',    pctUsed: '% usado',         of: 'de', tokens: 'tokens' },
-                'pt-BR': { free: 'Livre',    pctUsed: '% usado',         of: 'de', tokens: 'tokens' },
-                ja:      { free: '空き',     pctUsed: '% 使用済み',      of: '/',  tokens: 'トークン' },
-                ko:      { free: '여유',     pctUsed: '% 사용됨',        of: '/',  tokens: '토큰' },
-                de:      { free: 'Frei',     pctUsed: '% verwendet',     of: 'von', tokens: 'Tokens' },
-                fr:      { free: 'Libre',    pctUsed: '% utilisé',       of: 'sur', tokens: 'jetons' },
-                uk:      { free: 'Вільно',   pctUsed: '% використано',   of: 'із', tokens: 'токенів' },
-                tr:      { free: 'Boş',      pctUsed: '% kullanıldı',    of: '/',  tokens: 'token' }
-            }[activeLang];
-            if (ctxPack) {
-                if (lowerText === 'free') translated = ctxPack.free;
-                else if (lowerText === '% used') translated = ctxPack.pctUsed;
-                else if (lowerText === 'of') translated = ctxPack.of;
-                else if (lowerText === 'tokens') translated = ctxPack.tokens;
+        let _parentTextCache = null;
+        let _fullContextCache = null;
+        const getParentText = () => {
+            if (_parentTextCache === null) {
+                _parentTextCache = (pEl ? (pEl.textContent || '') : '').toLowerCase();
             }
+            return _parentTextCache;
+        };
+        const getFullContext = () => {
+            if (_fullContextCache === null) {
+                const gp = (pEl && pEl.parentElement ? (pEl.parentElement.textContent || '') : '').toLowerCase();
+                _fullContextCache = getParentText() + ' ' + gp;
+            }
+            return _fullContextCache;
+        };
+        const isTroubleshootingSentence = () => {
+            const ctx = getFullContext();
+            return (
+                ctx.includes('troubleshooting_guide') ||
+                ctx.includes('troubleshooting guide') ||
+                ctx.includes('руководстве по устранению неполадок') ||
+                ctx.includes('подробнее см. в')
+            );
+        };
+
+        // Context-aware translation for native Antigravity Context Window popup
+        // (avoids translating "Free" [available tokens] as "Бесплатно" [free of charge] and handles split text nodes)
+        if (!translated && (lowerText === 'free' || lowerText === '% used' || lowerText === 'of' || lowerText === 'tokens') && pEl && typeof pEl.closest === 'function' && pEl.closest('[data-testid="context-usage-panel"]')) {
+            if (lowerText === 'free') translated = 'Свободно';
+            else if (lowerText === '% used') translated = '% использовано';
+            else if (lowerText === 'of') translated = 'из';
+            else if (lowerText === 'tokens') translated = 'токенов';
         }
 
-        if (!translated && !isRuLang) {
-            const dictHit = lookupDictValue(activeDict, lowerText);
-            if (dictHit) {
-                translated = dictHit;
-            } else {
-                const cacheKey = activeLang + '\x00' + normalized;
-                if (regexTranslationCache.has(cacheKey)) {
-                    const cachedVal = regexTranslationCache.get(cacheKey);
-                    if (cachedVal) translated = cachedVal;
-                } else {
-                    const dyn = translateDynamicGeneric(activeLang, normalized);
-                    if (dyn && dyn !== normalized) translated = dyn;
-                    if (regexTranslationCache.size > 3000) regexTranslationCache.clear();
-                    regexTranslationCache.set(cacheKey, translated || '');
-                }
-            }
-        } else if (!translated) {
-        if (isTroubleshootingSentence) {
+        if (!translated && (lowerText === 'see our' || lowerText === 'see our:' || lowerText === 'troubleshooting_guide' || lowerText === 'troubleshooting guide' || lowerText.startsWith('for more help')) && isTroubleshootingSentence()) {
             if (lowerText === 'see our' || lowerText === 'see our:') {
                 translated = 'Подробнее см. в';
             } else if (lowerText === 'troubleshooting_guide' || lowerText === 'troubleshooting guide') {
@@ -2634,8 +778,9 @@ function translateTextNode(node) {
         }
 
         if (!translated) {
-            if (translationDictionary[lowerText]) {
-                translated = translationDictionary[lowerText];
+            const dictHit = lookupDictValue(translationDictionary, lowerText);
+            if (dictHit) {
+                translated = dictHit;
                 if (lowerText === 'new') {
                     const pTestId = (node.parentElement && node.parentElement.getAttribute) ? (node.parentElement.getAttribute('data-testid') || '') : '';
                     const pClass = (node.parentElement && typeof node.parentElement.className === 'string') ? node.parentElement.className.toLowerCase() : '';
@@ -2661,10 +806,10 @@ function translateTextNode(node) {
                         translated = 'Создать';
                     }
                 }
-                if (lowerText === 'name' && (parentText.includes(': string') || fullContext.includes('const greet') || fullContext.includes('hello, ${name}'))) {
+                if (lowerText === 'name' && (getParentText().includes(': string') || getFullContext().includes('const greet') || getFullContext().includes('hello, ${name}'))) {
                     return;
                 }
-                if (lowerText === 'card' && !/(?:^|\s)(?:card|карточка)\s*\d+\s+(?:of|из)\s+\d+/i.test(fullContext)) {
+                if (lowerText === 'card' && !/(?:^|\s)(?:card|карточка)\s*\d+\s+(?:of|из)\s+\d+/i.test(getFullContext())) {
                     return;
                 }
                 if (lowerText === 'select' && normalized === 'SELECT') {
@@ -2676,28 +821,28 @@ function translateTextNode(node) {
                 if (lowerText === 'copy link' && normalized[0] === 'C') {
                     translated = 'Скопировать ссылку';
                 }
-                if (lowerText === 'plan' && (fullContext.includes('create a plan') || fullContext.includes('составил план') || fullContext.includes('select') || fullContext.includes('выберите'))) {
+                if (lowerText === 'plan' && (getFullContext().includes('create a plan') || getFullContext().includes('составил план') || getFullContext().includes('select') || getFullContext().includes('выберите'))) {
                     translated = 'План';
                 } else if (lowerText === 'click' && node.parentElement && node.parentElement.tagName === 'KBD') {
                     translated = 'Клик';
-                } else if (lowerText === 'conversations' && /(?:^\d+\s+|no\s+|нет\s+|search\s+|поиск\s+|delete\s+|удалить\s+)/i.test(parentText.trim())) {
+                } else if (lowerText === 'conversations' && /(?:^\d+\s+|no\s+|нет\s+|search\s+|поиск\s+|delete\s+|удалить\s+)/i.test(getParentText().trim())) {
                     translated = 'диалогов';
-                } else if (lowerText === 'no' && /\s+yet$/i.test(parentText.trim())) {
+                } else if (lowerText === 'no' && /\s+yet$/i.test(getParentText().trim())) {
                     translated = 'Пока нет';
-                } else if (lowerText === 'automations' && /^(?:no|нет|пока нет)\s+/i.test(parentText.trim())) {
+                } else if (lowerText === 'automations' && /^(?:no|нет|пока нет)\s+/i.test(getParentText().trim())) {
                     translated = 'автоматизаций';
-                } else if (lowerText === 'scheduled tasks' && /^(?:no|нет|пока нет)\s+/i.test(parentText.trim())) {
+                } else if (lowerText === 'scheduled tasks' && /^(?:no|нет|пока нет)\s+/i.test(getParentText().trim())) {
                     translated = 'запланированных задач';
                 }
-                if (lowerText === 'resources' && /^(?:add|добавить)\s+/i.test(parentText.trim())) {
+                if (lowerText === 'resources' && /^(?:add|добавить)\s+/i.test(getParentText().trim())) {
                     translated = 'ресурсы';
                 }
-                if ((lowerText === 'open' || lowerText === 'открыть') && parentText.includes('google chrome')) {
+                if ((lowerText === 'open' || lowerText === 'открыть') && getParentText().includes('google chrome')) {
                     translated = 'Откройте';
-                } else if (lowerText === 'show' && /^(?:show|показать(?:\s+ещё)?)\s+\d+\s+(?:more(?:\.{3}|…)?|\.{3}|…)$/i.test(parentText.trim())) {
+                } else if (lowerText === 'show' && /^(?:show|показать(?:\s+ещё)?)\s+\d+\s+(?:more(?:\.{3}|…)?|\.{3}|…)$/i.test(getParentText().trim())) {
                     translated = 'Показать ещё';
                 } else if (lowerText === 'found' || lowerText === 'killed' || lowerText === 'started' || lowerText === 'asked') {
-                    const mCtx = fullContext.match(/(?:^|\s)(\d+)\s*(subagents?|субагент(?:а|ов)?|tasks?|задач[аи]?|results?|результат(?:а|ов)?|questions?|вопрос(?:а|ов)?)\b/i);
+                    const mCtx = getFullContext().match(/(?:^|\s)(\d+)\s*(subagents?|субагент(?:а|ов)?|tasks?|задач[аи]?|results?|результат(?:а|ов)?|questions?|вопрос(?:а|ов)?)\b/i);
                     if (mCtx) {
                         const c = parseInt(mCtx[1], 10);
                         const n = Math.abs(c) % 100;
@@ -2727,24 +872,7 @@ function translateTextNode(node) {
                 }
             } else {
                 const stepPrefixBefore = getPrecedingStepPrefix(node, normalized);
-                const ruCacheKey = 'ru\x00' + normalized;
-                if (regexTranslationCache.has(ruCacheKey)) {
-                    const cachedVal = regexTranslationCache.get(ruCacheKey);
-                    if (cachedVal) translated = cachedVal;
-                } else {
-                    for (const rule of regexTranslations) {
-                        const match = normalized.match(rule.pattern);
-                        if (match) {
-                            const res = rule.replace(match);
-                            if (res && res !== normalized) {
-                                translated = res;
-                                break;
-                            }
-                        }
-                    }
-                    if (regexTranslationCache.size > 3000) regexTranslationCache.clear();
-                    regexTranslationCache.set(ruCacheKey, translated || '');
-                }
+                translated = matchRegexTranslation(normalized);
                 if (!translated && stepPrefixBefore) {
                     const loc = localizeActionTarget(normalized, true);
                     if (loc && loc !== normalized) {
@@ -2756,9 +884,8 @@ function translateTextNode(node) {
                 }
             }
         }
-        }
         
-        if (!translated && isRuLang) {
+        if (!translated) {
             if (/\bin this conversation\b/i.test(normalized) || /files modified by the agent/i.test(normalized)) {
                 translated = normalized
                     .replace(/files modified by the agent/gi, 'Файлы, измененные агентом')
@@ -2817,16 +944,16 @@ function translateTextNode(node) {
                 } else if (pText.includes('context7')) {
                     translated = 'Плагин';
                 }
-            } else if (lowerText === 'yet' && /^(?:no|нет|пока нет)\s+/i.test(parentText.trim())) {
+            } else if (lowerText === 'yet' && /^(?:no|нет|пока нет)\s+/i.test(getParentText().trim())) {
                 translated = ' ';
             } else if (lowerText === 'guide') {
                 const pText = node.parentElement ? normalizeText(node.parentElement.textContent).toLowerCase() : '';
                 if (pText.includes('navigation-drawer')) {
                     translated = ' ';
                 }
-            } else if (lowerText === 'or' && (fullContext.includes('mcp_config.json') || fullContext.includes('assets/'))) {
+            } else if (lowerText === 'or' && (getFullContext().includes('mcp_config.json') || getFullContext().includes('assets/'))) {
                 translated = 'или';
-            } else if (lowerText === 'in' && (fullContext.includes('plugin.json') || fullContext.includes('mcp_config.json') || fullContext.includes('bump'))) {
+            } else if (lowerText === 'in' && (getFullContext().includes('plugin.json') || getFullContext().includes('mcp_config.json') || getFullContext().includes('bump'))) {
                 translated = 'в';
             } else if (lowerText === 'not') {
                 const pText = node.parentElement ? normalizeText(node.parentElement.textContent).toLowerCase() : '';
@@ -2950,8 +1077,9 @@ function translateTextNode(node) {
                 }
             } else if (/^([a-zA-Z0-9_\-]+)\s+subagent$/i.test(normalized)) {
                 const mName = normalized.match(/^([a-zA-Z0-9_\-]+)\s+subagent$/i);
-                if (mName && (fullContext.includes('defin') || fullContext.includes('kill') || fullContext.includes('определ') || fullContext.includes('останов'))) {
-                    const isGen = fullContext.includes('defining') || fullContext.includes('killing') || fullContext.includes('определение') || fullContext.includes('остановка');
+                const ctx = getFullContext();
+                if (mName && (ctx.includes('defin') || ctx.includes('kill') || ctx.includes('определ') || ctx.includes('останов'))) {
+                    const isGen = ctx.includes('defining') || ctx.includes('killing') || ctx.includes('определение') || ctx.includes('остановка');
                     translated = `${isGen ? 'субагента' : 'субагент'} ${mName[1]}`;
                 }
             } else if (lowerText === 'insertion' || lowerText === 'insertions' || lowerText === 'deletion' || lowerText === 'deletions') {
@@ -2960,8 +1088,8 @@ function translateTextNode(node) {
                 if (mDiff && /\([+-]\)/.test(pText)) {
                     const c = parseInt(mDiff[1], 10);
                     translated = lowerText.startsWith('ins')
-                        ? pluralizeRuCount(c, 'вставка', 'вставки', 'вставок')
-                        : pluralizeRuCount(c, 'удаление', 'удаления', 'удалений');
+                        ? pluralizeRu(c, 'вставка', 'вставки', 'вставок')
+                        : pluralizeRu(c, 'удаление', 'удаления', 'удалений');
                 }
             } else if (lowerText === 's' && node.parentElement) {
                 const nextTxt = node.nextSibling ? (node.nextSibling.nodeValue || '') : '';
@@ -2986,7 +1114,7 @@ function translateTextNode(node) {
                     translated = 'из';
                 }
             } else if (lowerText === 'hold') {
-                if (/(?:to upload|to add to agent|для загрузки|чтобы добавить)/i.test(fullContext)) {
+                if (/(?:to upload|to add to agent|для загрузки|чтобы добавить)/i.test(getFullContext())) {
                     translated = 'Удерживайте';
                 }
             } else if (/^pinned(?:\s+conversations?)?$/i.test(normalized)) {
@@ -2995,9 +1123,9 @@ function translateTextNode(node) {
                 const mPin = (pText + ' ' + gpText).match(/(\d+)\s*pinned/i);
                 if (mPin) {
                     const c = parseInt(mPin[1], 10);
-                    const adj = pluralizeRuCount(c, 'закреплённый', 'закреплённых', 'закреплённых');
+                    const adj = pluralizeRu(c, 'закреплённый', 'закреплённых', 'закреплённых');
                     if (/conversation/i.test(normalized)) {
-                        const noun = pluralizeRuCount(c, 'диалог', 'диалога', 'диалогов');
+                        const noun = pluralizeRu(c, 'диалог', 'диалога', 'диалогов');
                         translated = `${adj} ${noun}`;
                     } else {
                         translated = adj;
@@ -3044,37 +1172,54 @@ function translateTextNode(node) {
             const parent = node.parentElement;
             if (parent) {
                 if (normalizeText(node.nodeValue) === translated) {
+                    if (lastTranslatedNodeValue) lastTranslatedNodeValue.set(node, node.nodeValue);
                     return;
                 }
                 
-                if (!parent.hasAttribute('data-original-nodes') || (isRuLang && !/[а-яА-ЯёЁ]/.test(text) && !parent.hasAttribute('data-translated'))) {
-                    try {
-                        const origNodes = Array.from(parent.childNodes).filter(n => n.nodeType === Node.TEXT_NODE).map(n => n.nodeValue);
-                        parent.setAttribute('data-original-nodes', JSON.stringify(origNodes));
-                    } catch (e) {}
-                }
-                if (!parent.hasAttribute('data-original-text') || (isRuLang && !/[а-яА-ЯёЁ]/.test(text) && !parent.hasAttribute('data-translated'))) {
-                    parent.setAttribute('data-original-text', text);
-                }
+                try {
+                    const directTextNodes = Array.from(parent.childNodes || []).filter(n => n.nodeType === Node.TEXT_NODE);
+                    const nodeIdx = directTextNodes.indexOf(node);
+                    let origNodes = null;
+                    if (parent.hasAttribute('data-original-nodes')) {
+                        try {
+                            const parsedOrig = JSON.parse(parent.getAttribute('data-original-nodes'));
+                            if (Array.isArray(parsedOrig) && parsedOrig.length === directTextNodes.length && nodeIdx >= 0) {
+                                parsedOrig[nodeIdx] = text;
+                                origNodes = parsedOrig;
+                            }
+                        } catch (e) {}
+                    }
+                    if (!origNodes) {
+                        origNodes = directTextNodes.map(n => n.nodeValue);
+                        if (nodeIdx >= 0) origNodes[nodeIdx] = text;
+                    }
+                    parent.setAttribute('data-original-nodes', JSON.stringify(origNodes));
+                } catch (e) {}
+                parent.setAttribute('data-original-text', text);
                 parent.setAttribute('data-translated', 'true');
             }
 
-            
             if (!recordNodeTranslationWrite(node)) return;
 
             const match = node.nodeValue.match(/^(\s*)([\s\S]*?)(\s*)$/);
+            let finalValue;
             if (match) {
                 let leadingSpaces = match[1];
                 const trailingSpaces = match[3];
                 if ((translated.startsWith(',') || translated.startsWith('.')) && leadingSpaces) {
                     leadingSpaces = '';
                 }
-                node.nodeValue = leadingSpaces + translated + trailingSpaces;
+                finalValue = leadingSpaces + translated + trailingSpaces;
             } else {
-                node.nodeValue = translated;
+                finalValue = translated;
             }
-        } else if (typeof recordUntranslatedCandidate === 'function') {
-            recordUntranslatedCandidate(normalized, node);
+            node.nodeValue = finalValue;
+            if (lastTranslatedNodeValue) lastTranslatedNodeValue.set(node, finalValue);
+        } else {
+            syncUntranslatedSlotOnParent(node, text);
+            if (typeof recordUntranslatedCandidate === 'function') {
+                recordUntranslatedCandidate(normalized, node);
+            }
         }
     } catch (e) {
         console.error('Error in translateTextNode:', e);
@@ -3088,6 +1233,7 @@ function translatePlaceholder(element) {
         if (element.tagName !== 'INPUT' && element.tagName !== 'TEXTAREA') return;
         const placeholder = element.getAttribute('placeholder');
         if (!placeholder) return;
+        if (element.getAttribute('data-translated-placeholder') === 'true' && element.getAttribute('data-agy-tr-placeholder') === placeholder) return;
         if (shouldIgnore(element)) return;
         
         const normalized = normalizeText(placeholder);
@@ -3098,12 +1244,15 @@ function translatePlaceholder(element) {
             translatedValue = matchRegexTranslation(normalized);
         }
         
-        if (translatedValue) {
-            if (element.getAttribute('placeholder') === translatedValue) return;
-            
+        if (translatedValue && translatedValue !== placeholder) {
             element.setAttribute('data-translated-placeholder', 'true');
             element.setAttribute('data-original-placeholder', placeholder);
+            element.setAttribute('data-agy-tr-placeholder', translatedValue);
             element.setAttribute('placeholder', translatedValue);
+        } else if (element.hasAttribute('data-translated-placeholder')) {
+            element.removeAttribute('data-translated-placeholder');
+            element.removeAttribute('data-original-placeholder');
+            element.removeAttribute('data-agy-tr-placeholder');
         }
     } catch (e) {
         console.error('Error in translatePlaceholder:', e);
@@ -3120,62 +1269,74 @@ function translateTitle(element) {
         if (shouldIgnore(element)) return;
         
         if (title && typeof title === 'string') {
-            const normalized = normalizeText(title);
-            const lowerTitle = normalized.toLowerCase();
-            
-            let translated = null;
-            if (typeof element.closest === 'function' && element.closest('[data-testid="browser-subagent-step"]')) {
-                const brStep = translateBrowserStepIntent(normalized);
-                if (brStep && brStep !== normalized) {
-                    translated = brStep;
+            if (!(element.getAttribute('data-translated-title') === 'true' && element.getAttribute('data-agy-tr-title') === title)) {
+                const normalized = normalizeText(title);
+                const lowerTitle = normalized.toLowerCase();
+                
+                let translated = null;
+                if (typeof element.closest === 'function' && element.closest('[data-testid="browser-subagent-step"]')) {
+                    const brStep = translateBrowserStepIntent(normalized);
+                    if (brStep && brStep !== normalized) {
+                        translated = brStep;
+                    }
                 }
-            }
-            if (!translated) {
-                translated = lookupDictValue(translationDictionary, lowerTitle);
-            }
-            if (!translated) {
-                translated = matchRegexTranslation(normalized);
-                if (!translated && element.previousElementSibling) {
-                    const prevEl = element.previousElementSibling;
-                    const prevOrig = (prevEl.getAttribute && prevEl.getAttribute('data-original-text') || '').trim();
-                    const prevTxt = (prevEl.textContent || '').trim();
-                    if (STEP_PREFIX_EXACT_RE.test(prevOrig) || STEP_PREFIX_EXACT_RE.test(prevTxt)) {
-                        const loc = localizeActionTarget(normalized, true);
-                        if (loc && loc !== normalized) {
-                            translated = lowercaseFirstCyrillic(loc);
+                if (!translated) {
+                    translated = lookupDictValue(translationDictionary, lowerTitle);
+                }
+                if (!translated) {
+                    translated = matchRegexTranslation(normalized);
+                    if (!translated && element.previousElementSibling) {
+                        const prevEl = element.previousElementSibling;
+                        const prevOrig = (prevEl.getAttribute && prevEl.getAttribute('data-original-text') || '').trim();
+                        const prevTxt = (prevEl.textContent || '').trim();
+                        if (STEP_PREFIX_EXACT_RE.test(prevOrig) || STEP_PREFIX_EXACT_RE.test(prevTxt)) {
+                            const loc = localizeActionTarget(normalized, true);
+                            if (loc && loc !== normalized) {
+                                translated = lowercaseFirstCyrillic(loc);
+                            }
+                        }
+                    }
+                    if (!translated && typeof element.className === 'string' && element.className.includes('agy-hover-label') && element.className.includes('font-mono')) {
+                        const cmdSum = translateEnglishCommandSummary(normalized, true);
+                        if (cmdSum && cmdSum !== normalized) {
+                            translated = uppercaseFirstCyrillic(cmdSum);
                         }
                     }
                 }
-                if (!translated && typeof element.className === 'string' && element.className.includes('agy-hover-label') && element.className.includes('font-mono')) {
-                    const cmdSum = translateEnglishCommandSummary(normalized, true);
-                    if (cmdSum && cmdSum !== normalized) {
-                        translated = uppercaseFirstCyrillic(cmdSum);
-                    }
+                
+                if (translated && translated !== title) {
+                    element.setAttribute('data-translated-title', 'true');
+                    element.setAttribute('data-original-title', title);
+                    element.setAttribute('data-agy-tr-title', translated);
+                    element.setAttribute('title', translated);
+                } else if (element.hasAttribute('data-translated-title')) {
+                    element.removeAttribute('data-translated-title');
+                    element.removeAttribute('data-original-title');
+                    element.removeAttribute('data-agy-tr-title');
                 }
-            }
-            
-            if (translated) {
-                if (element.getAttribute('title') === translated) return;
-                element.setAttribute('data-translated-title', 'true');
-                element.setAttribute('data-original-title', title);
-                element.setAttribute('title', translated);
             }
         }
 
         if (tooltip && typeof tooltip === 'string') {
-            const normalized = normalizeText(tooltip);
-            const lowerTooltip = normalized.toLowerCase();
-            
-            let translated = lookupDictValue(translationDictionary, lowerTooltip);
-            if (!translated) {
-                translated = matchRegexTranslation(normalized);
-            }
-            
-            if (translated) {
-                if (element.getAttribute('data-tooltip') === translated) return;
-                element.setAttribute('data-translated-tooltip', 'true');
-                element.setAttribute('data-original-tooltip', tooltip);
-                element.setAttribute('data-tooltip', translated);
+            if (!(element.getAttribute('data-translated-tooltip') === 'true' && element.getAttribute('data-agy-tr-tooltip') === tooltip)) {
+                const normalized = normalizeText(tooltip);
+                const lowerTooltip = normalized.toLowerCase();
+                
+                let translated = lookupDictValue(translationDictionary, lowerTooltip);
+                if (!translated) {
+                    translated = matchRegexTranslation(normalized);
+                }
+                
+                if (translated && translated !== tooltip) {
+                    element.setAttribute('data-translated-tooltip', 'true');
+                    element.setAttribute('data-original-tooltip', tooltip);
+                    element.setAttribute('data-agy-tr-tooltip', translated);
+                    element.setAttribute('data-tooltip', translated);
+                } else if (element.hasAttribute('data-translated-tooltip')) {
+                    element.removeAttribute('data-translated-tooltip');
+                    element.removeAttribute('data-original-tooltip');
+                    element.removeAttribute('data-agy-tr-tooltip');
+                }
             }
         }
     } catch (e) {
@@ -3189,6 +1350,7 @@ function translateAriaLabel(element) {
         if (!element || element.nodeType !== Node.ELEMENT_NODE || !element.getAttribute) return;
         const ariaLabel = element.getAttribute('aria-label');
         if (!ariaLabel || typeof ariaLabel !== 'string') return;
+        if (element.getAttribute('data-translated-aria') === 'true' && element.getAttribute('data-agy-tr-aria') === ariaLabel) return;
         if (shouldIgnore(element)) return;
         
         const normalized = normalizeText(ariaLabel);
@@ -3199,11 +1361,15 @@ function translateAriaLabel(element) {
             translated = matchRegexTranslation(normalized);
         }
         
-        if (translated) {
-            if (element.getAttribute('aria-label') === translated) return;
+        if (translated && translated !== ariaLabel) {
             element.setAttribute('data-translated-aria', 'true');
             element.setAttribute('data-original-aria', ariaLabel);
+            element.setAttribute('data-agy-tr-aria', translated);
             element.setAttribute('aria-label', translated);
+        } else if (element.hasAttribute('data-translated-aria')) {
+            element.removeAttribute('data-translated-aria');
+            element.removeAttribute('data-original-aria');
+            element.removeAttribute('data-agy-tr-aria');
         }
     } catch (e) {
         console.error('Error in translateAriaLabel:', e);
@@ -3229,11 +1395,11 @@ function translateTree(root) {
             translateAriaLabel(root);
             
             if (root.querySelectorAll) {
-                const inputs = root.querySelectorAll('input, textarea');
+                const inputs = root.querySelectorAll('input[placeholder], textarea[placeholder]');
                 inputs.forEach(translatePlaceholder);
                 
-                const allElements = root.querySelectorAll('*');
-                allElements.forEach(el => {
+                const attrElements = root.querySelectorAll('[title], [data-tooltip], [aria-label]');
+                attrElements.forEach(el => {
                     translateTitle(el);
                     translateAriaLabel(el);
                 });
@@ -3249,6 +1415,7 @@ function translateTree(root) {
 
 function restoreOriginalTree() {
     isTranslating = true;
+    if (typeof WeakMap === 'function') lastTranslatedNodeValue = new WeakMap();
     
     try {
         const elements = document.querySelectorAll('[data-translated="true"]');
@@ -3295,6 +1462,7 @@ function restoreOriginalTree() {
             }
             el.removeAttribute('data-translated-placeholder');
             el.removeAttribute('data-original-placeholder');
+            el.removeAttribute('data-agy-tr-placeholder');
         });
 
         const titles = document.querySelectorAll('[data-translated-title="true"]');
@@ -3305,6 +1473,7 @@ function restoreOriginalTree() {
             }
             el.removeAttribute('data-translated-title');
             el.removeAttribute('data-original-title');
+            el.removeAttribute('data-agy-tr-title');
         });
 
         const tooltips = document.querySelectorAll('[data-translated-tooltip="true"]');
@@ -3315,6 +1484,7 @@ function restoreOriginalTree() {
             }
             el.removeAttribute('data-translated-tooltip');
             el.removeAttribute('data-original-tooltip');
+            el.removeAttribute('data-agy-tr-tooltip');
         });
 
         const arias = document.querySelectorAll('[data-translated-aria="true"]');
@@ -3325,6 +1495,7 @@ function restoreOriginalTree() {
             }
             el.removeAttribute('data-translated-aria');
             el.removeAttribute('data-original-aria');
+            el.removeAttribute('data-agy-tr-aria');
         });
     } catch (e) {
         console.error('Error in restoreOriginalTree:', e);

@@ -97,7 +97,7 @@ function extractCleanMessageText(msgEl) {
         }
         if (node.nodeType !== 1) return;
         const cls = String(node.className || '');
-        if (cls.includes('agy-ru-code-fold-bar') || cls.includes('agy-ru-shield-bar') || cls.includes('agy-ru-bm-pin')) {
+        if (cls.includes('agy-ru-code-fold-bar') || cls.includes('agy-ru-shield-bar') || cls.includes('agy-ru-bm-pin') || cls.includes('agy-ru-preview-trigger')) {
             return;
         }
         if (node.tagName === 'PRE') {
@@ -131,7 +131,7 @@ function extractPlainCodeText(el) {
         if (n.nodeType === 3) { out.push(n.nodeValue || ''); return; }
         if (n.nodeType !== 1) return;
         const cls = String(n.className || '');
-        if (cls.includes('agy-ru-code-fold-bar') || cls.includes('agy-ru-shield-bar')) return;
+        if (cls.includes('agy-ru-code-fold-bar') || cls.includes('agy-ru-shield-bar') || cls.includes('agy-ru-preview-trigger')) return;
         const kids = n.childNodes || [];
         for (let i = 0; i < kids.length; i++) walk(kids[i]);
     };

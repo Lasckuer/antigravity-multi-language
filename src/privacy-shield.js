@@ -115,8 +115,8 @@ const AGY_PRIVACY_PATTERNS = [
     { id: 'unix_path', re: /\/(?:Users|home)\/([^/\s"'`<>|)\],;]+)/g, group: 1 },
     // Email addresses
     { id: 'email', re: /\b[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{2,}\.[A-Za-z]{2,}\b/g, group: 0 },
-    // Non-loopback IPv4 addresses (keeps 127.0.0.1 and 0.0.0.0 visible)
-    { id: 'ipv4', re: /\b(?!127\.0\.0\.1\b|0\.0\.0\.0\b)(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\b/g, group: 0 },
+    // Non-loopback IPv4 addresses (keeps 127.0.0.1, 0.0.0.0 and version strings like v2.0.0.1 visible)
+    { id: 'ipv4', re: /(?<![A-Za-z0-9_.-])(?!127\.0\.0\.1\b|0\.0\.0\.0\b)(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?![A-Za-z0-9_.-])/g, group: 0 },
     // .env style sensitive assignments (blur only the value after '=')
     { id: 'env_val', re: /\b(?:[A-Z0-9_]*(?:API_KEY|SECRET_KEY|ACCESS_TOKEN|BOT_TOKEN|PRIVATE_KEY|AUTH_TOKEN|CLIENT_SECRET|DB_PASS|PASSWORD|PASSWD|DATABASE_URL|POSTGRES_URL|REDIS_URL|MONGO_URI|FIREBASE_TOKEN))\s*=\s*([^\s#"'`]{4,}|"[^"\n]{4,}"|'[^'\n]{4,}')/g, group: 1 },
     // URL embedded password: proto://user:PASS@host
@@ -168,7 +168,7 @@ function isShieldIgnoredEl(el) {
     if (!el || !el.closest) return false;
     return !!el.closest(
         '#antigravity-ru-panel, #antigravity-ru-switcher-wrap, #antigravity-ru-collector, ' +
-        '#antigravity-ru-secret-banner, #antigravity-ru-pulse-hud, #antigravity-ru-token-meter, ' +
+        '#antigravity-ru-secret-banner, #antigravity-ru-pulse-edge, #antigravity-ru-token-meter, ' +
         '#antigravity-ru-privacy-pill'
     );
 }
@@ -197,6 +197,19 @@ function buildPrivacyShieldCss() {
     background: rgba(120, 53, 15, 0.34);
     border: 1px solid rgba(251, 191, 36, 0.52);
     color: #fef3c7;
+}
+[data-agy-color-scheme="light"] .agy-ru-shield-bar[data-level="critical"] {
+    background: #fef2f2;
+    border-color: rgba(220, 38, 38, 0.45);
+    color: #991b1b;
+}
+[data-agy-color-scheme="light"] .agy-ru-shield-bar[data-level="warn"] {
+    background: #fffbeb;
+    border-color: rgba(217, 119, 6, 0.45);
+    color: #92400e;
+}
+[data-agy-color-scheme="light"] .agy-ru-shield-details {
+    border-top-color: rgba(15, 23, 42, 0.12);
 }
 .agy-ru-shield-head {
     display: flex;
@@ -521,38 +534,57 @@ function applyPrivacyCurtainPass() {
 
     if (typeof document.createTreeWalker === 'function') {
         const showText = typeof NodeFilter !== 'undefined' && NodeFilter.SHOW_TEXT ? NodeFilter.SHOW_TEXT : 4;
-        const walker = document.createTreeWalker(document.body, showText);
-        let node;
-        let visited = 0;
-        while ((node = walker.nextNode()) && visited < 4000) {
-            visited++;
-            const val = node.nodeValue;
-            if (!val || val.length < 5) continue;
-            const parent = node.parentElement;
-            if (!parent) continue;
-            const tag = parent.tagName;
-            if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT') continue;
-            if (isShieldIgnoredEl(parent)) continue;
+        const scannedNodes = typeof WeakSet === 'function' ? new WeakSet() : null;
+        let meaningfulVisited = 0;
+        const MAX_MEANINGFUL = 12000;
 
-            const spans = findPrivacySpans(val);
-            if (!spans.length) continue;
-
-            if (hasHighlightApi) {
-                for (let s = 0; s < spans.length; s++) {
-                    try {
-                        const r = document.createRange();
-                        r.setStart(node, spans[s].start);
-                        r.setEnd(node, spans[s].end);
-                        ranges.push(r);
-                        maskedCount++;
-                    } catch {}
+        const scanRoot = (rootEl) => {
+            if (!rootEl || meaningfulVisited >= MAX_MEANINGFUL) return;
+            const walker = document.createTreeWalker(rootEl, showText);
+            let node;
+            while ((node = walker.nextNode()) && meaningfulVisited < MAX_MEANINGFUL) {
+                if (scannedNodes) {
+                    if (scannedNodes.has(node)) continue;
+                    scannedNodes.add(node);
                 }
-            } else {
-                parent.setAttribute('data-agy-privacy-blur', '1');
-                agyShieldState.blurredEls.add(parent);
-                maskedCount += spans.length;
+                const val = node.nodeValue;
+                if (!val || val.length < 5) continue;
+                const parent = node.parentElement;
+                if (!parent) continue;
+                const tag = parent.tagName;
+                if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT') continue;
+                if (isShieldIgnoredEl(parent)) continue;
+
+                meaningfulVisited++;
+                const spans = findPrivacySpans(val);
+                if (!spans.length) continue;
+
+                if (hasHighlightApi) {
+                    for (let s = 0; s < spans.length; s++) {
+                        try {
+                            const r = document.createRange();
+                            r.setStart(node, spans[s].start);
+                            r.setEnd(node, spans[s].end);
+                            ranges.push(r);
+                            maskedCount++;
+                        } catch {}
+                    }
+                } else {
+                    parent.setAttribute('data-agy-privacy-blur', '1');
+                    agyShieldState.blurredEls.add(parent);
+                    maskedCount += spans.length;
+                }
+            }
+        };
+
+        // Prioritize newest chat messages (bottom of long chats) before walking sidebar/older turns
+        if (document.querySelectorAll) {
+            const msgBlocks = document.querySelectorAll('[data-testid="agent-response"], [data-testid="user-message-content"], [data-bubble-side]');
+            for (let m = msgBlocks.length - 1; m >= 0 && meaningfulVisited < MAX_MEANINGFUL; m--) {
+                scanRoot(msgBlocks[m]);
             }
         }
+        scanRoot(document.body);
     }
 
     if (hasHighlightApi) {

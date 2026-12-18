@@ -281,13 +281,15 @@ const agyFxState = {
     onMouseMove: null,
     onMouseLeave: null,
     onMouseDown: null,
-    onKeyDown: null
+    onKeyDown: null,
+    spriteCache: Object.create(null)
 };
 
 const agyAuraState = {
     active: false,
     el: null,
     targetCard: null,
+    cachedRadius: '16px',
     focused: false,
     resizeObserver: null,
     onFocusIn: null,
@@ -325,7 +327,7 @@ function getThemePreset(themeId) {
 
 function isProtectedUiNode(el) {
     if (!el || !el.closest) return false;
-    return !!el.closest('#antigravity-ru-panel, #antigravity-ru-switcher-wrap, #antigravity-ru-collector, #antigravity-ru-secret-banner, #antigravity-ru-pulse-hud, #antigravity-ru-token-meter, #antigravity-ru-privacy-pill, .monaco-editor, .xterm, .terminal-container');
+    return !!el.closest('#antigravity-ru-panel, #antigravity-ru-switcher-wrap, #antigravity-ru-collector, #antigravity-ru-secret-banner, #antigravity-ru-pulse-edge, #antigravity-ru-token-meter, #antigravity-ru-privacy-pill, .monaco-editor, .xterm, .terminal-container');
 }
 
 function resolveComposerCard(startEl) {
@@ -418,22 +420,13 @@ function syncComposerAuraRect() {
         return;
     }
 
-    let radius = '16px';
-    if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
-        try {
-            const cs = window.getComputedStyle(activeCard);
-            const rPx = parseFloat(cs.borderTopLeftRadius || cs.borderRadius || '0') || 0;
-            if (rPx >= 6) radius = `${Math.round(rPx)}px`;
-        } catch {}
-    }
-
     const aura = agyAuraState.el;
     aura.style.left = `${Math.round(rect.left)}px`;
     aura.style.top = `${Math.round(rect.top)}px`;
     aura.style.width = `${Math.round(rect.width)}px`;
     aura.style.height = `${Math.round(rect.height)}px`;
     if (typeof aura.style.setProperty === 'function') {
-        aura.style.setProperty('--agy-aura-radius', radius);
+        aura.style.setProperty('--agy-aura-radius', agyAuraState.cachedRadius || '16px');
     }
     aura.setAttribute('data-visible', '1');
     aura.setAttribute('data-focused', agyAuraState.focused ? '1' : '0');
@@ -450,14 +443,30 @@ function scheduleComposerAuraSync() {
     }
 }
 
+function updateCachedAuraRadius(card) {
+    let radius = '16px';
+    if (card && typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+        try {
+            const cs = window.getComputedStyle(card);
+            const rPx = parseFloat(cs.borderTopLeftRadius || cs.borderRadius || '0') || 0;
+            if (rPx >= 6) radius = `${Math.round(rPx)}px`;
+        } catch {}
+    }
+    agyAuraState.cachedRadius = radius;
+}
+
 function attachComposerObserver(card) {
     if (agyAuraState.resizeObserver) {
         try { agyAuraState.resizeObserver.disconnect(); } catch {}
         agyAuraState.resizeObserver = null;
     }
+    updateCachedAuraRadius(card);
     if (card && typeof ResizeObserver === 'function') {
         try {
-            agyAuraState.resizeObserver = new ResizeObserver(() => scheduleComposerAuraSync());
+            agyAuraState.resizeObserver = new ResizeObserver(() => {
+                updateCachedAuraRadius(card);
+                scheduleComposerAuraSync();
+            });
             agyAuraState.resizeObserver.observe(card);
         } catch {}
     }
@@ -497,7 +506,7 @@ function destroyComposerAura() {
 
 function mountComposerAura(enabled) {
     if (typeof document === 'undefined' || !document.body) return;
-    if (!enabled) {
+    if (!isTopBrowserWindow() || !enabled) {
         destroyComposerAura();
         return;
     }
@@ -572,13 +581,20 @@ function mountComposerAura(enabled) {
     // Gentle periodic re-check in case SPA navigates to a new chat screen
     agyAuraState.scanTimer = setInterval(() => {
         if (!agyAuraState.active || (typeof document !== 'undefined' && document.hidden)) return;
-        const fresh = resolveComposerCard(isChatInput(document.activeElement) ? document.activeElement : null);
-        if (fresh && fresh !== agyAuraState.targetCard) {
-            agyAuraState.targetCard = fresh;
-            attachComposerObserver(fresh);
+        const activeEl = document.activeElement;
+        const activeChat = isChatInput(activeEl) ? activeEl : null;
+        if (!agyAuraState.targetCard || agyAuraState.targetCard.isConnected === false || (activeChat && !agyAuraState.targetCard.contains(activeChat))) {
+            const fresh = resolveComposerCard(activeChat);
+            if (fresh && fresh !== agyAuraState.targetCard) {
+                agyAuraState.targetCard = fresh;
+                attachComposerObserver(fresh);
+            }
+            syncComposerAuraRect();
         }
-        syncComposerAuraRect();
     }, 1200);
+    if (agyAuraState.scanTimer && typeof agyAuraState.scanTimer.unref === 'function') {
+        agyAuraState.scanTimer.unref();
+    }
 }
 
 function buildVisualThemeCss(cfg) {
@@ -646,18 +662,23 @@ ${isLight ? `
 body > :not([id^="antigravity-ru-"]):not(script):not(style):not(link):not(template) {
     filter: ${theme.lightFilter || 'invert(0.93) hue-rotate(180deg)'};
 }
-/* Counter-invert raster media, videos, sandboxed preview iframes & injected banners so true colors stay intact */
+/* Counter-invert raster media, videos, webviews, sandboxed preview iframes & injected banners so true colors stay intact */
 body > :not([id^="antigravity-ru-"]) img,
 body > :not([id^="antigravity-ru-"]) video,
 body > :not([id^="antigravity-ru-"]) picture,
 body > :not([id^="antigravity-ru-"]) iframe,
+body > :not([id^="antigravity-ru-"]) webview,
 body > :not([id^="antigravity-ru-"]) [data-agy-no-invert="1"],
-body > :not([id^="antigravity-ru-"]) .agy-ru-shield-banner,
-body > :not([id^="antigravity-ru-"]) .agy-ru-preview-panel {
+body > :not([id^="antigravity-ru-"]) .agy-ru-shield-bar,
+body > :not([id^="antigravity-ru-"]) .agy-ru-preview-card {
     filter: invert(1) hue-rotate(180deg);
 }
-body > :not([id^="antigravity-ru-"]) img img,
-body > :not([id^="antigravity-ru-"]) .agy-ru-preview-panel iframe {
+body > :not([id^="antigravity-ru-"]) picture img,
+body > :not([id^="antigravity-ru-"]) [data-agy-no-invert="1"] img,
+body > :not([id^="antigravity-ru-"]) [data-agy-no-invert="1"] video,
+body > :not([id^="antigravity-ru-"]) .agy-ru-shield-bar img,
+body > :not([id^="antigravity-ru-"]) .agy-ru-preview-card iframe,
+body > :not([id^="antigravity-ru-"]) .agy-ru-preview-card img {
     filter: none;
 }
 textarea, input, [contenteditable="true"] {
@@ -680,15 +701,15 @@ textarea, input, [contenteditable="true"] {
     border-color: ${theme.border} !important;
     box-shadow: 0 12px 32px rgba(15, 23, 42, 0.13), 0 0 0 1px ${theme.border} !important;
 }
-#antigravity-ru-chips-bar .agy-chip-btn,
-#antigravity-ru-chips-bar .agy-chip-more {
+#antigravity-ru-chips-bar .agy-qc-btn,
+#antigravity-ru-chips-bar .agy-qc-more {
     color: ${theme.text || '#141923'} !important;
     background: ${theme.panelBg} !important;
     border-color: ${theme.border} !important;
     box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08) !important;
 }
-#antigravity-ru-chips-bar .agy-chip-btn:hover,
-#antigravity-ru-chips-bar .agy-chip-more:hover {
+#antigravity-ru-chips-bar .agy-qc-btn:hover,
+#antigravity-ru-chips-bar .agy-qc-more:hover {
     background: ${theme.surfaceSolid} !important;
     border-color: ${accent.solid} !important;
 }
@@ -698,6 +719,22 @@ textarea, input, [contenteditable="true"] {
     border-color: rgba(220, 38, 38, 0.36) !important;
     box-shadow: 0 12px 30px rgba(127, 29, 29, 0.14) !important;
 }
+#antigravity-ru-secret-banner .agy-sec-title {
+    color: #991b1b !important;
+}
+#antigravity-ru-secret-banner .agy-sec-list {
+    color: #7f1d1d !important;
+}
+#antigravity-ru-secret-banner button:not(.agy-sec-redact) {
+    color: #7f1d1d !important;
+    background: rgba(127, 29, 29, 0.08) !important;
+    border-color: rgba(185, 28, 28, 0.34) !important;
+}
+#antigravity-ru-secret-banner button.agy-sec-redact {
+    color: #ffffff !important;
+    background: #dc2626 !important;
+    border-color: #b91c1c !important;
+}
 #antigravity-ru-switcher,
 #antigravity-ru-gear,
 #antigravity-ru-panel .agy-p-title,
@@ -706,10 +743,14 @@ textarea, input, [contenteditable="true"] {
 #antigravity-ru-panel .agy-p-io-btn,
 #antigravity-ru-stats-pop .agy-st-head,
 #antigravity-ru-stats-pop .agy-st-val,
-#antigravity-ru-chips-pop .agy-cp-head,
-#antigravity-ru-chips-pop .agy-cp-title,
+#antigravity-ru-chips-pop .agy-qcp-head,
+#antigravity-ru-chips-pop .agy-qcp-tab[data-active="1"],
+#antigravity-ru-chips-pop .agy-qcp-item-btn,
 #antigravity-ru-chips-pop input,
-#antigravity-ru-chips-pop textarea {
+#antigravity-ru-chips-pop textarea,
+#antigravity-ru-bm-drawer .agy-bm-head,
+#antigravity-ru-bm-drawer .agy-bm-go,
+#antigravity-ru-live-tr-pop .agy-lt-head {
     color: ${theme.text || '#141923'} !important;
 }
 #antigravity-ru-panel .agy-p-hint,
@@ -718,7 +759,13 @@ textarea, input, [contenteditable="true"] {
 #antigravity-ru-panel .agy-p-close,
 #antigravity-ru-stats-pop .agy-st-lbl,
 #antigravity-ru-stats-pop .agy-st-sec,
-#antigravity-ru-chips-pop .agy-cp-hint {
+#antigravity-ru-stats-pop .agy-st-foot,
+#antigravity-ru-chips-pop .agy-qcp-tab:not([data-active="1"]),
+#antigravity-ru-chips-pop .agy-qcp-close,
+#antigravity-ru-chips-pop .agy-qcp-secondary,
+#antigravity-ru-bm-drawer .agy-bm-empty,
+#antigravity-ru-live-tr-pop .agy-lt-orig,
+#antigravity-ru-search-bar .agy-rs-hint {
     color: ${theme.textMuted || '#475569'} !important;
 }
 #antigravity-ru-panel .agy-p-theme-card,
@@ -730,10 +777,57 @@ textarea, input, [contenteditable="true"] {
 #antigravity-ru-panel .agy-p-textarea,
 #antigravity-ru-panel .agy-p-details,
 #antigravity-ru-stats-pop .agy-st-card,
+#antigravity-ru-chips-pop .agy-qcp-item,
 #antigravity-ru-chips-pop input,
-#antigravity-ru-chips-pop textarea {
+#antigravity-ru-chips-pop textarea,
+#antigravity-ru-bm-drawer .agy-bm-row,
+#antigravity-ru-live-tr-pop .agy-lt-orig {
     background: rgba(15, 23, 42, 0.045) !important;
     border-color: ${theme.border} !important;
+}
+#antigravity-ru-bm-drawer .agy-bm-head,
+#antigravity-ru-stats-pop .agy-st-foot,
+#antigravity-ru-chips-pop .agy-qcp-secondary {
+    border-color: ${theme.border} !important;
+}
+#antigravity-ru-bm-drawer .agy-bm-mini-btn,
+#antigravity-ru-live-tr-pop .agy-lt-btn,
+#antigravity-ru-search-bar .agy-rs-chip,
+#antigravity-ru-stats-pop .agy-st-refresh {
+    color: ${theme.text || '#141923'} !important;
+    background: rgba(15, 23, 42, 0.055) !important;
+    border-color: ${theme.border} !important;
+}
+#antigravity-ru-search-bar .agy-rs-chip[data-primary="1"],
+#antigravity-ru-live-tr-pop .agy-lt-btn.primary,
+#antigravity-ru-chips-pop .agy-qcp-primary {
+    color: #0f172a !important;
+    background: rgba(${accent.rgb}, 0.20) !important;
+    border-color: rgba(${accent.rgb}, 0.58) !important;
+}
+#antigravity-ru-live-tr-pop .agy-lt-input {
+    color: ${theme.text || '#141923'} !important;
+    background: #ffffff !important;
+    border-color: rgba(${accent.rgb}, 0.52) !important;
+}
+#antigravity-ru-token-meter[data-tier="heavy"] {
+    color: #92400e !important;
+    border-color: rgba(217, 119, 6, 0.52) !important;
+}
+#antigravity-ru-token-meter[data-tier="huge"] {
+    color: #9f1239 !important;
+    border-color: rgba(225, 29, 72, 0.55) !important;
+}
+#antigravity-ru-token-meter .agy-tm-trim,
+#antigravity-ru-stats-pop .agy-st-badge {
+    color: #065f46 !important;
+    background: rgba(16, 185, 129, 0.16) !important;
+    border-color: rgba(5, 150, 105, 0.45) !important;
+}
+#antigravity-ru-panel .agy-p-upd-btn {
+    color: #064e3b !important;
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.24), rgba(${accent.rgb}, 0.22)) !important;
+    border-color: rgba(5, 150, 105, 0.52) !important;
 }
 #antigravity-ru-panel .agy-p-tabs {
     border-bottom-color: ${theme.border} !important;
@@ -752,7 +846,9 @@ textarea, input, [contenteditable="true"] {
     body > :not([id^="antigravity-ru-"]),
     body > :not([id^="antigravity-ru-"]) img,
     body > :not([id^="antigravity-ru-"]) video,
+    body > :not([id^="antigravity-ru-"]) picture,
     body > :not([id^="antigravity-ru-"]) iframe,
+    body > :not([id^="antigravity-ru-"]) webview,
     #antigravity-ru-fx-layer,
     #antigravity-ru-wallpaper-layer .agy-wp-media {
         filter: none !important;
@@ -1408,22 +1504,41 @@ function clearCustomWallpaper() {
     }
 }
 
+const AGY_ALLOWED_WP_IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+const AGY_ALLOWED_WP_VIDEO_MIMES = new Set(['video/mp4', 'video/webm']);
+
 function setCustomWallpaperFile(file, onDone) {
     const finish = (res) => { if (typeof onDone === 'function') onDone(res); };
+    const isRu = typeof isEnglishMode === 'function' ? !isEnglishMode() : true;
     if (!file || typeof file.type !== 'string') {
-        finish({ ok: false, error: 'Файл не выбран' });
+        finish({ ok: false, error: isRu ? 'Файл не выбран' : 'No file selected' });
         return;
     }
-    const isVideo = file.type.startsWith('video/');
-    const isImage = file.type.startsWith('image/');
+    const mime = file.type.toLowerCase();
+    const isVideo = AGY_ALLOWED_WP_VIDEO_MIMES.has(mime);
+    const isImage = AGY_ALLOWED_WP_IMAGE_MIMES.has(mime);
     if (!isImage && !isVideo) {
-        finish({ ok: false, error: 'Нужно фото, GIF или MP4/WebM' });
+        finish({ ok: false, error: isRu ? 'Нужен PNG, JPEG, WebP, GIF или MP4/WebM' : 'Supported formats: PNG, JPEG, WebP, GIF, MP4, WebM' });
+        return;
+    }
+
+    const fileSize = typeof file.size === 'number' ? file.size : 0;
+    if (isVideo && fileSize > 50 * 1024 * 1024) {
+        finish({ ok: false, error: isRu ? 'Видео слишком большое (макс. 50 МБ)' : 'Video file is too large (max 50 MB)' });
+        return;
+    }
+    if (mime === 'image/gif' && fileSize > 4 * 1024 * 1024) {
+        finish({ ok: false, error: isRu ? 'GIF слишком большой (макс. 4 МБ)' : 'GIF file is too large (max 4 MB)' });
+        return;
+    }
+    if (isImage && fileSize > 15 * 1024 * 1024) {
+        finish({ ok: false, error: isRu ? 'Изображение слишком большое (макс. 15 МБ)' : 'Image file is too large (max 15 MB)' });
         return;
     }
 
     if (isVideo) {
         if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
-            finish({ ok: false, error: 'Видео недоступно' });
+            finish({ ok: false, error: isRu ? 'Видео недоступно' : 'Video unavailable' });
             return;
         }
         if (agyWallpaperState.customMeta && agyWallpaperState.customMeta.objectUrl) {
@@ -1438,18 +1553,18 @@ function setCustomWallpaperFile(file, onDone) {
     }
 
     if (typeof FileReader === 'undefined') {
-        finish({ ok: false, error: 'FileReader недоступен' });
+        finish({ ok: false, error: isRu ? 'FileReader недоступен' : 'FileReader unavailable' });
         return;
     }
     const reader = new FileReader();
     reader.onload = () => {
         const rawUrl = String(reader.result || '');
-        if (!rawUrl.startsWith('data:image/')) {
-            finish({ ok: false, error: 'Некорректное изображение' });
+        if (!/^data:image\/(?:png|jpeg|jpg|webp|gif);base64,/i.test(rawUrl)) {
+            finish({ ok: false, error: isRu ? 'Некорректное изображение' : 'Invalid image file' });
             return;
         }
-        // Keep animated GIFs intact (up to ~3 MB)
-        if (file.type === 'image/gif' || typeof Image === 'undefined') {
+        // Keep animated GIFs intact (capped at 4 MB above)
+        if (mime === 'image/gif' || typeof Image === 'undefined') {
             saveCustomWallpaperImage(file.name, rawUrl);
             updateAgySettings({ wallpaper: 'custom' }, true);
             finish({ ok: true, kind: 'image', name: file.name });
@@ -1688,8 +1803,9 @@ function renderAetherCipherFrame(nowMs) {
     }
 
     // 2. Ultra-fine Horizontal Monospace Cipher Texture with organic cloud waves & clean reading zones
-    const cellW = 8.6;
-    const cellH = 14.5;
+    const hiResScale = w >= 2200 ? 1.28 : (w >= 1700 ? 1.14 : 1.0);
+    const cellW = 8.6 * hiResScale;
+    const cellH = 14.5 * hiResScale;
     const cols = Math.ceil(w / cellW);
     const rows = Math.ceil(h / cellH);
     const grid = ensureAetherCipherGrid(cols, rows);
@@ -1702,6 +1818,21 @@ function renderAetherCipherFrame(nowMs) {
 
     const invW = 1 / w;
     const invH = 1 / h;
+
+    // Precompute quantized alpha color tables (16 levels) to avoid ~20k string allocations & CSS parses per frame
+    const LUT_STEPS = 16;
+    const buildAlphaLut = (rgbStr, maxAlpha) => {
+        const arr = new Array(LUT_STEPS + 1);
+        for (let b = 0; b <= LUT_STEPS; b++) {
+            arr[b] = `rgba(${rgbStr}, ${((b / LUT_STEPS) * maxAlpha).toFixed(3)})`;
+        }
+        return arr;
+    };
+    const palLut = buildAlphaLut(pal.rgb, isLight ? 0.36 : 0.32);
+    const glowLut = buildAlphaLut(pal.glowRgb, 0.58);
+    const brightLut = buildAlphaLut('210, 228, 255', 0.58);
+    const mutedLut = buildAlphaLut(isLight ? '128, 150, 182' : '166, 182, 210', isLight ? 0.16 : 0.32);
+    let lastFill = '';
 
     for (let r = 0; r < rows; r++) {
         const y = r * cellH + 2;
@@ -1750,15 +1881,18 @@ function renderAetherCipherFrame(nowMs) {
             }
             const ch = AGY_AETHER_CHARS[chIdx];
 
+            let fill;
             if (isLight) {
                 const alpha = isGlint
                     ? Math.min(0.24, 0.14 + bottomFactor * 0.12)
                     : Math.min(0.14, (basePresence - 0.26) * (0.13 + bottomFactor * 0.11));
                 if (alpha <= 0.014) continue;
                 if (bottomFactor > 0.28 || isGlint) {
-                    ctx.fillStyle = `rgba(${pal.rgb}, ${(alpha * 1.45).toFixed(3)})`;
+                    const b = Math.min(LUT_STEPS, Math.max(1, Math.round(((alpha * 1.45) / 0.36) * LUT_STEPS)));
+                    fill = palLut[b];
                 } else {
-                    ctx.fillStyle = `rgba(128, 150, 182, ${alpha.toFixed(3)})`;
+                    const b = Math.min(LUT_STEPS, Math.max(1, Math.round((alpha / 0.16) * LUT_STEPS)));
+                    fill = mutedLut[b];
                 }
             } else {
                 const alpha = isGlint
@@ -1766,12 +1900,19 @@ function renderAetherCipherFrame(nowMs) {
                     : Math.min(0.30, (basePresence - 0.12) * (0.28 + bottomFactor * 0.24));
                 if (alpha <= 0.018) continue;
                 if (isGlint) {
-                    ctx.fillStyle = bottomFactor > 0.25 ? `rgba(${pal.glowRgb}, ${alpha.toFixed(3)})` : `rgba(210, 228, 255, ${alpha.toFixed(3)})`;
+                    const b = Math.min(LUT_STEPS, Math.max(1, Math.round((alpha / 0.58) * LUT_STEPS)));
+                    fill = bottomFactor > 0.25 ? glowLut[b] : brightLut[b];
                 } else if (bottomFactor > 0.20) {
-                    ctx.fillStyle = `rgba(${pal.rgb}, ${alpha.toFixed(3)})`;
+                    const b = Math.min(LUT_STEPS, Math.max(1, Math.round((alpha / 0.32) * LUT_STEPS)));
+                    fill = palLut[b];
                 } else {
-                    ctx.fillStyle = `rgba(166, 182, 210, ${alpha.toFixed(3)})`;
+                    const b = Math.min(LUT_STEPS, Math.max(1, Math.round((alpha / 0.32) * LUT_STEPS)));
+                    fill = mutedLut[b];
                 }
+            }
+            if (fill !== lastFill) {
+                ctx.fillStyle = fill;
+                lastFill = fill;
             }
             ctx.fillText(ch, x, y);
         }
@@ -2292,8 +2433,14 @@ function renderFxFrame(dtSec) {
             if (wrapped) {
                 for (let t = 0; t < p.trail.length; t++) { p.trail[t].x = p.x; p.trail[t].y = p.y; }
             } else if (dtSec > 0) {
-                p.trail.pop();
-                p.trail.unshift({ x: p.x, y: p.y });
+                const recycled = p.trail.pop();
+                if (recycled) {
+                    recycled.x = p.x;
+                    recycled.y = p.y;
+                    p.trail.unshift(recycled);
+                } else {
+                    p.trail.unshift({ x: p.x, y: p.y });
+                }
             }
 
             p.phase += p.phaseSpeed * dtSec;
@@ -2317,16 +2464,7 @@ function renderFxFrame(dtSec) {
                 ctx.stroke();
             }
 
-            const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, haloR);
-            grad.addColorStop(0, `rgba(${coreRgb}, ${Math.min(coreAlpha, 0.92).toFixed(3)})`);
-            grad.addColorStop(0.28, `rgba(${rgb}, ${glowAlpha.toFixed(3)})`);
-            grad.addColorStop(0.65, `rgba(${rgb}, ${(glowAlpha * 0.22).toFixed(3)})`);
-            grad.addColorStop(1, `rgba(${rgb}, 0)`);
-
-            ctx.fillStyle = grad;
-            ctx.beginPath();
-            ctx.arc(p.x, p.y, haloR, 0, Math.PI * 2);
-            ctx.fill();
+            drawCachedGlowSprite(ctx, p.x, p.y, haloR, coreRgb, rgb, Math.min(coreAlpha, 0.92));
 
             ctx.fillStyle = `rgba(255, 255, 255, ${(coreAlpha * 0.85).toFixed(3)})`;
             ctx.beginPath();
@@ -2354,15 +2492,7 @@ function renderFxFrame(dtSec) {
             const a = (0.24 + p.depth * 0.56) * twinkle * alphaScale;
             const haloR = p.r * 3.6;
 
-            const grad = ctx.createRadialGradient(drawX, drawY, 0, drawX, drawY, haloR);
-            grad.addColorStop(0, `rgba(${palette.glowRgb}, ${Math.min(a * 1.1, 0.92).toFixed(3)})`);
-            grad.addColorStop(0.45, `rgba(${palette.rgb}, ${(a * 0.42).toFixed(3)})`);
-            grad.addColorStop(1, `rgba(${palette.rgb}, 0)`);
-
-            ctx.fillStyle = grad;
-            ctx.beginPath();
-            ctx.arc(drawX, drawY, haloR, 0, Math.PI * 2);
-            ctx.fill();
+            drawCachedGlowSprite(ctx, drawX, drawY, haloR, palette.glowRgb, palette.rgb, Math.min(a * 1.1, 0.92));
 
             if (p.sparkle && twinkle > 0.72) {
                 const arm = p.r * 2.8 * twinkle;
@@ -2429,14 +2559,7 @@ function renderFxFrame(dtSec) {
             const p = particles[i];
             const glow = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(p.phase));
             const haloR = p.r * 4.5;
-            const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, haloR);
-            grad.addColorStop(0, `rgba(${palette.glowRgb}, ${(0.82 * glow * alphaScale).toFixed(3)})`);
-            grad.addColorStop(0.4, `rgba(${palette.rgb}, ${(0.32 * glow * alphaScale).toFixed(3)})`);
-            grad.addColorStop(1, `rgba(${palette.rgb}, 0)`);
-            ctx.fillStyle = grad;
-            ctx.beginPath();
-            ctx.arc(p.x, p.y, haloR, 0, Math.PI * 2);
-            ctx.fill();
+            drawCachedGlowSprite(ctx, p.x, p.y, haloR, palette.glowRgb, palette.rgb, 0.82 * glow * alphaScale);
         }
     } else if (agyFxState.mode === 'sakura') {
         for (let i = 0; i < particles.length; i++) {
@@ -2553,14 +2676,65 @@ function renderFxFrame(dtSec) {
     }
 }
 
+function drawCachedGlowSprite(ctx, x, y, r, coreRgb, outerRgb, alpha) {
+    if (alpha <= 0.005 || r <= 0) return;
+    if (typeof ctx.drawImage === 'function' && typeof document !== 'undefined' && typeof document.createElement === 'function') {
+        const key = `${coreRgb}|${outerRgb}`;
+        let sprite = agyFxState.spriteCache[key];
+        if (!sprite) {
+            try {
+                const off = document.createElement('canvas');
+                off.width = 64;
+                off.height = 64;
+                const octx = typeof off.getContext === 'function' ? off.getContext('2d') : null;
+                if (octx && typeof octx.createRadialGradient === 'function') {
+                    const g = octx.createRadialGradient(32, 32, 0, 32, 32, 32);
+                    g.addColorStop(0, `rgba(${coreRgb}, 1)`);
+                    g.addColorStop(0.35, `rgba(${outerRgb}, 0.44)`);
+                    g.addColorStop(0.7, `rgba(${outerRgb}, 0.12)`);
+                    g.addColorStop(1, `rgba(${outerRgb}, 0)`);
+                    octx.fillStyle = g;
+                    octx.fillRect(0, 0, 64, 64);
+                    sprite = off;
+                    const keys = Object.keys(agyFxState.spriteCache);
+                    if (keys.length > 24) agyFxState.spriteCache = Object.create(null);
+                    agyFxState.spriteCache[key] = sprite;
+                }
+            } catch {}
+        }
+        if (sprite) {
+            const prevAlpha = ctx.globalAlpha;
+            ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+            ctx.drawImage(sprite, x - r, y - r, r * 2, r * 2);
+            ctx.globalAlpha = prevAlpha;
+            return;
+        }
+    }
+    const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, `rgba(${coreRgb}, ${alpha.toFixed(3)})`);
+    grad.addColorStop(0.4, `rgba(${outerRgb}, ${(alpha * 0.42).toFixed(3)})`);
+    grad.addColorStop(1, `rgba(${outerRgb}, 0)`);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+}
+
 function fxTick(ts) {
     if (!agyFxState.running || agyFxState.paused) return;
+    const hasContinuousScene = AGY_CANVAS_AMBIENT_MODES.has(agyFxState.mode);
+    // Cap continuous ambient loops to ~45 FPS so 120/144/240Hz monitors do not multiply Canvas2D CPU cost
+    if (agyFxState.lastTs && (ts - agyFxState.lastTs) < 21 && hasContinuousScene && agyFxState.sparks.length === 0 && agyFxState.ripples.length === 0) {
+        if (typeof requestAnimationFrame === 'function') {
+            agyFxState.rafId = requestAnimationFrame(fxTick);
+        }
+        return;
+    }
     const dtMs = agyFxState.lastTs ? Math.min(Math.max(ts - agyFxState.lastTs, 8), 50) : 16;
     agyFxState.lastTs = ts;
     renderFxFrame(dtMs / 1000);
 
     // Idle sleep optimization when only reactive effects (cursorGlow / typingSparks) are enabled
-    const hasContinuousScene = AGY_CANVAS_AMBIENT_MODES.has(agyFxState.mode);
     if (!hasContinuousScene) {
         const cursorSettled = !agyFxState.cursorGlow || !agyFxState.mouseActive ||
             (Math.abs(agyFxState.mouseX - agyFxState.glowX) < 0.6 && Math.abs(agyFxState.mouseY - agyFxState.glowY) < 0.6);

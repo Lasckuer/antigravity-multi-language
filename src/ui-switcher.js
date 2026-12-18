@@ -72,6 +72,46 @@ function applyLanguageMode(nextLang, persist) {
     if (typeof renderQuickChipsBar === 'function') {
         renderQuickChipsBar();
     }
+    if (typeof agyChipsState !== 'undefined' && agyChipsState.popOpen && typeof renderQuickChipsPopover === 'function') {
+        renderQuickChipsPopover();
+    }
+    if (typeof secretGuardActiveInput !== 'undefined' && secretGuardActiveInput && typeof inspectEditableTarget === 'function' && typeof document !== 'undefined' && document.getElementById('antigravity-ru-secret-banner')) {
+        inspectEditableTarget(secretGuardActiveInput);
+    }
+    if (typeof closeLiveTranslatePopover === 'function' && typeof agyLiveTrState !== 'undefined' && agyLiveTrState.activeKey) {
+        closeLiveTranslatePopover();
+    }
+    if (typeof document !== 'undefined' && document.querySelectorAll) {
+        const isRuMode = lang !== 'en';
+        const pvCards = document.querySelectorAll('.agy-ru-preview-card');
+        for (let i = 0; i < pvCards.length; i++) {
+            const card = pvCards[i];
+            const k = (card.getAttribute && card.getAttribute('data-preview-kind')) || '';
+            const headSpan = card.querySelector && card.querySelector('.agy-ru-preview-head > span');
+            if (headSpan && k) {
+                headSpan.textContent = isRuMode
+                    ? `👁 Живое превью · ${k.toUpperCase()} (sandbox)`
+                    : `👁 Live Preview · ${k.toUpperCase()} (sandbox)`;
+            }
+            const pvBtns = card.querySelectorAll ? card.querySelectorAll('.agy-ru-preview-btn') : [];
+            for (let b = 0; b < pvBtns.length; b++) {
+                if (pvBtns[b].textContent && pvBtns[b].textContent.includes('◐')) {
+                    pvBtns[b].textContent = isRuMode ? '◐ Фон' : '◐ Canvas';
+                }
+            }
+        }
+        const rsBar = document.getElementById('antigravity-ru-search-bar');
+        if (rsBar) {
+            rsBar.setAttribute('aria-label', isRuMode ? 'Подсказки перевода запроса RU на EN' : 'RU-to-EN search query suggestions');
+            const rsHint = rsBar.querySelector && rsBar.querySelector('.agy-rs-hint');
+            if (rsHint) {
+                rsHint.title = isRuMode ? 'Нажмите Tab для подстановки первого варианта' : 'Press Tab to insert the first suggestion';
+            }
+        }
+    }
+    if (typeof updateCollectorBadge === 'function' && typeof document !== 'undefined' && document.getElementById('antigravity-ru-collector')) {
+        updateCollectorBadge();
+    }
 
     updateLangSwitcherPill();
     syncSettingsPanelUi();
@@ -331,7 +371,7 @@ async function checkForAgyUpdates(opts) {
             return res;
         }
         agyUpdateState.status = manual ? 'error' : 'idle';
-        agyUpdateState.error = (res && res.error) || 'Не удалось проверить обновления';
+        agyUpdateState.error = (res && res.error) || (isPanelRu() ? 'Не удалось проверить обновления' : 'Failed to check for updates');
         syncUpdaterUi();
         if (manual) {
             clearTimeout(agyUpdateResetTimer);
@@ -345,7 +385,7 @@ async function checkForAgyUpdates(opts) {
         return res || { ok: false };
     } catch (err) {
         agyUpdateState.status = manual ? 'error' : 'idle';
-        agyUpdateState.error = (err && err.message) || 'Нет подключения к GitHub';
+        agyUpdateState.error = (err && err.message) || (isPanelRu() ? 'Нет подключения к GitHub' : 'Cannot reach GitHub');
         syncUpdaterUi();
         if (manual) {
             clearTimeout(agyUpdateResetTimer);
@@ -1618,6 +1658,11 @@ function buildSettingsPanel() {
     resetBtn.addEventListener('click', (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
+        if (typeof setCustomCss === 'function') {
+            setCustomCss('', true);
+        }
+        const customCssInput = document.getElementById('agy-ru-custom-css');
+        if (customCssInput) customCssInput.value = '';
         if (typeof updateAgySettings === 'function' && typeof AGY_DEFAULT_SETTINGS !== 'undefined') {
             updateAgySettings(AGY_DEFAULT_SETTINGS, true);
         }
@@ -2031,8 +2076,7 @@ function mountLangSwitcherUi() {
     cursor: pointer;
     transition: border-color 0.16s ease, background 0.16s ease, transform 0.2s ease-out, box-shadow 0.16s ease;
 }
-#antigravity-ru-panel .agy-p-theme-card-full,
-#antigravity-ru-panel .agy-p-fx-card-full {
+#antigravity-ru-panel .agy-p-theme-card-full {
     grid-column: 1 / -1;
 }
 #antigravity-ru-panel .agy-p-theme-card:hover,

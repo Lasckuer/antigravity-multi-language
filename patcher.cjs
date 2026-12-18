@@ -179,6 +179,31 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
                 }
             }
             const nodeCmd = __agFs.existsSync(__AG_NODE_BIN) ? __AG_NODE_BIN : 'node';
+            const __agBuildUpdateEnv = () => {
+                const env = Object.assign({}, process.env);
+                const extraPaths = [];
+                if (nodeCmd !== 'node') extraPaths.push(__agPath.dirname(nodeCmd));
+                if (process.platform !== 'win32') {
+                    extraPaths.push('/opt/homebrew/bin', '/usr/local/bin');
+                }
+                const curPath = env.PATH || env.Path || '';
+                const existing = curPath ? curPath.split(__agPath.delimiter) : [];
+                const merged = [];
+                for (let i = 0; i < extraPaths.length; i++) {
+                    if (extraPaths[i] && !existing.includes(extraPaths[i]) && !merged.includes(extraPaths[i])) {
+                        merged.push(extraPaths[i]);
+                    }
+                }
+                const nextPath = merged.concat(existing).filter(Boolean).join(__agPath.delimiter);
+                if (nextPath) {
+                    env.PATH = nextPath;
+                    if (process.platform === 'win32' && Object.prototype.hasOwnProperty.call(env, 'Path')) {
+                        env.Path = nextPath;
+                    }
+                }
+                return env;
+            };
+            const updateEnv = __agBuildUpdateEnv();
             const args = [updateScript];
             if (safeTag) args.push('--tag', safeTag);
             if (isDevRepo) args.push('--allow-git');
@@ -204,7 +229,7 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
                             windowsHide: true,
                             timeout: 8000,
                             encoding: 'utf8',
-                            env: Object.assign({}, process.env, {
+                            env: Object.assign({}, updateEnv, {
                                 AG_UPD_NODE: nodeCmd,
                                 AG_UPD_ARGSTR: args.map(__agQuoteWinArg).join(' '),
                                 AG_UPD_DIR: __AG_INSTALL_DIR
@@ -220,115 +245,171 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
                 });
             }
             if (!launchedPid) {
-                const child = __agCp.spawn(nodeCmd, args, {
-                    cwd: __AG_INSTALL_DIR,
-                    detached: true,
-                    windowsHide: true,
-                    stdio: 'ignore'
-                });
-                launchedPid = child && child.pid ? child.pid : 0;
-                child.unref();
+                try {
+                    const child = __agCp.spawn(nodeCmd, args, {
+                        cwd: __AG_INSTALL_DIR,
+                        detached: true,
+                        windowsHide: true,
+                        stdio: 'ignore',
+                        env: updateEnv
+                    });
+                    child.on('error', () => {});
+                    launchedPid = child && child.pid ? child.pid : 0;
+                    child.unref();
+                } catch (spawnErr) {
+                    return { ok: false, releaseUrl, error: (spawnErr && spawnErr.message) || 'Failed to launch updater' };
+                }
             }
             return { ok: true, started: true, pid: launchedPid, tag: safeTag || 'latest', releaseUrl, viaGit: isDevRepo };
         });
 
         __agElectron.ipcMain.handle('antigravity-ru:open-release', async (_ev, opts) => {
             const rawUrl = opts && typeof opts.url === 'string' ? opts.url.trim() : '';
-            const safeUrl = rawUrl.startsWith(__AG_RELEASES_PREFIX) ? rawUrl : (__AG_RELEASES_PREFIX + '/latest');
+            let safeUrl = __AG_RELEASES_PREFIX + '/latest';
+            if (rawUrl) {
+                try {
+                    const parsedUrl = new URL(rawUrl);
+                    const decodedPath = decodeURIComponent(parsedUrl.pathname || '');
+                    if (
+                        parsedUrl.protocol === 'https:' &&
+                        parsedUrl.hostname === 'github.com' &&
+                        !parsedUrl.username &&
+                        !parsedUrl.password &&
+                        !decodedPath.includes('..') &&
+                        parsedUrl.pathname.startsWith('/Lasckuer/antigravity-ru/releases')
+                    ) {
+                        safeUrl = parsedUrl.toString();
+                    }
+                } catch {}
+            }
             await __agElectron.shell.openExternal(safeUrl);
             return { ok: true };
         });
 
-        // Read-only local transcript.jsonl telemetry (zero CDP ports, zero daemons, strict UUID allowlist)
+        // Read-only async local transcript.jsonl telemetry (zero CDP ports, zero daemons, strict UUID allowlist)
         const __agOs = require('os');
+        const __agFsp = __agFs.promises;
+        const { StringDecoder: __AgStringDecoder } = require('string_decoder');
         const __AG_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        const __AG_CREATED_AT_RE = /"created_at"\\s*:\\s*"([^"]+)"/;
         let __agBrainDirCache = { scannedAt: 0, newest: null };
-        let __agStatsFileCache = { filePath: '', mtimeMs: 0, size: 0, stats: null };
+        let __agStatsFileCache = { filePath: '', mtimeMs: 0, size: 0, offset: 0, acc: null, result: null };
 
-        const __agParseTranscriptStats = (jsonlText, convId, updatedAtMs) => {
-            const lines = String(jsonlText || '').split(/\\r?\\n/);
-            let prevTs = 0;
-            let totalTurns = 0;
-            let totalIn = 0;
-            let totalCache = 0;
-            let totalOut = 0;
-            let totalTools = 0;
-            let tpsSum = 0;
-            let tpsCount = 0;
-            const recentTps = [];
-            let lastTurn = null;
+        const __agCreateStatsAcc = () => ({
+            prevTs: 0,
+            totalTurns: 0,
+            totalIn: 0,
+            totalCache: 0,
+            totalOut: 0,
+            totalTools: 0,
+            tpsSum: 0,
+            tpsCount: 0,
+            recentTps: [],
+            lastTurn: null
+        });
 
-            for (let i = 0; i < lines.length; i++) {
-                const raw = lines[i].trim();
-                if (!raw || raw[0] !== '{') continue;
-                let obj;
-                try { obj = JSON.parse(raw); } catch { continue; }
-                const ts = obj.created_at ? Date.parse(obj.created_at) : 0;
-                if (obj.type === 'PLANNER_RESPONSE') {
-                    const inTok = Number(obj.input_tokens) || 0;
-                    const cacheTok = Number(obj.cache_read_tokens) || 0;
-                    const outTok = Number(obj.output_tokens) || 0;
-                    const tools = Array.isArray(obj.tool_calls) ? obj.tool_calls.length : 0;
-                    const ctxTok = inTok + cacheTok;
-                    const cachePct = ctxTok > 0 ? Math.round((cacheTok / ctxTok) * 1000) / 10 : 0;
-                    let durSec = 0;
-                    let tps = 0;
-                    if (ts > 0 && prevTs > 0 && ts >= prevTs) {
-                        const diffSec = (ts - prevTs) / 1000;
-                        if (diffSec >= 0.4 && diffSec <= 600) {
-                            durSec = Math.round(diffSec * 10) / 10;
-                            if (outTok > 0) {
-                                tps = Math.round((outTok / diffSec) * 10) / 10;
-                                tpsSum += tps;
-                                tpsCount++;
-                                recentTps.push(tps);
-                                if (recentTps.length > 14) recentTps.shift();
-                            }
+        const __agConsumeTranscriptLine = (acc, rawLine) => {
+            const raw = String(rawLine || '').trim();
+            if (!raw || raw[0] !== '{') return;
+            if (!raw.includes('PLANNER_RESPONSE')) {
+                const mTs = raw.match(__AG_CREATED_AT_RE);
+                if (mTs && mTs[1]) {
+                    const tsFast = Date.parse(mTs[1]);
+                    if (tsFast > 0) acc.prevTs = tsFast;
+                }
+                return;
+            }
+            let obj;
+            try { obj = JSON.parse(raw); } catch { return; }
+            const ts = obj.created_at ? Date.parse(obj.created_at) : 0;
+            if (obj.type === 'PLANNER_RESPONSE') {
+                const inTok = Number(obj.input_tokens) || 0;
+                const cacheTok = Number(obj.cache_read_tokens) || 0;
+                const outTok = Number(obj.output_tokens) || 0;
+                const tools = Array.isArray(obj.tool_calls) ? obj.tool_calls.length : 0;
+                const ctxTok = inTok + cacheTok;
+                const cachePct = ctxTok > 0 ? Math.round((cacheTok / ctxTok) * 1000) / 10 : 0;
+                let durSec = 0;
+                let tps = 0;
+                if (ts > 0 && acc.prevTs > 0 && ts >= acc.prevTs) {
+                    const diffSec = (ts - acc.prevTs) / 1000;
+                    if (diffSec >= 0.4 && diffSec <= 600) {
+                        durSec = Math.round(diffSec * 10) / 10;
+                        if (outTok > 0) {
+                            tps = Math.round((outTok / diffSec) * 10) / 10;
+                            acc.tpsSum += tps;
+                            acc.tpsCount++;
+                            acc.recentTps.push(tps);
+                            if (acc.recentTps.length > 14) acc.recentTps.shift();
                         }
                     }
-                    totalTurns++;
-                    totalIn += inTok;
-                    totalCache += cacheTok;
-                    totalOut += outTok;
-                    totalTools += tools;
-                    lastTurn = {
-                        inputTokens: inTok,
-                        cacheReadTokens: cacheTok,
-                        outputTokens: outTok,
-                        contextTokens: ctxTok,
-                        cacheHitPct: cachePct,
-                        durationSec: durSec,
-                        tokPerSec: tps,
-                        toolCalls: tools,
-                        createdAt: obj.created_at || ''
-                    };
                 }
-                if (ts > 0) prevTs = ts;
+                acc.totalTurns++;
+                acc.totalIn += inTok;
+                acc.totalCache += cacheTok;
+                acc.totalOut += outTok;
+                acc.totalTools += tools;
+                acc.lastTurn = {
+                    inputTokens: inTok,
+                    cacheReadTokens: cacheTok,
+                    outputTokens: outTok,
+                    contextTokens: ctxTok,
+                    cacheHitPct: cachePct,
+                    durationSec: durSec,
+                    tokPerSec: tps,
+                    toolCalls: tools,
+                    createdAt: obj.created_at || ''
+                };
             }
-            if (!lastTurn) return null;
-            const totalCtx = totalIn + totalCache;
+            if (ts > 0) acc.prevTs = ts;
+        };
+
+        const __agFinalizeStatsAcc = (acc, convId, updatedAtMs) => {
+            if (!acc || !acc.lastTurn) return { ok: false, reason: 'no-planner-steps' };
+            const totalCtx = acc.totalIn + acc.totalCache;
             return {
                 ok: true,
                 convId,
                 updatedAtMs,
-                last: lastTurn,
-                recentTps,
+                last: acc.lastTurn,
+                recentTps: acc.recentTps.slice(),
                 session: {
-                    turns: totalTurns,
-                    inputTokens: totalIn,
-                    cacheReadTokens: totalCache,
-                    outputTokens: totalOut,
-                    toolCalls: totalTools,
-                    avgCacheHitPct: totalCtx > 0 ? Math.round((totalCache / totalCtx) * 1000) / 10 : 0,
-                    avgTokPerSec: tpsCount > 0 ? Math.round((tpsSum / tpsCount) * 10) / 10 : 0
+                    turns: acc.totalTurns,
+                    inputTokens: acc.totalIn,
+                    cacheReadTokens: acc.totalCache,
+                    outputTokens: acc.totalOut,
+                    toolCalls: acc.totalTools,
+                    avgCacheHitPct: totalCtx > 0 ? Math.round((acc.totalCache / totalCtx) * 1000) / 10 : 0,
+                    avgTokPerSec: acc.tpsCount > 0 ? Math.round((acc.tpsSum / acc.tpsCount) * 10) / 10 : 0
                 }
             };
+        };
+
+        const __agReadTailAsync = async (filePath, fileSize, maxTail) => {
+            if (fileSize <= maxTail) {
+                return __agFsp.readFile(filePath, 'utf8');
+            }
+            const fh = await __agFsp.open(filePath, 'r');
+            try {
+                const buf = Buffer.alloc(maxTail);
+                const rd = await fh.read(buf, 0, maxTail, fileSize - maxTail);
+                let text = buf.subarray(0, rd.bytesRead).toString('utf8');
+                const nl = text.indexOf('\\n');
+                if (nl >= 0) text = text.slice(nl + 1);
+                return text;
+            } finally {
+                await fh.close();
+            }
         };
 
         __agElectron.ipcMain.handle('antigravity-ru:session-stats', async (_ev, opts) => {
             try {
                 const brainDir = __agPath.join(__agOs.homedir(), '.gemini', 'antigravity', 'brain');
-                if (!__agFs.existsSync(brainDir)) return { ok: false, reason: 'no-brain-dir' };
+                try {
+                    await __agFsp.access(brainDir);
+                } catch {
+                    return { ok: false, reason: 'no-brain-dir' };
+                }
 
                 const reqId = opts && typeof opts.convId === 'string' ? opts.convId.trim() : '';
                 let targetId = '';
@@ -336,28 +417,31 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
 
                 if (__AG_UUID_RE.test(reqId)) {
                     const cand = __agPath.join(brainDir, reqId, '.system_generated', 'logs', 'transcript.jsonl');
-                    if (__agFs.existsSync(cand)) {
+                    try {
+                        await __agFsp.access(cand);
                         targetId = reqId;
                         targetPath = cand;
-                    }
+                    } catch {}
                 }
 
                 if (!targetPath) {
                     const now = Date.now();
-                    if (__agBrainDirCache.newest && (now - __agBrainDirCache.scannedAt) < 3000) {
-                        targetId = __agBrainDirCache.newest.id;
-                        targetPath = __agBrainDirCache.newest.filePath;
+                    if (__agBrainDirCache.scannedAt > 0 && (now - __agBrainDirCache.scannedAt) < 15000) {
+                        if (__agBrainDirCache.newest) {
+                            targetId = __agBrainDirCache.newest.id;
+                            targetPath = __agBrainDirCache.newest.filePath;
+                        }
                     } else {
-                        const entries = __agFs.readdirSync(brainDir);
+                        const entries = await __agFsp.readdir(brainDir);
                         let best = null;
                         for (let i = 0; i < entries.length; i++) {
                             const id = entries[i];
                             if (!__AG_UUID_RE.test(id)) continue;
                             const fp = __agPath.join(brainDir, id, '.system_generated', 'logs', 'transcript.jsonl');
                             try {
-                                const st = __agFs.statSync(fp);
-                                if (!best || st.mtimeMs > best.mtimeMs) {
-                                    best = { id, filePath: fp, mtimeMs: st.mtimeMs };
+                                const stEntry = await __agFsp.stat(fp);
+                                if (!best || stEntry.mtimeMs > best.mtimeMs) {
+                                    best = { id, filePath: fp, mtimeMs: stEntry.mtimeMs };
                                 }
                             } catch {}
                         }
@@ -370,37 +454,72 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
                 }
 
                 if (!targetPath) return { ok: false, reason: 'no-transcript' };
-                const st = __agFs.statSync(targetPath);
+                const st = await __agFsp.stat(targetPath);
                 if (
                     __agStatsFileCache.filePath === targetPath &&
                     __agStatsFileCache.mtimeMs === st.mtimeMs &&
                     __agStatsFileCache.size === st.size &&
-                    __agStatsFileCache.stats
+                    __agStatsFileCache.result !== null
                 ) {
-                    return __agStatsFileCache.stats;
+                    return __agStatsFileCache.result;
                 }
 
-                const maxTail = 512 * 1024;
-                let text = '';
-                if (st.size <= maxTail) {
-                    text = __agFs.readFileSync(targetPath, 'utf8');
-                } else {
-                    const fd = __agFs.openSync(targetPath, 'r');
-                    try {
-                        const buf = Buffer.alloc(maxTail);
-                        __agFs.readSync(fd, buf, 0, maxTail, st.size - maxTail);
-                        text = buf.toString('utf8');
-                        const nl = text.indexOf('\\n');
-                        if (nl >= 0) text = text.slice(nl + 1);
-                    } finally {
-                        __agFs.closeSync(fd);
+                const CHUNK_SIZE = 512 * 1024;
+                const MAX_INITIAL_BYTES = 32 * 1024 * 1024;
+                const canResume = (
+                    __agStatsFileCache.filePath === targetPath &&
+                    __agStatsFileCache.acc !== null &&
+                    __agStatsFileCache.offset > 0 &&
+                    st.size >= __agStatsFileCache.offset
+                );
+                const acc = canResume ? __agStatsFileCache.acc : __agCreateStatsAcc();
+                let pos = canResume ? __agStatsFileCache.offset : (st.size > MAX_INITIAL_BYTES ? (st.size - MAX_INITIAL_BYTES) : 0);
+                let skipFirstPartial = (!canResume && pos > 0);
+                let carry = '';
+                const decoder = new __AgStringDecoder('utf8');
+
+                const fh = await __agFsp.open(targetPath, 'r');
+                try {
+                    const buf = Buffer.alloc(Math.min(CHUNK_SIZE, Math.max(1, st.size - pos)));
+                    while (pos < st.size) {
+                        const toRead = Math.min(buf.length, st.size - pos);
+                        const rd = await fh.read(buf, 0, toRead, pos);
+                        if (!rd || rd.bytesRead <= 0) break;
+                        pos += rd.bytesRead;
+                        const textChunk = carry + decoder.write(buf.subarray(0, rd.bytesRead));
+                        const parts = textChunk.split('\\n');
+                        carry = parts.pop() || '';
+                        let startIdx = 0;
+                        if (skipFirstPartial) {
+                            startIdx = 1;
+                            skipFirstPartial = false;
+                        }
+                        for (let p = startIdx; p < parts.length; p++) {
+                            __agConsumeTranscriptLine(acc, parts[p]);
+                        }
                     }
+                } finally {
+                    await fh.close();
                 }
 
-                const parsed = __agParseTranscriptStats(text, targetId, st.mtimeMs);
-                if (!parsed) return { ok: false, reason: 'no-planner-steps' };
-                __agStatsFileCache = { filePath: targetPath, mtimeMs: st.mtimeMs, size: st.size, stats: parsed };
-                return parsed;
+                const tailStr = carry + decoder.end();
+                const committedOffset = tailStr ? Math.max(0, pos - Buffer.byteLength(tailStr, 'utf8')) : pos;
+                let snapshotAcc = acc;
+                if (tailStr && tailStr.trim().endsWith('}')) {
+                    snapshotAcc = Object.assign({}, acc, { recentTps: acc.recentTps.slice() });
+                    __agConsumeTranscriptLine(snapshotAcc, tailStr);
+                }
+
+                const result = __agFinalizeStatsAcc(snapshotAcc, targetId, st.mtimeMs);
+                __agStatsFileCache = {
+                    filePath: targetPath,
+                    mtimeMs: st.mtimeMs,
+                    size: st.size,
+                    offset: committedOffset,
+                    acc,
+                    result
+                };
+                return result;
             } catch (err) {
                 return { ok: false, error: (err && err.message) || 'Read error' };
             }
@@ -414,7 +533,11 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
                     return __agHeatmapCache.payload;
                 }
                 const brainDir = __agPath.join(__agOs.homedir(), '.gemini', 'antigravity', 'brain');
-                if (!__agFs.existsSync(brainDir)) return { ok: false, reason: 'no-brain-dir' };
+                try {
+                    await __agFsp.access(brainDir);
+                } catch {
+                    return { ok: false, reason: 'no-brain-dir' };
+                }
 
                 const toDayKey = (ms) => {
                     const d = new Date(ms);
@@ -435,14 +558,14 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
                 }
 
                 const cutoffMs = now - 35 * 86400000;
-                const entries = __agFs.readdirSync(brainDir);
+                const entries = await __agFsp.readdir(brainDir);
                 const candidates = [];
                 for (let i = 0; i < entries.length; i++) {
                     const id = entries[i];
                     if (!__AG_UUID_RE.test(id)) continue;
                     const fp = __agPath.join(brainDir, id, '.system_generated', 'logs', 'transcript.jsonl');
                     try {
-                        const st = __agFs.statSync(fp);
+                        const st = await __agFsp.stat(fp);
                         if (st.mtimeMs >= cutoffMs) {
                             candidates.push({ id, fp, mtimeMs: st.mtimeMs, size: st.size });
                         }
@@ -457,20 +580,7 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
                     const c = candidates[f];
                     let text = '';
                     try {
-                        if (c.size <= maxTail) {
-                            text = __agFs.readFileSync(c.fp, 'utf8');
-                        } else {
-                            const fd = __agFs.openSync(c.fp, 'r');
-                            try {
-                                const buf = Buffer.alloc(maxTail);
-                                __agFs.readSync(fd, buf, 0, maxTail, c.size - maxTail);
-                                text = buf.toString('utf8');
-                                const nl = text.indexOf('\\n');
-                                if (nl >= 0) text = text.slice(nl + 1);
-                            } finally {
-                                __agFs.closeSync(fd);
-                            }
-                        }
+                        text = await __agReadTailAsync(c.fp, c.size, maxTail);
                     } catch { continue; }
 
                     const touchedDays = Object.create(null);
@@ -955,7 +1065,7 @@ function extractAsarWithUnpacked(sourceAsar, liveUnpackedDir, destDir) {
         return;
     }
 
-    const stageDir = path.join(ROOT, `temp_src_${process.pid}_${Date.now()}`);
+    const stageDir = path.join(os.tmpdir(), `antigravity-ru-src-${process.pid}-${Date.now()}`);
     const stagedAsar = path.join(stageDir, 'app.asar');
     const stagedUnpacked = `${stagedAsar}.unpacked`;
     let usedLink = false;
@@ -991,13 +1101,13 @@ function atomicReplaceFile(srcPath, dstPath) {
     const stagePath = `${dstPath}.staging.${process.pid}.${Date.now()}`;
     fs.copyFileSync(srcPath, stagePath);
     let lastErr = null;
-    for (let attempt = 0; attempt < 6; attempt++) {
+    for (let attempt = 0; attempt < 14; attempt++) {
         try {
             fs.renameSync(stagePath, dstPath);
             return;
         } catch (err) {
             lastErr = err;
-            if ((err && (err.code === 'EBUSY' || err.code === 'EPERM')) && attempt < 5) {
+            if ((err && (err.code === 'EBUSY' || err.code === 'EPERM' || err.code === 'EACCES')) && attempt < 13) {
                 const waitUntil = Date.now() + 250;
                 while (Date.now() < waitUntil) { /* brief sync settle for Windows handle release */ }
                 continue;
@@ -1539,6 +1649,9 @@ function runUnpatch(paths) {
     }
     atomicReplaceFile(paths.bakPath, paths.asarPath);
     console.log(`[patcher] Restored clean factory backup -> ${paths.asarPath} (v${bakVer || 'unknown'})`);
+    if (isMac) {
+        resignMacAppPreserveEntitlements(paths.appBundle);
+    }
     const shRes = syncWindowsShortcuts('restore', paths.appBundle);
     if (shRes.updated.length > 0) {
         console.log(`[patcher] Restored original Windows shortcuts (${shRes.updated.length}).`);
@@ -1578,7 +1691,7 @@ async function runPatch(paths, options = {}) {
     // Prefer extracting from clean matching backup to avoid cumulative patch drift
     const sourceAsar = (bakClean && (!curVer || !bakVer || bakVer === curVer)) ? paths.bakPath : paths.asarPath;
     const liveUnpackedDir = paths.asarPath + '.unpacked';
-    const tempDir = path.join(ROOT, `temp_asar_${process.pid}_${Date.now()}`);
+    const tempDir = path.join(os.tmpdir(), `antigravity-ru-asar-${process.pid}-${Date.now()}`);
 
     try {
         fs.mkdirSync(tempDir, { recursive: true });

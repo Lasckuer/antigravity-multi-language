@@ -157,7 +157,7 @@ const agyRuSearchState = {
 
 function isReverseSearchInput(el) {
     if (!el || el.nodeType !== 1 || el.tagName !== 'INPUT') return false;
-    if (el.closest && el.closest('#antigravity-ru-panel, #antigravity-ru-switcher-wrap, #antigravity-ru-collector, #antigravity-ru-secret-banner, #antigravity-ru-search-bar, .agy-ru-preview-stage')) {
+    if (el.closest && el.closest('#antigravity-ru-panel, #antigravity-ru-switcher-wrap, #antigravity-ru-collector, #antigravity-ru-secret-banner, #antigravity-ru-search-bar, .agy-ru-preview-card')) {
         return false;
     }
     const t = String(el.type || 'text').toLowerCase();
@@ -244,6 +244,7 @@ function buildRuSearchCss() {
 }
 
 function hideRuSearchBar() {
+    agyRuSearchState.activeInput = null;
     agyRuSearchState.activeResults = [];
     if (agyRuSearchState.barEl) {
         agyRuSearchState.barEl.hidden = true;
@@ -303,10 +304,12 @@ function renderRuSearchSuggestions(inputEl, results) {
         bar.appendChild(btn);
     }
 
+    const isRu = typeof isEnglishMode === 'function' ? !isEnglishMode() : true;
+    bar.setAttribute('aria-label', isRu ? 'Подсказки перевода запроса RU на EN' : 'RU-to-EN search query suggestions');
     const hint = document.createElement('span');
     hint.className = 'agy-rs-hint';
     hint.textContent = 'Tab';
-    hint.title = 'Нажмите Tab для подстановки первого варианта';
+    hint.title = isRu ? 'Нажмите Tab для подстановки первого варианта' : 'Press Tab to insert the first suggestion';
     bar.appendChild(hint);
 
     if (typeof inputEl.getBoundingClientRect === 'function') {
@@ -377,10 +380,11 @@ function syncRuSearchState(enabled) {
     style.textContent = buildRuSearchCss();
     (document.head || document.documentElement).appendChild(style);
 
+    const isRu = typeof isEnglishMode === 'function' ? !isEnglishMode() : true;
     const bar = document.createElement('div');
     bar.id = 'antigravity-ru-search-bar';
     bar.setAttribute('role', 'region');
-    bar.setAttribute('aria-label', 'Подсказки перевода запроса RU на EN');
+    bar.setAttribute('aria-label', isRu ? 'Подсказки перевода запроса RU на EN' : 'RU-to-EN search query suggestions');
     bar.setAttribute('data-agy-no-translate', '1');
     bar.hidden = true;
     bar.setAttribute('hidden', '');

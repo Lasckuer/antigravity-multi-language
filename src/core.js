@@ -47,10 +47,6 @@ function getActiveDictionary() {
     return typeof translationDictionary !== 'undefined' ? translationDictionary : null;
 }
 
-function translateDynamicGeneric() {
-    return null;
-}
-
 if (typeof window !== 'undefined') {
     window.__antigravity_get_lang = getSavedLanguage;
 }
@@ -105,7 +101,7 @@ function lookupDictValue(dict, lowerKey) {
 const regexTranslationCache = new Map();
 
 function matchRegexTranslation(normalized) {
-    if (!normalized) return null;
+    if (!normalized || normalized.length > 600) return null;
     if (typeof isDevRussianKeptTerm === 'function' && isDevRussianKeptTerm(normalized.toLowerCase())) {
         return null;
     }

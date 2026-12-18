@@ -63,10 +63,17 @@ function fallbackCopy(text) {
 
 function updateCollectorBadge() {
     if (typeof document === 'undefined') return;
+    const isRu = typeof isEnglishMode === 'function' ? !isEnglishMode() : true;
     const counter = document.getElementById('antigravity-ru-collector-count');
     if (counter) {
-        counter.textContent = `Новых строк: ${collectedUntranslated.size}`;
+        counter.textContent = isRu ? `Новых строк: ${collectedUntranslated.size}` : `New strings: ${collectedUntranslated.size}`;
     }
+    const copyBtn = document.getElementById('antigravity-ru-collector-copy');
+    if (copyBtn) copyBtn.textContent = isRu ? 'Копировать JSON' : 'Copy JSON';
+    const clearBtn = document.getElementById('antigravity-ru-collector-clear');
+    if (clearBtn) clearBtn.textContent = isRu ? 'Сбросить' : 'Clear';
+    const closeBtn = document.getElementById('antigravity-ru-collector-close');
+    if (closeBtn) closeBtn.title = isRu ? 'Выключить сбор строк (Alt+Shift+U)' : 'Disable string collector (Alt+Shift+U)';
 }
 
 function removeCollectorBadge() {
@@ -126,27 +133,34 @@ function renderCollectorBadge() {
         return;
     }
 
+    const isRu = typeof isEnglishMode === 'function' ? !isEnglishMode() : true;
     const panel = document.createElement('div');
     panel.id = 'antigravity-ru-collector';
 
     const countSpan = document.createElement('span');
     countSpan.id = 'antigravity-ru-collector-count';
-    countSpan.textContent = `Новых строк: ${collectedUntranslated.size}`;
+    countSpan.textContent = isRu ? `Новых строк: ${collectedUntranslated.size}` : `New strings: ${collectedUntranslated.size}`;
 
     const copyBtn = document.createElement('button');
     copyBtn.type = 'button';
-    copyBtn.textContent = 'Копировать JSON';
+    copyBtn.id = 'antigravity-ru-collector-copy';
+    copyBtn.textContent = isRu ? 'Копировать JSON' : 'Copy JSON';
     copyBtn.addEventListener('click', () => {
         const json = buildCollectedJson();
+        const ruNow = typeof isEnglishMode === 'function' ? !isEnglishMode() : true;
         copyTextToClipboard(json).then((ok) => {
-            copyBtn.textContent = ok ? 'Скопировано!' : 'Ошибка копирования';
-            setTimeout(() => { copyBtn.textContent = 'Копировать JSON'; }, 1400);
+            copyBtn.textContent = ok ? (ruNow ? 'Скопировано!' : 'Copied!') : (ruNow ? 'Ошибка копирования' : 'Copy failed');
+            setTimeout(() => {
+                const ruLater = typeof isEnglishMode === 'function' ? !isEnglishMode() : true;
+                copyBtn.textContent = ruLater ? 'Копировать JSON' : 'Copy JSON';
+            }, 1400);
         });
     });
 
     const clearBtn = document.createElement('button');
     clearBtn.type = 'button';
-    clearBtn.textContent = 'Сбросить';
+    clearBtn.id = 'antigravity-ru-collector-clear';
+    clearBtn.textContent = isRu ? 'Сбросить' : 'Clear';
     clearBtn.addEventListener('click', () => {
         collectedUntranslated.clear();
         updateCollectorBadge();
@@ -154,8 +168,9 @@ function renderCollectorBadge() {
 
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
+    closeBtn.id = 'antigravity-ru-collector-close';
     closeBtn.textContent = '✕';
-    closeBtn.title = 'Выключить сбор строк (Alt+Shift+U)';
+    closeBtn.title = isRu ? 'Выключить сбор строк (Alt+Shift+U)' : 'Disable string collector (Alt+Shift+U)';
     closeBtn.addEventListener('click', () => setCollectorEnabled(false));
 
     panel.appendChild(countSpan);

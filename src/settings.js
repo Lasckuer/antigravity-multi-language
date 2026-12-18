@@ -78,12 +78,136 @@ function sanitizeLocalFontName(raw) {
     return clean;
 }
 
+function decodeCssEscapes(str) {
+    if (typeof str !== 'string' || !str.includes('\\')) return str || '';
+    return str
+        .replace(/\\\r?\n/g, '')
+        .replace(/\\([0-9a-fA-F]{1,6})(?:\r\n|[ \t\r\n\f])?/g, (_, hex) => {
+            const cp = parseInt(hex, 16);
+            if (!Number.isFinite(cp) || cp <= 0 || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) return '\ufffd';
+            return String.fromCodePoint(cp);
+        })
+        .replace(/\\([^\r\n0-9a-fA-F])/g, '$1');
+}
+
+function findCssBalancedEnd(str, startIdx, openChar, closeChar) {
+    let depth = 1;
+    let quote = '';
+    for (let i = startIdx; i < str.length; i++) {
+        const ch = str[i];
+        if (ch === '\\') {
+            i++;
+            continue;
+        }
+        if (quote) {
+            if (ch === quote) quote = '';
+            continue;
+        }
+        if (ch === '"' || ch === "'") {
+            quote = ch;
+        } else if (ch === openChar) {
+            depth++;
+        } else if (ch === closeChar) {
+            depth--;
+            if (depth === 0) return i;
+        }
+    }
+    return str.length;
+}
+
+function findCssAtRuleEnd(str, startIdx) {
+    let parenDepth = 0;
+    let quote = '';
+    for (let i = startIdx; i < str.length; i++) {
+        const ch = str[i];
+        if (ch === '\\') {
+            i++;
+            continue;
+        }
+        if (quote) {
+            if (ch === quote) quote = '';
+            continue;
+        }
+        if (ch === '"' || ch === "'") {
+            quote = ch;
+        } else if (ch === '(') {
+            parenDepth++;
+        } else if (ch === ')') {
+            if (parenDepth > 0) parenDepth--;
+        } else if (parenDepth === 0 && ch === ';') {
+            return i + 1;
+        } else if (parenDepth === 0 && ch === '{') {
+            const blockEnd = findCssBalancedEnd(str, i + 1, '{', '}');
+            return Math.min(str.length, blockEnd + 1);
+        }
+    }
+    return str.length;
+}
+
+const AGY_SAFE_CSS_DATA_URI_RE = /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
+const AGY_CSS_AT_RULE_RE = /(?:@|\\0*40(?:\r\n|[ \t\r\n\f])?|\\@)((?:\\[0-9a-fA-F]{1,6}(?:\r\n|[ \t\r\n\f])?|\\[^\r\n]|[A-Za-z0-9_-])+)/g;
+const AGY_CSS_FUNC_RE = /((?:\\[0-9a-fA-F]{1,6}(?:\r\n|[ \t\r\n\f])?|\\[^\r\n]|[A-Za-z0-9_-])+)\s*\(/g;
+
 function sanitizeCustomCss(raw) {
     if (typeof raw !== 'string') return '';
-    let css = raw.replace(/\r\n/g, '\n').slice(0, 16384);
-    css = css.replace(/<\/style/gi, '/* blocked */');
-    css = css.replace(/@import\s+(?:url\s*\([^)]*\)|['"][^'"]*['"])\s*;?/gi, '/* blocked external @import */');
-    css = css.replace(/url\s*\(\s*['"]?\s*(?:https?:|file:|\/\/)[^)]*\)/gi, 'url(about:invalid)');
+    let css = raw.replace(/\r\n/g, '\n').replace(/\0/g, '').slice(0, 16384);
+    // Strip all CSS comments (including unclosed trailing comments) so tokens cannot be split via /**/
+    css = css.replace(/\/\*[\s\S]*?(?:\*\/|$)/g, '');
+    css = css.replace(/<\s*\/?\s*style[^>]*>?/gi, '');
+
+    // Pass 1: Block @import / @charset / @namespace (including hex-escaped forms like @\69mport)
+    let out = '';
+    let cursor = 0;
+    AGY_CSS_AT_RULE_RE.lastIndex = 0;
+    let m;
+    while ((m = AGY_CSS_AT_RULE_RE.exec(css)) !== null) {
+        if (m.index < cursor) continue;
+        const atName = decodeCssEscapes(m[1]).toLowerCase();
+        if (atName === 'import' || atName === 'charset' || atName === 'namespace') {
+            out += css.slice(cursor, m.index);
+            cursor = findCssAtRuleEnd(css, m.index + m[0].length);
+            AGY_CSS_AT_RULE_RE.lastIndex = cursor;
+        }
+    }
+    out += css.slice(cursor);
+    css = out;
+
+    // Pass 2: Neutralize image-set() / -webkit-image-set() / expression() / src() and allowlist url()
+    out = '';
+    cursor = 0;
+    AGY_CSS_FUNC_RE.lastIndex = 0;
+    while ((m = AGY_CSS_FUNC_RE.exec(css)) !== null) {
+        if (m.index < cursor) continue;
+        const fnName = decodeCssEscapes(m[1]).trim().toLowerCase();
+        if (fnName === 'image-set' || fnName === '-webkit-image-set' || fnName === 'expression' || fnName === 'src') {
+            const openEnd = m.index + m[0].length;
+            const closeIdx = findCssBalancedEnd(css, openEnd, '(', ')');
+            out += css.slice(cursor, m.index) + 'none';
+            cursor = Math.min(css.length, closeIdx + 1);
+            AGY_CSS_FUNC_RE.lastIndex = cursor;
+        } else if (fnName === 'url') {
+            const openEnd = m.index + m[0].length;
+            const closeIdx = findCssBalancedEnd(css, openEnd, '(', ')');
+            let inner = css.slice(openEnd, closeIdx).trim();
+            if ((inner.startsWith('"') && inner.endsWith('"')) || (inner.startsWith("'") && inner.endsWith("'"))) {
+                inner = inner.slice(1, -1);
+            }
+            const decodedUri = decodeCssEscapes(inner).replace(/\s+/g, '');
+            if (AGY_SAFE_CSS_DATA_URI_RE.test(decodedUri)) {
+                out += css.slice(cursor, Math.min(css.length, closeIdx + 1));
+            } else {
+                out += css.slice(cursor, m.index) + 'url(about:invalid)';
+            }
+            cursor = Math.min(css.length, closeIdx + 1);
+            AGY_CSS_FUNC_RE.lastIndex = cursor;
+        }
+    }
+    out += css.slice(cursor);
+    css = out;
+
+    // Pass 3: Block legacy binding/behavior properties and any residual style-tag breakout
+    css = css.replace(/(?:^|[;\s{}])(?:-moz-binding|behavior)\s*:[^;{}]*/gi, '');
+    css = css.replace(/<\s*\/?\s*style[^>]*>?/gi, '');
     return css.trim();
 }
 
@@ -136,6 +260,8 @@ function readPersistentKey(key) {
     return null;
 }
 
+const AGY_COOKIE_MIRROR_KEYS = new Set(['antigravity_ru_lang', AGY_SETTINGS_STORAGE_KEY]);
+
 function writePersistentKey(key, value) {
     const strVal = String(value);
     try {
@@ -144,7 +270,9 @@ function writePersistentKey(key, value) {
         }
     } catch {}
 
-    writeCookieValue(key, strVal);
+    if (AGY_COOKIE_MIRROR_KEYS.has(key) && strVal.length <= 3500) {
+        writeCookieValue(key, strVal);
+    }
 
     try {
         if (typeof localStorage !== 'undefined') {
@@ -331,10 +459,11 @@ function exportAgySettingsJson() {
 }
 
 function importAgySettingsJson(rawText) {
+    const isRu = typeof getSavedLanguage === 'function' ? getSavedLanguage() !== 'en' : true;
     try {
         const parsed = typeof rawText === 'string' ? JSON.parse(rawText) : rawText;
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-            return { ok: false, error: 'Некорректный JSON настроек' };
+            return { ok: false, error: isRu ? 'Некорректный JSON настроек' : 'Invalid settings JSON' };
         }
         const cfgObj = parsed.settings && typeof parsed.settings === 'object' && !Array.isArray(parsed.settings)
             ? parsed.settings
@@ -345,7 +474,7 @@ function importAgySettingsJson(rawText) {
         }
         return { ok: true, settings: nextSettings };
     } catch (e) {
-        return { ok: false, error: (e && e.message) || 'Ошибка разбора JSON' };
+        return { ok: false, error: (e && e.message) || (isRu ? 'Ошибка разбора JSON' : 'JSON parse error') };
     }
 }
 
@@ -440,15 +569,16 @@ function encodeStyleCode(settingsOverride, includeCss = true) {
 }
 
 function applyStyleCode(rawCode) {
+    const isRu = typeof getSavedLanguage === 'function' ? getSavedLanguage() !== 'en' : true;
     try {
         const trimmed = String(rawCode || '').trim();
         if (!trimmed.startsWith(AGY_STYLE_CODE_PREFIX)) {
-            return { ok: false, error: 'Код стиля должен начинаться с AGY-STYLE:' };
+            return { ok: false, error: isRu ? 'Код стиля должен начинаться с AGY-STYLE:' : 'Style code must start with AGY-STYLE:' };
         }
         const jsonStr = agyBase64UrlDecode(trimmed.slice(AGY_STYLE_CODE_PREFIX.length));
         const parsed = JSON.parse(jsonStr);
         if (!parsed || typeof parsed !== 'object' || typeof parsed.s !== 'object' || Array.isArray(parsed.s)) {
-            return { ok: false, error: 'Некорректный формат кода стиля' };
+            return { ok: false, error: isRu ? 'Некорректный формат кода стиля' : 'Invalid style code format' };
         }
         const patch = {};
         for (let i = 0; i < AGY_STYLE_CODE_KEYS.length; i++) {
@@ -463,7 +593,7 @@ function applyStyleCode(rawCode) {
         }
         return { ok: true, settings: next, hasCustomCss };
     } catch (e) {
-        return { ok: false, error: (e && e.message) || 'Ошибка декодирования кода стиля' };
+        return { ok: false, error: (e && e.message) || (isRu ? 'Ошибка декодирования кода стиля' : 'Failed to decode style code') };
     }
 }
 

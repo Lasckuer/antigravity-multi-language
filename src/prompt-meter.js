@@ -278,7 +278,14 @@ function positionTokenMeter() {
     const badge = agyTokenMeterState.badgeEl;
     if (!badge || !agyTokenMeterState.enabled) return;
     const input = agyTokenMeterState.activeInput;
-    if (!input || input.isConnected === false || !agyTokenMeterState.lastStats || agyTokenMeterState.lastStats.chars === 0) {
+    if (!input || input.isConnected === false) {
+        agyTokenMeterState.activeInput = null;
+        agyTokenMeterState.lastStats = null;
+        agyTokenMeterState.lastNoise = null;
+        badge.setAttribute('data-visible', '0');
+        return;
+    }
+    if (!agyTokenMeterState.lastStats || agyTokenMeterState.lastStats.chars === 0) {
         badge.setAttribute('data-visible', '0');
         return;
     }

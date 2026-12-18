@@ -87,7 +87,7 @@ function buildCodePreviewCss() {
 .agy-ru-preview-trigger {
     position: absolute;
     top: 6px;
-    right: 8px;
+    right: 72px;
     z-index: 4;
     border: 1px solid rgba(var(--agy-accent-rgb, 138, 180, 248), 0.42);
     background: rgba(16, 20, 30, 0.86);
@@ -103,6 +103,7 @@ function buildCodePreviewCss() {
 }
 pre[data-agy-ru-code-foldable="1"] > .agy-ru-preview-trigger {
     top: 34px;
+    right: 8px;
 }
 .agy-ru-preview-trigger:hover,
 .agy-ru-preview-trigger[aria-expanded="true"] {
@@ -191,6 +192,8 @@ pre[data-agy-ru-code-foldable="1"] > .agy-ru-preview-trigger {
 [data-agy-color-scheme="light"] .agy-ru-jt-str { color: #15803d; }
 [data-agy-color-scheme="light"] .agy-ru-jt-num { color: #b45309; }
 [data-agy-color-scheme="light"] .agy-ru-jt-bool { color: #be185d; }
+[data-agy-color-scheme="light"] .agy-ru-preview-head { border-bottom-color: rgba(15, 23, 42, 0.10); }
+[data-agy-color-scheme="light"] .agy-ru-preview-btn { border-color: rgba(15, 23, 42, 0.16); background: rgba(15, 23, 42, 0.05); }
 .agy-ru-preview-table-wrap {
     max-height: 300px;
     overflow: auto;
@@ -395,6 +398,33 @@ function renderCsvTable(matrix) {
     return wrap;
 }
 
+function extractPreviewCodeText(el) {
+    if (!el) return '';
+    const kids = el.childNodes;
+    if (!kids || !kids.length) return String(el.textContent || '');
+    const out = [];
+    const walk = (n) => {
+        if (!n) return;
+        if (n.nodeType === 3) {
+            out.push(n.nodeValue || '');
+            return;
+        }
+        if (n.nodeType !== 1) return;
+        const cls = String(n.className || '');
+        if (cls.includes('agy-ru-preview-trigger') || cls.includes('agy-ru-code-fold-bar') || cls.includes('agy-ru-shield-bar')) {
+            return;
+        }
+        const sub = n.childNodes || [];
+        if (!sub.length && typeof n.textContent === 'string') {
+            out.push(n.textContent);
+            return;
+        }
+        for (let i = 0; i < sub.length; i++) walk(sub[i]);
+    };
+    walk(el);
+    return out.join('');
+}
+
 function toggleCodeBlockPreview(preEl, kind, btnEl) {
     if (!preEl || !preEl.parentElement) return null;
     const existing = preEl.nextElementSibling && preEl.nextElementSibling.className === 'agy-ru-preview-card'
@@ -407,7 +437,7 @@ function toggleCodeBlockPreview(preEl, kind, btnEl) {
     }
 
     const codeEl = (preEl.querySelector && preEl.querySelector('code')) || preEl;
-    const rawCode = String(codeEl.textContent || '').trim();
+    const rawCode = extractPreviewCodeText(codeEl).trim();
     const isRu = typeof isEnglishMode === 'function' ? !isEnglishMode() : true;
 
     const isLightTheme = typeof document !== 'undefined' && document.documentElement &&
@@ -513,16 +543,26 @@ function scanPreviewableCodeBlocks() {
             continue;
         }
         const codeEl = (pre.querySelector && pre.querySelector('code')) || pre;
-        const kind = detectPreviewableKind(codeEl.textContent || '', codeEl.className || pre.className || '');
-        if (!kind) continue;
-
+        const rawCodeText = extractPreviewCodeText(codeEl);
+        const kind = detectPreviewableKind(rawCodeText, codeEl.className || pre.className || '');
         const existingBtn = pre.querySelector && pre.querySelector('.agy-ru-preview-trigger');
+        if (!kind) {
+            if (existingBtn && typeof existingBtn.remove === 'function') existingBtn.remove();
+            if (pre.nextElementSibling && pre.nextElementSibling.className === 'agy-ru-preview-card' && typeof pre.nextElementSibling.remove === 'function') {
+                pre.nextElementSibling.remove();
+            }
+            if (pre.hasAttribute && pre.hasAttribute('data-agy-ru-previewable')) {
+                pre.removeAttribute('data-agy-ru-previewable');
+            }
+            continue;
+        }
+
+        pre.setAttribute('data-agy-ru-previewable', kind);
         if (existingBtn) {
             existingBtn.textContent = isRu ? `👁 Превью (${kind.toUpperCase()})` : `👁 Preview (${kind.toUpperCase()})`;
             continue;
         }
 
-        pre.setAttribute('data-agy-ru-previewable', kind);
         if (pre.style && !pre.style.position) pre.style.position = 'relative';
 
         const btn = document.createElement('button');
@@ -534,7 +574,8 @@ function scanPreviewableCodeBlocks() {
         btn.addEventListener('click', (ev) => {
             ev.preventDefault();
             ev.stopPropagation();
-            toggleCodeBlockPreview(pre, kind, btn);
+            const liveKind = (pre.getAttribute && pre.getAttribute('data-agy-ru-previewable')) || kind;
+            toggleCodeBlockPreview(pre, liveKind, btn);
         });
         pre.appendChild(btn);
     }

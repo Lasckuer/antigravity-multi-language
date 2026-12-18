@@ -17,6 +17,9 @@ const agyChipsState = {
     activeTab: 'snippets', // 'snippets' | 'scratchpad'
     snippets: [],
     scratchpad: '',
+    scratchpadSaveTimer: 0,
+    cachedComposer: null,
+    cachedCard: null,
     barEl: null,
     popEl: null,
     posTimer: 0,
@@ -57,9 +60,32 @@ function loadScratchpadText() {
     return agyChipsState.scratchpad;
 }
 
-function setScratchpadText(text, persist = true) {
+function flushScratchpadPersist() {
+    if (agyChipsState.scratchpadSaveTimer) {
+        clearTimeout(agyChipsState.scratchpadSaveTimer);
+        agyChipsState.scratchpadSaveTimer = 0;
+    }
+    if (typeof writePersistentKey === 'function') {
+        writePersistentKey(AGY_SCRATCHPAD_STORAGE_KEY, agyChipsState.scratchpad);
+    }
+}
+
+function setScratchpadText(text, persist = true, debounceMs = 0) {
     agyChipsState.scratchpad = String(text || '').slice(0, 12000);
-    if (persist && typeof writePersistentKey === 'function') {
+    if (!persist || typeof writePersistentKey !== 'function') return agyChipsState.scratchpad;
+    if (agyChipsState.scratchpadSaveTimer) {
+        clearTimeout(agyChipsState.scratchpadSaveTimer);
+        agyChipsState.scratchpadSaveTimer = 0;
+    }
+    if (debounceMs > 0 && typeof setTimeout === 'function') {
+        agyChipsState.scratchpadSaveTimer = setTimeout(() => {
+            agyChipsState.scratchpadSaveTimer = 0;
+            writePersistentKey(AGY_SCRATCHPAD_STORAGE_KEY, agyChipsState.scratchpad);
+        }, debounceMs);
+        if (agyChipsState.scratchpadSaveTimer && typeof agyChipsState.scratchpadSaveTimer.unref === 'function') {
+            agyChipsState.scratchpadSaveTimer.unref();
+        }
+    } else {
         writePersistentKey(AGY_SCRATCHPAD_STORAGE_KEY, agyChipsState.scratchpad);
     }
     return agyChipsState.scratchpad;
@@ -371,22 +397,31 @@ function buildQuickChipsCss() {
 function positionQuickChipsBar() {
     const bar = agyChipsState.barEl;
     if (!bar || !agyChipsState.enabled) return;
-    const composer = findVisibleChatComposer();
+    let composer = agyChipsState.cachedComposer;
+    let card = agyChipsState.cachedCard;
+    if (!composer || composer.isConnected === false || !card || card.isConnected === false) {
+        composer = findVisibleChatComposer();
+        agyChipsState.cachedComposer = composer || null;
+        card = composer ? (typeof resolveComposerCard === 'function' ? resolveComposerCard(composer) : composer) : null;
+        agyChipsState.cachedCard = card || null;
+    }
     if (!composer) {
         bar.hidden = true;
         bar.setAttribute('hidden', '');
         return;
     }
-    const card = typeof resolveComposerCard === 'function' ? resolveComposerCard(composer) : composer;
     if (card && typeof card.getBoundingClientRect === 'function') {
         const rect = card.getBoundingClientRect();
         if (rect.width < 160 || rect.height < 24 || rect.top < 44 || rect.top > (window.innerHeight || 1000)) {
+            agyChipsState.cachedComposer = null;
+            agyChipsState.cachedCard = null;
             bar.hidden = true;
             bar.setAttribute('hidden', '');
             return;
         }
         bar.style.left = `${Math.max(12, Math.round(rect.left))}px`;
         bar.style.top = `${Math.max(8, Math.round(rect.top - 34))}px`;
+        bar.style.maxWidth = `${Math.max(180, Math.round(rect.width - 175))}px`;
     }
     bar.hidden = false;
     bar.removeAttribute('hidden');
@@ -445,6 +480,7 @@ function renderQuickChipsBar() {
 }
 
 function closeQuickChipsPopover() {
+    if (agyChipsState.scratchpadSaveTimer) flushScratchpadPersist();
     agyChipsState.popOpen = false;
     if (agyChipsState.popEl) {
         agyChipsState.popEl.hidden = true;
@@ -506,7 +542,7 @@ function renderQuickChipsPopover() {
         ta.rows = 7;
         ta.value = agyChipsState.scratchpad;
         ta.placeholder = isRu ? 'Локальный черновик (сохраняется автоматически)…' : 'Local scratchpad (auto-saved)…';
-        ta.addEventListener('input', () => setScratchpadText(ta.value, true));
+        ta.addEventListener('input', () => setScratchpadText(ta.value, true, 250));
         pop.appendChild(ta);
 
         const acts = document.createElement('div');
@@ -619,10 +655,16 @@ function toggleQuickChipsPopover() {
 }
 
 function syncQuickChipsState(enabled) {
+    let isTop = true;
+    try { isTop = typeof window !== 'undefined' && window.self === window.top; } catch { isTop = false; }
+    if (!isTop) return;
+
     agyChipsState.enabled = Boolean(enabled);
     if (typeof document === 'undefined' || !document.body) return;
 
     if (!agyChipsState.enabled) {
+        agyChipsState.cachedComposer = null;
+        agyChipsState.cachedCard = null;
         if (agyChipsState.posTimer) {
             clearInterval(agyChipsState.posTimer);
             agyChipsState.posTimer = 0;
@@ -683,6 +725,17 @@ function syncQuickChipsState(enabled) {
             closeQuickChipsPopover();
         }, true);
         window.addEventListener('resize', positionQuickChipsBar, { passive: true });
+        document.addEventListener('focusin', (ev) => {
+            if (!agyChipsState.enabled) return;
+            const t = ev && ev.target;
+            if (t && t.nodeType === 1 && (t.tagName === 'TEXTAREA' || t.isContentEditable || (t.getAttribute && t.getAttribute('contenteditable') === 'true'))) {
+                if (t !== agyChipsState.cachedComposer) {
+                    agyChipsState.cachedComposer = null;
+                    agyChipsState.cachedCard = null;
+                    positionQuickChipsBar();
+                }
+            }
+        }, true);
     }
 
     renderQuickChipsBar();

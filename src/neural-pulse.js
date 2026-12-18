@@ -879,8 +879,10 @@ function syncNeuralPulseState(enabled) {
             if (!ev || !ev.data || ev.data.type !== 'ANTIGRAVITY_RU_PULSE_SIGNAL') return;
             if (!agyPulseState.enabled || agyPulseState.manualOverride) return;
             const st = ev.data.state;
-            if (AGY_PULSE_THEMES[st]) {
-                setNeuralPulseState(st, { tokPerSec: Number(ev.data.tokPerSec) || 0 });
+            if (typeof st === 'string' && Object.prototype.hasOwnProperty.call(AGY_PULSE_THEMES, st)) {
+                const rawTps = Number(ev.data.tokPerSec);
+                const safeTps = Number.isFinite(rawTps) && rawTps >= 0 && rawTps <= 10000 ? rawTps : 0;
+                setNeuralPulseState(st, { tokPerSec: safeTps });
             }
         };
         if (typeof window !== 'undefined') {

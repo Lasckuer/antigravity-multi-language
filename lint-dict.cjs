@@ -21,24 +21,31 @@ const REGEX_PATH = path.join(ROOT, 'src', 'regex-rules.js');
 const ENTRY_RE = /^(\s*)"((?:[^"\\]|\\.)+)"\s*:\s*"((?:[^"\\]|\\.)*)"\s*(,?)\s*$/;
 const PATTERN_RE = /^\s*pattern:\s*(\/.+\/[gimsuy]*)\s*,?\s*$/;
 
+function normalizeDictKey(str) {
+    return String(str || '').replace(/[\s\u00a0\u2007\u202f\r\n\t]+/g, ' ').trim().toLowerCase();
+}
+
 function parseDictEntries(filePath) {
     const lines = fs.readFileSync(filePath, 'utf8').replace(/\r\n/g, '\n').split('\n');
     const seen = new Map();
     const dupes = [];
     const emptyVals = [];
+    const unnormalized = [];
     for (let i = 0; i < lines.length; i++) {
         const m = lines[i].match(ENTRY_RE);
         if (!m) continue;
         const key = JSON.parse('"' + m[2] + '"');
         const val = JSON.parse('"' + m[3] + '"');
+        const normKey = normalizeDictKey(key);
         if (val.length === 0) emptyVals.push({ line: i + 1, key });
+        if (key !== normKey) unnormalized.push({ line: i + 1, key, normKey, lineIdx: i });
         if (seen.has(key)) {
             dupes.push({ key, firstLine: seen.get(key) + 1, dupLine: i + 1, lineIdx: i });
         } else {
             seen.set(key, i);
         }
     }
-    return { lines, seen, dupes, emptyVals };
+    return { lines, seen, dupes, emptyVals, unnormalized };
 }
 
 function findRegexDuplicates(filePath) {
@@ -146,6 +153,8 @@ function run(fixMode = false) {
     if (overlaps.length > 0) errors.push(`dict-ui.js & dict-plugins.js share ${overlaps.length} overlapping key(s)`);
     if (ui.emptyVals.length > 0) errors.push(`src/dict-ui.js has ${ui.emptyVals.length} empty value(s)`);
     if (pl.emptyVals.length > 0) errors.push(`src/dict-plugins.js has ${pl.emptyVals.length} empty value(s)`);
+    if (ui.unnormalized.length > 0) errors.push(`src/dict-ui.js has ${ui.unnormalized.length} unnormalized key(s) (e.g. line ${ui.unnormalized[0].line})`);
+    if (pl.unnormalized.length > 0) errors.push(`src/dict-plugins.js has ${pl.unnormalized.length} unnormalized key(s) (e.g. line ${pl.unnormalized[0].line})`);
     if (rx.dupes.length > 0) errors.push(`src/regex-rules.js has ${rx.dupes.length} duplicate pattern(s)`);
 
     if (errors.length > 0) {

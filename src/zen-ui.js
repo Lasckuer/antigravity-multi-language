@@ -41,6 +41,7 @@ function markChatWidthAncestors(enabled) {
     const getCS = typeof window !== 'undefined' && typeof window.getComputedStyle === 'function'
         ? window.getComputedStyle.bind(window)
         : null;
+    const toMark = new Set();
 
     for (let i = 0; i < anchors.length; i++) {
         const anchor = anchors[i];
@@ -55,6 +56,11 @@ function markChatWidthAncestors(enabled) {
             if (tag === 'ASIDE' || tag === 'NAV' || tag === 'HEADER') break;
             const role = el.getAttribute && el.getAttribute('role');
             if (role === 'dialog' || role === 'menu' || role === 'listbox' || role === 'navigation') break;
+
+            if (el.getAttribute && el.getAttribute('data-agy-ru-wide') === '1') {
+                el = el.parentElement;
+                continue;
+            }
 
             let isConstrainedColumn = false;
             const cls = typeof el.className === 'string' ? el.className : '';
@@ -73,11 +79,13 @@ function markChatWidthAncestors(enabled) {
             }
 
             if (isConstrainedColumn) {
-                el.setAttribute('data-agy-ru-wide', '1');
+                toMark.add(el);
             }
             el = el.parentElement;
         }
     }
+
+    toMark.forEach((node) => node.setAttribute('data-agy-ru-wide', '1'));
 }
 
 function clearUpgradeBannerMarkers() {
@@ -96,10 +104,11 @@ function markUpgradeBanners(enabled) {
     }
 
     const clickables = document.querySelectorAll('button, a, [role="button"]');
+    const toHide = new Set();
     for (let i = 0; i < clickables.length; i++) {
         const el = clickables[i];
         if (!el || el.nodeType !== 1) continue;
-        if (el.closest && el.closest('#antigravity-ru-panel, #antigravity-ru-switcher-wrap, #antigravity-ru-collector, #antigravity-ru-secret-banner')) {
+        if (el.closest && el.closest('#antigravity-ru-panel, #antigravity-ru-switcher-wrap, #antigravity-ru-collector, #antigravity-ru-secret-banner, [data-agy-ru-upgrade-hidden="1"]')) {
             continue;
         }
 
@@ -133,8 +142,9 @@ function markUpgradeBanners(enabled) {
             parent = parent.parentElement;
         }
 
-        target.setAttribute('data-agy-ru-upgrade-hidden', '1');
+        toHide.add(target);
     }
+    toHide.forEach((node) => node.setAttribute('data-agy-ru-upgrade-hidden', '1'));
 }
 
 function clearCodeFoldingControls() {

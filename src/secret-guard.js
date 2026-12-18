@@ -4,7 +4,7 @@ const SECRET_PATTERNS = [
     {
         id: 'private_key',
         label: 'Private Key',
-        re: /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----[\s\S]*?(?:-----END (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----|$)/g
+        re: /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----(?:[\s\S]{0,8192}?-----END (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----|(?:[ \t]*\r?\n[A-Za-z0-9+/=:-]{4,})*)/g
     },
     {
         id: 'google_api_key',
@@ -50,7 +50,7 @@ const SECRET_PATTERNS = [
     {
         id: 'bearer_token',
         label: 'Bearer Token',
-        re: /\b(Bearer\s+)(?!\[REDACTED)[A-Za-z0-9\-._~+/]{24,}=*\b/g,
+        re: /\b(Bearer\s+)(?!\[REDACTED)[A-Za-z0-9\-._~+/]{24,}=*(?=$|[\s"'`<>,;)\]])/g,
         replace: '$1[REDACTED:BEARER_TOKEN]'
     }
 ];
@@ -97,7 +97,7 @@ let secretGuardScanTimer = null;
 function isChatComposerTarget(el) {
     if (!el || el.nodeType !== 1) return false;
     if (el.tagName === 'INPUT') return false;
-    if (el.closest && el.closest('#antigravity-ru-switcher-wrap, #antigravity-ru-panel, #antigravity-ru-collector, #antigravity-ru-secret-banner, #antigravity-ru-pulse-hud, #antigravity-ru-token-meter, #antigravity-ru-privacy-pill, .monaco-editor, .xterm, .terminal-container, .quick-input-box, [role="dialog"], [role="search"], [role="combobox"]')) {
+    if (el.closest && el.closest('#antigravity-ru-switcher-wrap, #antigravity-ru-panel, #antigravity-ru-collector, #antigravity-ru-secret-banner, #antigravity-ru-pulse-edge, #antigravity-ru-token-meter, #antigravity-ru-privacy-pill, .monaco-editor, .xterm, .terminal-container, .quick-input-box, [role="dialog"], [role="search"], [role="combobox"]')) {
         return false;
     }
     const role = (el.getAttribute && el.getAttribute('role')) || '';
@@ -158,6 +158,7 @@ function writeEditableText(el, nextText) {
 }
 
 function hideSecretBanner() {
+    secretGuardActiveInput = null;
     if (typeof document === 'undefined') return;
     const banner = document.getElementById('antigravity-ru-secret-banner');
     if (banner) banner.remove();
@@ -168,8 +169,6 @@ function showSecretBanner(findings, targetEl) {
     let isTopFrame = true;
     try { isTopFrame = window.self === window.top; } catch { isTopFrame = false; }
     if (!isTopFrame) return;
-
-    secretGuardActiveInput = targetEl;
 
     if (!document.getElementById('antigravity-ru-secret-style')) {
         const style = document.createElement('style');
@@ -232,6 +231,7 @@ function showSecretBanner(findings, targetEl) {
     }
 
     hideSecretBanner();
+    secretGuardActiveInput = targetEl;
 
     const isRu = typeof isEnglishMode === 'function' ? !isEnglishMode() : true;
     const banner = document.createElement('div');

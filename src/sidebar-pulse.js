@@ -243,6 +243,11 @@ function syncSidebarPulseState(enabled) {
                 scanSidebarPulseDom();
             }, { passive: true });
         }
+        document.addEventListener('visibilitychange', () => {
+            if (agySidebarPulseState.enabled && !document.hidden) {
+                scanSidebarPulseDom();
+            }
+        });
         document.addEventListener('click', (ev) => {
             if (!agySidebarPulseState.enabled) return;
             const t = ev && ev.target;
@@ -258,9 +263,12 @@ function syncSidebarPulseState(enabled) {
 
     scanSidebarPulseDom();
     agySidebarPulseState.timer = setInterval(() => {
-        if (!agySidebarPulseState.enabled) return;
+        if (!agySidebarPulseState.enabled || (typeof document !== 'undefined' && document.hidden)) return;
         scanSidebarPulseDom();
     }, 1400);
+    if (agySidebarPulseState.timer && typeof agySidebarPulseState.timer.unref === 'function') {
+        agySidebarPulseState.timer.unref();
+    }
 }
 
 function mountSidebarPulse() {

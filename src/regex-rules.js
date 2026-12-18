@@ -47,14 +47,14 @@ const regexTranslations = [
         pattern: /^(\d+)\s+messages?\s+from\s+board\s*\((.+)\)$/i,
         replace: (match) => {
             const c = parseInt(match[1], 10);
-            return `${c} ${pluralizeRuCount(c, 'сообщение', 'сообщения', 'сообщений')} с доски (${match[2]})`;
+            return `${c} ${pluralizeRu(c, 'сообщение', 'сообщения', 'сообщений')} с доски (${match[2]})`;
         }
     },
     {
         pattern: /^board\s*\((\d+)\s+messages?\)$/i,
         replace: (match) => {
             const c = parseInt(match[1], 10);
-            return `доска (${c} ${pluralizeRuCount(c, 'сообщение', 'сообщения', 'сообщений')})`;
+            return `доска (${c} ${pluralizeRu(c, 'сообщение', 'сообщения', 'сообщений')})`;
         }
     },
     {
@@ -90,11 +90,11 @@ const regexTranslations = [
         replace: (match) => {
             const count = parseInt(match[1], 10);
             if (match[2]) {
-                const adj = pluralizeRuCount(count, 'закреплённый', 'закреплённых', 'закреплённых');
-                const noun = pluralizeRuCount(count, 'диалог', 'диалога', 'диалогов');
+                const adj = pluralizeRu(count, 'закреплённый', 'закреплённых', 'закреплённых');
+                const noun = pluralizeRu(count, 'диалог', 'диалога', 'диалогов');
                 return `${count} ${adj} ${noun}`;
             }
-            return `${count} ${pluralizeRuCount(count, 'закреплённый', 'закреплённых', 'закреплённых')}`;
+            return `${count} ${pluralizeRu(count, 'закреплённый', 'закреплённых', 'закреплённых')}`;
         }
     },
     {
@@ -4283,19 +4283,6 @@ const regexTranslations = [
         replace: (match) => (/commands/i.test(match[0]) ? "Фоновые команды" : "Фоновая команда") + (match[1] ? (" " + match[1]) : "")
     },
     {
-        // "30s timer" / "45s timer" / "1m timer" / "1m 30s timer"
-        pattern: /^((?:\d+(?:\.\d+)?\s*(?:s|sec|secs|second|seconds|m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days)\s*)+)timer(\s*([>˅^v\u02c5\u2304\u25bc\u25be\u2228\ufe40›»]))?$/i,
-        replace: (match) => {
-            const rawDur = match[1].trim().replace(/(\d+(?:\.\d+)?)\s*(s|sec|secs|second|seconds|m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days)/gi, (m, c, u) => {
-                const first = u.toLowerCase()[0];
-                const map = { s: 'сек', m: 'мин', h: 'ч', d: 'дн' };
-                return `${c} ${map[first] || u}`;
-            });
-            const arrow = match[2] ? (' ' + match[2].trim()) : '';
-            return `Таймер на ${rawDur}${arrow}`;
-        }
-    },
-    {
         // "View Split Diff" / "Просмотр Split Diff" / "View Inline Diff" / "Просмотр Inline Diff"
         pattern: /^(?:(?:View|Просмотр)\s+)?(Split|Inline|Unified)\s+Diff$/i,
         replace: (match) => /^split$/i.test(match[1]) ? "Раздельный режим сравнения" : "Встроенный режим сравнения"
@@ -7262,15 +7249,15 @@ const regexTranslations = [
     },
     {
         pattern: /^(\d+)\s+needs?\s+you$/i,
-        replace: (m) => `${m[1]} ${pluralizeRuCount(parseInt(m[1], 10), 'ждёт вас', 'ждут вас', 'ждут вас')}`
+        replace: (m) => `${m[1]} ${pluralizeRu(parseInt(m[1], 10), 'ждёт вас', 'ждут вас', 'ждут вас')}`
     },
     {
         pattern: /^(\d+)\s+threads?\s+open$/i,
-        replace: (m) => `${m[1]} ${pluralizeRuCount(parseInt(m[1], 10), 'активный тред', 'активных треда', 'активных тредов')}`
+        replace: (m) => `${m[1]} ${pluralizeRu(parseInt(m[1], 10), 'активный тред', 'активных треда', 'активных тредов')}`
     },
     {
         pattern: /^(\d+)\s+active$/i,
-        replace: (m) => `${m[1]} ${pluralizeRuCount(parseInt(m[1], 10), 'активен', 'активны', 'активно')}`
+        replace: (m) => `${m[1]} ${pluralizeRu(parseInt(m[1], 10), 'активен', 'активны', 'активно')}`
     },
     {
         pattern: /^Up\s+next\s*([·•])\s*(\d+)$/i,
@@ -7299,7 +7286,7 @@ const regexTranslations = [
         pattern: /^Remote\s*([·•])\s*(.+)$/i,
         replace: (m) => {
             let tail = m[2].trim()
-                .replace(/^(\d+)\s+machines?$/i, (_, c) => `${c} ${pluralizeRuCount(parseInt(c, 10), 'машина', 'машины', 'машин')}`)
+                .replace(/^(\d+)\s+machines?$/i, (_, c) => `${c} ${pluralizeRu(parseInt(c, 10), 'машина', 'машины', 'машин')}`)
                 .replace(/\breconnecting\b/gi, 'переподключение')
                 .replace(/\bconnecting\b/gi, 'подключение')
                 .replace(/\bunavailable\b/gi, 'недоступно');
@@ -7341,7 +7328,7 @@ const regexTranslations = [
         pattern: /^(\d+)\s+posts?$/i,
         replace: (m) => {
             const c = parseInt(m[1], 10);
-            return `${c} ${pluralizeRuCount(c, 'сообщение', 'сообщения', 'сообщений')}`;
+            return `${c} ${pluralizeRu(c, 'сообщение', 'сообщения', 'сообщений')}`;
         }
     },
 
@@ -7358,14 +7345,14 @@ const regexTranslations = [
         pattern: /^Show\s+(\d+)\s+earlier\s+steps?$/i,
         replace: (m) => {
             const c = parseInt(m[1], 10);
-            return `Показать ${c} ${pluralizeRuCount(c, 'предыдущий шаг', 'предыдущих шага', 'предыдущих шагов')}`;
+            return `Показать ${c} ${pluralizeRu(c, 'предыдущий шаг', 'предыдущих шага', 'предыдущих шагов')}`;
         }
     },
     {
         pattern: /^(\d+)\s+comments?$/i,
         replace: (m) => {
             const c = parseInt(m[1], 10);
-            return `${c} ${pluralizeRuCount(c, 'комментарий', 'комментария', 'комментариев')}`;
+            return `${c} ${pluralizeRu(c, 'комментарий', 'комментария', 'комментариев')}`;
         }
     },
     {
@@ -7722,7 +7709,7 @@ const regexTranslations = [
         pattern: /^(\d+)\s+Files?\s+With\s+Changes$/i,
         replace: (m) => {
             const c = parseInt(m[1], 10);
-            return `${c} ${pluralizeRuCount(c, 'файл', 'файла', 'файлов')} с изменениями`;
+            return `${c} ${pluralizeRu(c, 'файл', 'файла', 'файлов')} с изменениями`;
         }
     },
     {
@@ -7757,14 +7744,14 @@ const regexTranslations = [
         pattern: /^(\d+)\s+browser\s+steps?$/i,
         replace: (m) => {
             const c = parseInt(m[1], 10);
-            return `${c} ${pluralizeRuCount(c, 'шаг', 'шага', 'шагов')} в браузере`;
+            return `${c} ${pluralizeRu(c, 'шаг', 'шага', 'шагов')} в браузере`;
         }
     },
     {
         pattern: /^(\d+)\s+chunks?$/i,
         replace: (m) => {
             const c = parseInt(m[1], 10);
-            return `${c} ${pluralizeRuCount(c, 'фрагмент', 'фрагмента', 'фрагментов')}`;
+            return `${c} ${pluralizeRu(c, 'фрагмент', 'фрагмента', 'фрагментов')}`;
         }
     },
     {
@@ -7783,7 +7770,7 @@ const regexTranslations = [
         pattern: /^(\d+)\s+tools?$/i,
         replace: (m) => {
             const c = parseInt(m[1], 10);
-            return `${c} ${pluralizeRuCount(c, 'инструмент', 'инструмента', 'инструментов')}`;
+            return `${c} ${pluralizeRu(c, 'инструмент', 'инструмента', 'инструментов')}`;
         }
     },
     {
@@ -8455,7 +8442,7 @@ const regexTranslations = [
         pattern: /^(\d+)\s+rules?\s+exceeded\s+the\s+rules\s+budget\s+and\s+(?:was|were)\s+demoted\s+from\s+full\s+inline\s+content\s+to\s+a\s+file-path\s+pointer\.?$/i,
         replace: (m) => {
             const c = parseInt(m[1], 10);
-            const noun = pluralizeRuCount(c, 'правило', 'правила', 'правил');
+            const noun = pluralizeRu(c, 'правило', 'правила', 'правил');
             const exceeded = (c % 10 === 1 && c % 100 !== 11) ? 'превысило' : 'превысили';
             const demoted = (c % 10 === 1 && c % 100 !== 11) ? 'было понижено' : 'были понижены';
             return `${c} ${noun} ${exceeded} лимит правил и ${demoted} со встраивания содержимого до ссылки на путь к файлу.`;
@@ -8468,7 +8455,7 @@ const regexTranslations = [
             const rawCat = m[2].trim();
             const catMap = { workflows: 'Рабочие процессы', skills: 'Навыки', rules: 'Правила', 'mcp servers': 'MCP-серверы', 'mcp tools': 'Инструменты MCP', mcp: 'MCP', subagents: 'Субагенты', plugins: 'Плагины', hooks: 'Хуки', commands: 'Команды' };
             const cat = catMap[rawCat.toLowerCase()] || translationDictionary[rawCat.toLowerCase()] || rawCat;
-            const noun = pluralizeRuCount(c, 'элемент', 'элемента', 'элементов');
+            const noun = pluralizeRu(c, 'элемент', 'элемента', 'элементов');
             const exceeded = (c % 10 === 1 && c % 100 !== 11) ? 'превысил' : 'превысили';
             const excluded = (c % 10 === 1 && c % 100 !== 11) ? 'был исключён' : 'были исключены';
             return `${c} ${noun} в разделе «${cat}» ${exceeded} лимит персонализации и ${excluded} из контекста.`;
@@ -8546,7 +8533,7 @@ const regexTranslations = [
         pattern: /^(\d+)\s+tools?\s+(enabled|disabled)$/i,
         replace: (m) => {
             const c = parseInt(m[1], 10);
-            const toolWord = pluralizeRuCount(c, 'инструмент', 'инструмента', 'инструментов');
+            const toolWord = pluralizeRu(c, 'инструмент', 'инструмента', 'инструментов');
             const isEn = m[2].toLowerCase() === 'enabled';
             const stateWord = (c % 10 === 1 && c % 100 !== 11)
                 ? (isEn ? 'включён' : 'отключён')
@@ -8700,7 +8687,7 @@ const regexTranslations = [
         replace: (m) => {
             const c = parseInt(m[1], 10);
             const isSing = (c % 10 === 1 && c % 100 !== 11);
-            return `${c} ${isSing ? 'скрытый' : 'скрытых'} ${pluralizeRuCount(c, 'хост', 'хоста', 'хостов')}`;
+            return `${c} ${isSing ? 'скрытый' : 'скрытых'} ${pluralizeRu(c, 'хост', 'хоста', 'хостов')}`;
         }
     },
     {
@@ -8723,14 +8710,14 @@ const regexTranslations = [
         pattern: /^(\d+)\s+Drafts?$/i,
         replace: (m) => {
             const c = parseInt(m[1], 10);
-            return `${c} ${pluralizeRuCount(c, 'черновик', 'черновика', 'черновиков')}`;
+            return `${c} ${pluralizeRu(c, 'черновик', 'черновика', 'черновиков')}`;
         }
     },
     {
         pattern: /^Resume\s+(\d+)\s+comment\s+drafts?$/i,
         replace: (m) => {
             const c = parseInt(m[1], 10);
-            return `Продолжить ${c} ${pluralizeRuCount(c, 'черновик', 'черновика', 'черновиков')} комментариев`;
+            return `Продолжить ${c} ${pluralizeRu(c, 'черновик', 'черновика', 'черновиков')} комментариев`;
         }
     },
     {
@@ -8883,7 +8870,7 @@ const regexTranslations = [
                     const stMap = { active: 'Активен', waiting: 'Ожидает', working: 'В работе', stopped: 'Приостановлен', killed: 'Остановлен' };
                     return `· ${stMap[st.toLowerCase()] || st}`;
                 })
-                .replace(/\b(\d+)\s+steps?\b/gi, (_, c) => `${c} ${pluralizeRuCount(parseInt(c, 10), 'шаг', 'шага', 'шагов')}`)
+                .replace(/\b(\d+)\s+steps?\b/gi, (_, c) => `${c} ${pluralizeRu(parseInt(c, 10), 'шаг', 'шага', 'шагов')}`)
                 .replace(/\b(\d+)\s+posts?\b/gi, '$1 сообщ.')
                 .replace(/\b(\d+)\s+unread\b/gi, '$1 непрочит.');
             const actLow = m[2].toLowerCase();

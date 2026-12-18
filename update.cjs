@@ -165,10 +165,39 @@ async function fetchLatestReleaseTag({ timeoutMs = 2500 } = {}) {
     return tag;
 }
 
+function buildChildEnv() {
+    const env = Object.assign({}, process.env);
+    const nodeDir = path.dirname(process.execPath);
+    const curPath = env.PATH || env.Path || '';
+    const parts = curPath ? curPath.split(path.delimiter) : [];
+    const extras = [nodeDir];
+    if (process.platform !== 'win32') {
+        extras.push('/opt/homebrew/bin', '/usr/local/bin');
+    }
+    const prepended = [];
+    for (const p of extras) {
+        if (p && !parts.includes(p) && !prepended.includes(p)) prepended.push(p);
+    }
+    const nextPath = prepended.concat(parts).filter(Boolean).join(path.delimiter);
+    if (nextPath) {
+        env.PATH = nextPath;
+        if (process.platform === 'win32' && Object.prototype.hasOwnProperty.call(env, 'Path')) {
+            env.Path = nextPath;
+        }
+    }
+    return env;
+}
+
 function extractTarGz(archivePath, destDir) {
     fs.mkdirSync(destDir, { recursive: true });
-    execFileSync('tar', ['-xzf', archivePath, '-C', destDir], {
+    let tarBin = 'tar';
+    if (process.platform === 'win32') {
+        const sysTar = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
+        if (fs.existsSync(sysTar)) tarBin = sysTar;
+    }
+    execFileSync(tarBin, ['-xzf', archivePath, '-C', destDir], {
         windowsHide: true,
+        env: buildChildEnv(),
         stdio: ['ignore', 'pipe', 'pipe']
     });
 }
@@ -250,6 +279,7 @@ async function checkAndUpdate(options = {}) {
 
     // Safe 1-click self-update path for local git clones (triggered from in-panel ↑ vX.Y.Z button via --allow-git)
     if (!checkOnly && isGitRepo && allowGit && !force) {
+        const childEnv = buildChildEnv();
         const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
         const prevLockPath = path.join(rootDir, 'package-lock.json');
         const prevLockHash = fs.existsSync(prevLockPath) ? sha256File(prevLockPath) : '';
@@ -264,14 +294,38 @@ async function checkAndUpdate(options = {}) {
                 cwd: rootDir,
                 windowsHide: true,
                 timeout: 20000,
+                env: childEnv,
                 stdio: silent ? 'ignore' : 'inherit'
             });
-            execFileSync('git', ['pull', '--ff-only'], {
-                cwd: rootDir,
-                windowsHide: true,
-                timeout: 20000,
-                stdio: silent ? 'ignore' : 'inherit'
-            });
+            let onBranch = false;
+            try {
+                execFileSync('git', ['symbolic-ref', '-q', 'HEAD'], {
+                    cwd: rootDir,
+                    windowsHide: true,
+                    timeout: 4000,
+                    env: childEnv,
+                    stdio: 'ignore'
+                });
+                onBranch = true;
+            } catch {}
+            const tagRef = `refs/tags/${releaseTag}`;
+            if (onBranch) {
+                execFileSync('git', ['merge', '--ff-only', tagRef], {
+                    cwd: rootDir,
+                    windowsHide: true,
+                    timeout: 20000,
+                    env: childEnv,
+                    stdio: silent ? 'ignore' : 'inherit'
+                });
+            } else {
+                execFileSync('git', ['checkout', '--detach', tagRef], {
+                    cwd: rootDir,
+                    windowsHide: true,
+                    timeout: 20000,
+                    env: childEnv,
+                    stdio: silent ? 'ignore' : 'inherit'
+                });
+            }
         }
 
         const nextLockHash = fs.existsSync(prevLockPath) ? sha256File(prevLockPath) : '';
@@ -281,6 +335,7 @@ async function checkAndUpdate(options = {}) {
                 cwd: rootDir,
                 windowsHide: true,
                 shell: process.platform === 'win32',
+                env: childEnv,
                 stdio: silent ? 'ignore' : 'inherit'
             });
         }
@@ -356,8 +411,11 @@ async function checkAndUpdate(options = {}) {
             { key: 'build.cjs', filePath: path.join(sourceRoot, 'build.cjs') },
             { key: 'launch.cjs', filePath: path.join(sourceRoot, 'launch.cjs') }
         ];
-        if (expectedHashes['update.cjs'] && fs.existsSync(path.join(sourceRoot, 'update.cjs'))) {
-            requiredFiles.push({ key: 'update.cjs', filePath: path.join(sourceRoot, 'update.cjs') });
+        const optionalReleaseFiles = ['update.cjs', 'launch.vbs', 'package.json', 'package-lock.json', 'install.ps1', 'install.sh'];
+        for (const optKey of optionalReleaseFiles) {
+            if (expectedHashes[optKey]) {
+                requiredFiles.push({ key: optKey, filePath: path.join(sourceRoot, optKey) });
+            }
         }
 
         for (const item of requiredFiles) {
@@ -390,6 +448,7 @@ async function checkAndUpdate(options = {}) {
                 cwd: rootDir,
                 windowsHide: true,
                 shell: process.platform === 'win32',
+                env: buildChildEnv(),
                 stdio: silent ? 'ignore' : 'inherit'
             });
         }

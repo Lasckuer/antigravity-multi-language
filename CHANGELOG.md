@@ -8,6 +8,25 @@
 
 ---
 
+## [2.0.1] — 2026-12-18
+
+### Безопасность
+- **Усилен санитайзер Live Custom CSS и импорт `AGY-STYLE:...` (`src/settings.js`, `src/ui-switcher.js`):** вырезаются CSS-комментарии `/*...*/`, декодируются hex/char-эскейпы (`\75rl`, `@\69mport`), блокируются `@import`/`@charset`/`@namespace`, `image-set()`/`-webkit-image-set()`/`expression()`/`src()`, а внутри `url(...)` разрешены строго растровые `data:image/(png|jpeg|webp|gif);base64,...`. Кнопка «Сброс» теперь также очищает сохранённый Custom CSS.
+- **Ограничения пользовательских обоев и строгий `open-release` (`src/visual-fx.js`, `patcher.cjs`):** введён строгий allowlist MIME (`image/png`, `image/jpeg`, `image/webp`, `image/gif`, `video/mp4`, `video/webm`), лимиты размера файлов (`4 МБ` GIF, `15 МБ` фото, `50 МБ` видео) и валидация ссылок релиза через `new URL(...)`.
+
+### Исправлено
+- **Светлые темы `Warm Paper` и `Frost Light` (`src/visual-fx.js`, `src/privacy-shield.js`, `src/code-preview.js`):** исправлены CSS-селекторы контр-инверсии (`.agy-ru-shield-bar`, `.agy-ru-preview-card`, `.agy-qc-*`, `.agy-qcp-*`), добавлена контр-инверсия `<webview>`, устранена двойная инверсия `<picture><img>` и доведён до WCAG AA контраст во всех 7 виджетах (закладки, точечный перевод, обратный поиск, Секрет-щит, токенометр, статистика и кнопка обновления).
+- **Точный откат `RU ↔ EN` и `Dev-русский` (`src/dom-engine.js`):** добавлен `WeakMap`-трекинг переведённых узлов и обновление слотов `data-original-nodes` / `data-agy-tr-*`, чтобы динамические обновления текста и атрибутов React-ом корректно откатывались без возврата устаревших строк.
+- **Живое превью кода, Секрет-щит и Шторка приватности (`src/code-preview.js`, `src/chat-tools.js`, `src/secret-guard.js`, `src/privacy-shield.js`):** поддержаны блоки `<pre>` без `<code>` (кнопка превью больше не попадает в парсер JSON/CSV и экспорт `.md`, а устаревшая кнопка удаляется после стриминга и не перекрывает кнопку Copy); полностью маскируется `Bearer ...==`; незакрытый `-----BEGIN PRIVATE KEY-----` больше не стирает текст промпта после пустой строки; Шторка приватности приоритетно маскирует новые сообщения внизу длинных чатов и не срабатывает на версии вроде `v2.0.0.1`.
+- **Полная двуязычность в режиме `EN` (`src/ui-switcher.js`, `src/dev-collector.js`, `src/ru-search.js`, `src/settings.js`):** открытые поповеры, баннеры, карточки превью, бейдж сборщика строк и тексты ошибок мгновенно переключаются по `Alt+Shift+L`.
+
+### Производительность и надёжность
+- **Утечки памяти, `0% CPU` в фоне и оптимизация Canvas2D (`src/turn-minimap.js`, `src/quick-chips.js`, `src/sidebar-pulse.js`, `src/zen-ui.js`, `src/visual-fx.js`, `src/dom-engine.js`):** очистка detached DOM-узлов миникарты при `< 2` ходах и ссылок `activeInput`, гварды `document.hidden` и `window.self === window.top`, батчинг чтений/записей в `zen-ui`, адаптивный шаг сетки и LUT-палитры в `aether-cipher`, лимит ~45 FPS и кэш offscreen-спрайтов в Ambient FX, дедупликация списков и O(1) пре-фильтр в `dom-engine.js` (`-48.6 КБ` размер бандла), отказ от раздувания `document.cookie` тяжёлыми ключами и debounce Черновика (`250 мс`).
+- **Асинхронная телеметрия без блокировки main-процесса (`patcher.cjs`):** `antigravity-ru:session-stats` и `antigravity-ru:activity-heatmap` переведены на `fs.promises` с инкрементальным чанковым чтением — метрики сессии больше не обрезаются при `transcript.jsonl > 512 КБ`.
+- **Патчер, 1-клик апдейтер и CI (`patcher.cjs`, `update.cjs`, `lint-dict.cjs`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `test.cjs`):** переподписание `Antigravity.app` при `--unpatch` на macOS, временные папки ASAR перенесены в `os.tmpdir()`, ретраи `EACCES` и приоритет `System32\tar.exe` на Windows, точный fast-forward по тегу релиза в `--allow-git`, матрица CI `ubuntu-latest` + `windows-latest` с проверкой 7-bit ASCII и PowerShell 5.1 AST для `install.ps1`, расширенный `SHA256SUMS.txt` и `42/42` автотеста.
+
+---
+
 ## [2.0.0] — 2026-12-14
 
 ### Добавлено — Масштабный релиз Antigravity Visual & Power Suite 2.0

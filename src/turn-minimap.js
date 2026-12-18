@@ -254,24 +254,30 @@ function syncActiveMinimapTickFromViewport() {
     setMinimapActiveIndex(bestIdx);
 }
 
-function syncTurnMinimap() {
-    const rail = agyMinimapState.railEl;
-    if (!rail || !agyMinimapState.enabled) return;
-
-    const turns = collectMinimapTurns();
-    agyMinimapState.turns = turns;
-    if (turns.length < 2) {
-        rail.hidden = true;
-        rail.setAttribute('hidden', '');
-        hideMinimapTip();
-        return;
-    }
-
+function clearMinimapRailChildren(rail) {
+    if (!rail) return;
     while (rail.firstChild) {
         if (typeof rail.removeChild === 'function') rail.removeChild(rail.firstChild);
         else if (typeof rail.firstChild.remove === 'function') rail.firstChild.remove();
         else break;
     }
+}
+
+function syncTurnMinimap() {
+    const rail = agyMinimapState.railEl;
+    if (!rail || !agyMinimapState.enabled) return;
+
+    const turns = collectMinimapTurns();
+    if (turns.length < 2) {
+        agyMinimapState.turns = [];
+        clearMinimapRailChildren(rail);
+        rail.hidden = true;
+        rail.setAttribute('hidden', '');
+        hideMinimapTip();
+        return;
+    }
+    agyMinimapState.turns = turns;
+    clearMinimapRailChildren(rail);
 
     const isRu = typeof isEnglishMode === 'function' ? !isEnglishMode() : true;
     rail.setAttribute('aria-label', isRu ? 'Миникарта ходов чата' : 'Chat turn minimap');
@@ -323,6 +329,10 @@ function scheduleTurnMinimapSync() {
 }
 
 function syncTurnMinimapState(enabled) {
+    let isTop = true;
+    try { isTop = typeof window !== 'undefined' && window.self === window.top; } catch { isTop = false; }
+    if (!isTop) return;
+
     agyMinimapState.enabled = Boolean(enabled);
     if (typeof document === 'undefined' || !document.body) return;
 
@@ -335,7 +345,9 @@ function syncTurnMinimapState(enabled) {
             clearTimeout(agyMinimapState.scanTimer);
             agyMinimapState.scanTimer = 0;
         }
+        agyMinimapState.turns = [];
         if (agyMinimapState.railEl) {
+            clearMinimapRailChildren(agyMinimapState.railEl);
             agyMinimapState.railEl.hidden = true;
             agyMinimapState.railEl.setAttribute('hidden', '');
         }
