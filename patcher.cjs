@@ -301,23 +301,69 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
         let __agBrainDirCache = { scannedAt: 0, newest: null };
         let __agStatsFileCache = { filePath: '', mtimeMs: 0, size: 0, offset: 0, acc: null, result: null };
 
+        const __agInferContextLimit = (rawModel) => {
+            const m = String(rawModel || '').toLowerCase();
+            if (!m) return 512000;
+            if (m.includes('1m') || m.includes('gemini-2.5') || m.includes('gemini-3')) return 1000000;
+            if (m.includes('gemini-4') || m.includes('neon') || m.includes('carbon') || m.includes('helium') || m.includes('hydrogen') || m.includes('orchestrator') || m.includes('gemini')) return 512000;
+            if (m.includes('gpt-5') || m.includes('gpt-6')) return 400000;
+            if (m.includes('claude')) return 200000;
+            if (m.includes('deepseek') || m.includes('qwen') || m.includes('llama') || m.includes('o3') || m.includes('o4')) return 128000;
+            return 200000;
+        };
+
+        const __agModelRates = (rawModel) => {
+            const m = String(rawModel || '').toLowerCase();
+            if (m.includes('opus')) return [5.0, 0.50, 25.0];
+            if (m.includes('sonnet')) return [3.0, 0.30, 15.0];
+            if (m.includes('haiku')) return [1.0, 0.10, 5.0];
+            if (m.includes('flash') || m.includes('helium') || m.includes('hydrogen') || m.includes('mini')) return [0.30, 0.03, 2.50];
+            if (m.includes('gpt-5') || m.includes('gpt-6')) return [2.50, 0.25, 15.0];
+            if (m.includes('deepseek')) return [0.55, 0.07, 2.19];
+            return [1.25, 0.125, 10.0];
+        };
+
+        const __agEstimateCost = (rawModel, inTok, cacheTok, outTok) => {
+            const r = __agModelRates(rawModel);
+            const cost = (inTok * r[0] + cacheTok * r[1] + outTok * r[2]) / 1000000;
+            const saved = (cacheTok * Math.max(0, r[0] - r[1])) / 1000000;
+            return { cost, saved };
+        };
+
         const __agCreateStatsAcc = () => ({
             prevTs: 0,
             totalTurns: 0,
             totalIn: 0,
             totalCache: 0,
             totalOut: 0,
+            totalThinkingEst: 0,
             totalTools: 0,
+            userPrompts: 0,
+            mediaCount: 0,
+            compactions: 0,
+            toolErrors: 0,
             tpsSum: 0,
             tpsCount: 0,
+            estCostUsd: 0,
+            cacheSavedUsd: 0,
             recentTps: [],
+            contextCurve: [],
+            turns: [],
+            toolCounts: Object.create(null),
+            byModel: Object.create(null),
+            recentBurnEvents: [],
+            lastModel: '',
             lastTurn: null
         });
 
         const __agConsumeTranscriptLine = (acc, rawLine) => {
             const raw = String(rawLine || '').trim();
             if (!raw || raw[0] !== '{') return;
-            if (!raw.includes('PLANNER_RESPONSE')) {
+            const isPlanner = raw.includes('PLANNER_RESPONSE');
+            const isUser = !isPlanner && raw.includes('"USER_INPUT"');
+            const isCheckpoint = !isPlanner && !isUser && raw.includes('"CHECKPOINT"');
+            const isErr = !isPlanner && !isUser && !isCheckpoint && (raw.includes('"error"') || raw.includes('"exit_code"'));
+            if (!isPlanner && !isUser && !isCheckpoint && !isErr) {
                 const mTs = raw.match(__AG_CREATED_AT_RE);
                 if (mTs && mTs[1]) {
                     const tsFast = Date.parse(mTs[1]);
@@ -328,12 +374,46 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
             let obj;
             try { obj = JSON.parse(raw); } catch { return; }
             const ts = obj.created_at ? Date.parse(obj.created_at) : 0;
+            if (obj.type === 'USER_INPUT') {
+                acc.userPrompts++;
+                if (Array.isArray(obj.media)) acc.mediaCount += obj.media.length;
+                if (ts > 0) acc.prevTs = ts;
+                return;
+            }
+            if (obj.type === 'CHECKPOINT') {
+                acc.compactions++;
+                if (ts > 0) acc.prevTs = ts;
+                return;
+            }
+            if (obj.type === 'GENERIC') {
+                if (obj.error || (typeof obj.exit_code === 'number' && obj.exit_code !== 0)) {
+                    acc.toolErrors++;
+                }
+                if (ts > 0) acc.prevTs = ts;
+                return;
+            }
             if (obj.type === 'PLANNER_RESPONSE') {
+                const model = typeof obj.model === 'string' && obj.model.trim() ? obj.model.trim() : (acc.lastModel || 'antigravity');
+                acc.lastModel = model;
                 const inTok = Number(obj.input_tokens) || 0;
                 const cacheTok = Number(obj.cache_read_tokens) || 0;
                 const outTok = Number(obj.output_tokens) || 0;
-                const tools = Array.isArray(obj.tool_calls) ? obj.tool_calls.length : 0;
+                const thinkEst = typeof obj.thinking === 'string' && obj.thinking.length > 0 ? Math.round(obj.thinking.length / 3.8) : 0;
+                const toolList = Array.isArray(obj.tool_calls) ? obj.tool_calls : [];
+                const tools = toolList.length;
+                const toolNames = [];
+                for (let ti = 0; ti < toolList.length; ti++) {
+                    const tc = toolList[ti];
+                    const tn = (tc && (tc.name || tc.tool_name || (tc.function && tc.function.name))) || '';
+                    if (tn) {
+                        const cleanName = String(tn).replace(/^default_api:/, '').slice(0, 48);
+                        toolNames.push(cleanName);
+                        acc.toolCounts[cleanName] = (acc.toolCounts[cleanName] || 0) + 1;
+                    }
+                }
                 const ctxTok = inTok + cacheTok;
+                const prevCtx = acc.lastTurn ? acc.lastTurn.contextTokens : 0;
+                const deltaCtx = acc.lastTurn ? (ctxTok - prevCtx) : ctxTok;
                 const cachePct = ctxTok > 0 ? Math.round((cacheTok / ctxTok) * 1000) / 10 : 0;
                 let durSec = 0;
                 let tps = 0;
@@ -346,26 +426,59 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
                             acc.tpsSum += tps;
                             acc.tpsCount++;
                             acc.recentTps.push(tps);
-                            if (acc.recentTps.length > 14) acc.recentTps.shift();
+                            if (acc.recentTps.length > 18) acc.recentTps.shift();
                         }
                     }
                 }
+                const pricing = __agEstimateCost(model, inTok, cacheTok, outTok);
                 acc.totalTurns++;
                 acc.totalIn += inTok;
                 acc.totalCache += cacheTok;
                 acc.totalOut += outTok;
+                acc.totalThinkingEst += thinkEst;
                 acc.totalTools += tools;
-                acc.lastTurn = {
+                acc.estCostUsd += pricing.cost;
+                acc.cacheSavedUsd += pricing.saved;
+                acc.contextCurve.push(ctxTok);
+                if (acc.contextCurve.length > 28) acc.contextCurve.shift();
+
+                if (!acc.byModel[model]) {
+                    acc.byModel[model] = { model, turns: 0, inputTokens: 0, cacheReadTokens: 0, outputTokens: 0, tpsSum: 0, tpsCount: 0, estCostUsd: 0, cacheSavedUsd: 0 };
+                }
+                const bm = acc.byModel[model];
+                bm.turns++;
+                bm.inputTokens += inTok;
+                bm.cacheReadTokens += cacheTok;
+                bm.outputTokens += outTok;
+                bm.estCostUsd += pricing.cost;
+                bm.cacheSavedUsd += pricing.saved;
+                if (tps > 0) { bm.tpsSum += tps; bm.tpsCount++; }
+
+                if (ts > 0) {
+                    acc.recentBurnEvents.push({ ts, tok: inTok + outTok });
+                    if (acc.recentBurnEvents.length > 32) acc.recentBurnEvents.shift();
+                }
+
+                const stepRec = {
+                    stepIndex: Number(obj.step_index) || acc.totalTurns,
+                    model,
                     inputTokens: inTok,
                     cacheReadTokens: cacheTok,
                     outputTokens: outTok,
+                    thinkingTokensEst: thinkEst,
                     contextTokens: ctxTok,
+                    deltaCtx,
                     cacheHitPct: cachePct,
                     durationSec: durSec,
                     tokPerSec: tps,
                     toolCalls: tools,
-                    createdAt: obj.created_at || ''
+                    toolNames: toolNames.slice(0, 8),
+                    createdAt: obj.created_at || '',
+                    tsMs: ts > 0 ? ts : 0
                 };
+                acc.lastTurn = stepRec;
+                acc.turns.push(stepRec);
+                if (acc.turns.length > 40) acc.turns.shift();
             }
             if (ts > 0) acc.prevTs = ts;
         };
@@ -373,18 +486,89 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
         const __agFinalizeStatsAcc = (acc, convId, updatedAtMs) => {
             if (!acc || !acc.lastTurn) return { ok: false, reason: 'no-planner-steps' };
             const totalCtx = acc.totalIn + acc.totalCache;
+            const activeModel = acc.lastTurn.model || acc.lastModel || 'antigravity';
+            const contextLimit = __agInferContextLimit(activeModel);
+            const compactThresholdPct = 97;
+            const ctxNow = acc.lastTurn.contextTokens || 0;
+            const contextPct = contextLimit > 0 ? Math.min(100, Math.round((ctxNow / contextLimit) * 1000) / 10) : 0;
+            const tokensToCompact = Math.max(0, Math.round(contextLimit * (compactThresholdPct / 100)) - ctxNow);
+
+            const topTools = Object.keys(acc.toolCounts)
+                .map((name) => ({ name, count: acc.toolCounts[name] }))
+                .sort((a, b) => b.count - a.count)
+                .slice(0, 8);
+
+            const models = Object.keys(acc.byModel)
+                .map((k) => {
+                    const m = acc.byModel[k];
+                    const mc = m.inputTokens + m.cacheReadTokens;
+                    return {
+                        model: m.model,
+                        turns: m.turns,
+                        inputTokens: m.inputTokens,
+                        cacheReadTokens: m.cacheReadTokens,
+                        outputTokens: m.outputTokens,
+                        cacheHitPct: mc > 0 ? Math.round((m.cacheReadTokens / mc) * 1000) / 10 : 0,
+                        avgTokPerSec: m.tpsCount > 0 ? Math.round((m.tpsSum / m.tpsCount) * 10) / 10 : 0,
+                        estCostUsd: Math.round(m.estCostUsd * 10000) / 10000,
+                        cacheSavedUsd: Math.round(m.cacheSavedUsd * 10000) / 10000
+                    };
+                })
+                .sort((a, b) => (b.inputTokens + b.cacheReadTokens + b.outputTokens) - (a.inputTokens + a.cacheReadTokens + a.outputTokens));
+
+            let burnRateTokPerMin = 0;
+            const evs = acc.recentBurnEvents || [];
+            if (evs.length >= 2) {
+                const newest = evs[evs.length - 1].ts;
+                const cutoff = newest - 10 * 60 * 1000;
+                const winEvs = evs.filter((e) => e.ts >= cutoff);
+                if (winEvs.length >= 2) {
+                    const spanMin = Math.max(0.5, (newest - winEvs[0].ts) / 60000);
+                    const sumTok = winEvs.reduce((s, e) => s + e.tok, 0);
+                    burnRateTokPerMin = Math.round(sumTok / spanMin);
+                }
+            }
+
             return {
                 ok: true,
                 convId,
                 updatedAtMs,
+                model: activeModel,
+                contextLimit,
+                compactThresholdPct,
+                contextPct,
+                tokensToCompact,
+                lastTurnTsMs: acc.lastTurn.tsMs || updatedAtMs || 0,
+                burnRateTokPerMin,
                 last: acc.lastTurn,
                 recentTps: acc.recentTps.slice(),
+                contextCurve: acc.contextCurve.slice(),
+                turns: acc.turns.slice().reverse(),
+                topTools,
+                models,
+                breakdown: {
+                    cacheReadTokens: acc.lastTurn.cacheReadTokens || 0,
+                    freshInputTokens: acc.lastTurn.inputTokens || 0,
+                    outputTokens: acc.lastTurn.outputTokens || 0,
+                    thinkingTokensEst: acc.lastTurn.thinkingTokensEst || 0,
+                    sessionThinkingEst: acc.totalThinkingEst,
+                    userPrompts: acc.userPrompts,
+                    mediaCount: acc.mediaCount,
+                    compactions: acc.compactions,
+                    toolErrors: acc.toolErrors
+                },
+                cost: {
+                    estCostUsd: Math.round(acc.estCostUsd * 10000) / 10000,
+                    cacheSavedUsd: Math.round(acc.cacheSavedUsd * 10000) / 10000
+                },
                 session: {
                     turns: acc.totalTurns,
                     inputTokens: acc.totalIn,
                     cacheReadTokens: acc.totalCache,
                     outputTokens: acc.totalOut,
                     toolCalls: acc.totalTools,
+                    userPrompts: acc.userPrompts,
+                    compactions: acc.compactions,
                     avgCacheHitPct: totalCtx > 0 ? Math.round((acc.totalCache / totalCtx) * 1000) / 10 : 0,
                     avgTokPerSec: acc.tpsCount > 0 ? Math.round((acc.tpsSum / acc.tpsCount) * 10) / 10 : 0
                 }
@@ -512,7 +696,14 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
                 const committedOffset = tailStr ? Math.max(0, pos - Buffer.byteLength(tailStr, 'utf8')) : pos;
                 let snapshotAcc = acc;
                 if (tailStr && tailStr.trim().endsWith('}')) {
-                    snapshotAcc = Object.assign({}, acc, { recentTps: acc.recentTps.slice() });
+                    snapshotAcc = Object.assign({}, acc, {
+                        recentTps: acc.recentTps.slice(),
+                        contextCurve: acc.contextCurve.slice(),
+                        turns: acc.turns.slice(),
+                        toolCounts: Object.assign(Object.create(null), acc.toolCounts),
+                        byModel: Object.assign(Object.create(null), acc.byModel),
+                        recentBurnEvents: acc.recentBurnEvents.slice()
+                    });
                     __agConsumeTranscriptLine(snapshotAcc, tailStr);
                 }
 
@@ -581,6 +772,8 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
                 const maxFiles = Math.min(candidates.length, 120);
                 const maxTail = 512 * 1024;
                 let totalSessions = 0;
+                const hmByModel = Object.create(null);
+                const recentSessions = [];
 
                 for (let f = 0; f < maxFiles; f++) {
                     const c = candidates[f];
@@ -590,6 +783,12 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
                     } catch { continue; }
 
                     const touchedDays = Object.create(null);
+                    let sessTurns = 0;
+                    let sessPeakCtx = 0;
+                    let sessIn = 0;
+                    let sessCache = 0;
+                    let sessOut = 0;
+                    let sessModel = '';
                     const lines = text.split(/\\r?\\n/);
                     for (let j = 0; j < lines.length; j++) {
                         const raw = lines[j].trim();
@@ -602,17 +801,53 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
                         const dk = toDayKey(ts);
                         const bucket = dayMap[dk];
                         if (!bucket) continue;
+                        const inT = Number(obj.input_tokens) || 0;
+                        const caT = Number(obj.cache_read_tokens) || 0;
+                        const outT = Number(obj.output_tokens) || 0;
+                        const mdl = typeof obj.model === 'string' && obj.model.trim() ? obj.model.trim() : 'antigravity';
+                        const pr = __agEstimateCost(mdl, inT, caT, outT);
                         bucket.turns += 1;
-                        bucket.inputTokens += Number(obj.input_tokens) || 0;
-                        bucket.cacheReadTokens += Number(obj.cache_read_tokens) || 0;
-                        bucket.outputTokens += Number(obj.output_tokens) || 0;
+                        bucket.inputTokens += inT;
+                        bucket.cacheReadTokens += caT;
+                        bucket.outputTokens += outT;
+                        bucket.estCostUsd = (bucket.estCostUsd || 0) + pr.cost;
+                        bucket.cacheSavedUsd = (bucket.cacheSavedUsd || 0) + pr.saved;
                         touchedDays[dk] = 1;
+
+                        sessTurns++;
+                        sessIn += inT;
+                        sessCache += caT;
+                        sessOut += outT;
+                        if (inT + caT > sessPeakCtx) sessPeakCtx = inT + caT;
+                        sessModel = mdl;
+
+                        if (!hmByModel[mdl]) {
+                            hmByModel[mdl] = { model: mdl, turns: 0, inputTokens: 0, cacheReadTokens: 0, outputTokens: 0, estCostUsd: 0, cacheSavedUsd: 0 };
+                        }
+                        hmByModel[mdl].turns++;
+                        hmByModel[mdl].inputTokens += inT;
+                        hmByModel[mdl].cacheReadTokens += caT;
+                        hmByModel[mdl].outputTokens += outT;
+                        hmByModel[mdl].estCostUsd += pr.cost;
+                        hmByModel[mdl].cacheSavedUsd += pr.saved;
                     }
                     const touchedKeys = Object.keys(touchedDays);
                     if (touchedKeys.length > 0) {
                         totalSessions += 1;
                         for (let k = 0; k < touchedKeys.length; k++) {
                             dayMap[touchedKeys[k]].sessions += 1;
+                        }
+                        if (recentSessions.length < 8) {
+                            const sCtx = sessIn + sessCache;
+                            recentSessions.push({
+                                convId: c.id,
+                                updatedAtMs: c.mtimeMs,
+                                model: sessModel || 'antigravity',
+                                turns: sessTurns,
+                                peakContextTokens: sessPeakCtx,
+                                outputTokens: sessOut,
+                                cacheHitPct: sCtx > 0 ? Math.round((sessCache / sCtx) * 1000) / 10 : 0
+                            });
                         }
                     }
                 }
@@ -623,6 +858,8 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
                 let totalCache = 0;
                 let totalOut = 0;
                 let maxTurns = 0;
+                let totalCostUsd = 0;
+                let totalSavedUsd = 0;
                 const days = dayOrder.map((dk) => {
                     const b = dayMap[dk];
                     if (b.turns > 0) activeDays++;
@@ -631,8 +868,17 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
                     totalIn += b.inputTokens;
                     totalCache += b.cacheReadTokens;
                     totalOut += b.outputTokens;
+                    totalCostUsd += b.estCostUsd || 0;
+                    totalSavedUsd += b.cacheSavedUsd || 0;
+                    b.estCostUsd = Math.round((b.estCostUsd || 0) * 10000) / 10000;
                     return b;
                 });
+
+                const todayBucket = days[days.length - 1] || { turns: 0, inputTokens: 0, cacheReadTokens: 0, outputTokens: 0 };
+                let week7Tokens = 0;
+                for (let wi = Math.max(0, days.length - 7); wi < days.length; wi++) {
+                    week7Tokens += (days[wi].inputTokens || 0) + (days[wi].cacheReadTokens || 0) + (days[wi].outputTokens || 0);
+                }
 
                 let streakDays = 0;
                 for (let idx = days.length - 1; idx >= 0; idx--) {
@@ -640,18 +886,44 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
                     else if (idx < days.length - 1) break;
                 }
 
+                const byModel = Object.keys(hmByModel)
+                    .map((k) => {
+                        const m = hmByModel[k];
+                        const mc = m.inputTokens + m.cacheReadTokens;
+                        return {
+                            model: m.model,
+                            turns: m.turns,
+                            inputTokens: m.inputTokens,
+                            cacheReadTokens: m.cacheReadTokens,
+                            outputTokens: m.outputTokens,
+                            cacheHitPct: mc > 0 ? Math.round((m.cacheReadTokens / mc) * 1000) / 10 : 0,
+                            estCostUsd: Math.round(m.estCostUsd * 10000) / 10000,
+                            cacheSavedUsd: Math.round(m.cacheSavedUsd * 10000) / 10000
+                        };
+                    })
+                    .sort((a, b) => (b.inputTokens + b.cacheReadTokens + b.outputTokens) - (a.inputTokens + a.cacheReadTokens + a.outputTokens))
+                    .slice(0, 8);
+
                 const totalCtx = totalIn + totalCache;
                 const payload = {
                     ok: true,
                     days,
+                    byModel,
+                    recentSessions,
                     summary: {
                         activeDays,
                         streakDays,
                         maxTurns,
                         sessionsCount: totalSessions,
                         totalTurns,
+                        totalInputTokens: totalIn,
                         totalOutputTokens: totalOut,
                         totalCacheReadTokens: totalCache,
+                        todayTurns: todayBucket.turns || 0,
+                        todayTokens: (todayBucket.inputTokens || 0) + (todayBucket.cacheReadTokens || 0) + (todayBucket.outputTokens || 0),
+                        week7Tokens,
+                        estTotalCostUsd: Math.round(totalCostUsd * 100) / 100,
+                        estCacheSavedUsd: Math.round(totalSavedUsd * 100) / 100,
                         avgCacheHitPct: totalCtx > 0 ? Math.round((totalCache / totalCtx) * 1000) / 10 : 0
                     }
                 };

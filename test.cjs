@@ -1150,10 +1150,48 @@ test('Real Session Telemetry UI (0 CDP) renders tok/s, cache hit %, latency & sw
     const tel = s.__antigravity_ru_telemetry;
     assert.ok(tel, 'session telemetry API should be exported');
 
+    const nowMs = Date.now();
     tel.setData({
         ok: true,
         convId: '11111111-2222-3333-4444-555555555555',
-        updatedAtMs: Date.now(),
+        updatedAtMs: nowMs,
+        lastTurnTsMs: nowMs - 45000,
+        model: 'gemini-4-neon-high',
+        contextLimit: 1000000,
+        contextPct: 40.0,
+        tokensToCompact: 570000,
+        burnRateTokPerMin: 2400,
+        contextCurve: [120000, 260000, 400000],
+        recentTps: [120, 145, 160],
+        topTools: [{ name: 'run_command', count: 10 }, { name: 'read_file', count: 9 }],
+        turns: [{
+            stepIndex: 12,
+            model: 'gemini-4-neon-high',
+            inputTokens: 9000,
+            cacheReadTokens: 391000,
+            outputTokens: 640,
+            contextTokens: 400000,
+            deltaCtx: 140000,
+            cacheHitPct: 97.8,
+            durationSec: 4.0,
+            tokPerSec: 160,
+            toolCalls: 2,
+            toolNames: ['run_command', 'read_file'],
+            createdAt: new Date(nowMs - 45000).toISOString()
+        }],
+        models: [{
+            model: 'gemini-4-neon-high',
+            turns: 12,
+            inputTokens: 95000,
+            cacheReadTokens: 4100000,
+            outputTokens: 7800,
+            cacheHitPct: 97.7,
+            avgTokPerSec: 145,
+            estCostUsd: 0.71,
+            cacheSavedUsd: 4.61
+        }],
+        breakdown: { cacheReadTokens: 391000, freshInputTokens: 9000, outputTokens: 640, thinkingTokensEst: 1200, userPrompts: 5, compactions: 1, toolErrors: 0 },
+        cost: { estCostUsd: 0.71, cacheSavedUsd: 4.61 },
         last: {
             inputTokens: 9000,
             cacheReadTokens: 391000,
@@ -1176,17 +1214,28 @@ test('Real Session Telemetry UI (0 CDP) renders tok/s, cache hit %, latency & sw
     });
 
     const pill = s.__elementsById.get('antigravity-ru-stats-pill');
+    const stStyle = s.__elementsById.get('antigravity-ru-stats-style');
     const pillTxt = () => s.__elementsById.get('agy-ru-stats-text').textContent;
     assert.ok(pill, 'telemetry pill should mount');
+    assert.ok(stStyle && stStyle.textContent.includes('top: var(--agy-ctx-top, 6px);'), 'context cockpit pill must dock in the topbar, not bottom corner');
     assert.strictEqual(pill.hasAttribute('hidden'), false);
+    assert.strictEqual(s.__elementsById.get('agy-ru-stats-pct').textContent, '40%');
+    assert.strictEqual(s.__elementsById.get('agy-ru-stats-kv').getAttribute('data-warm'), 'warm');
+    assert.ok(s.__elementsById.get('agy-ru-stats-kv-label').textContent.startsWith('Кэш '), 'KV timer must be clearly labeled in RU');
+    assert.strictEqual(tel.computeKvCacheWarmth(nowMs - 260000, nowMs).state, 'cooling');
+    assert.strictEqual(tel.computeKvCacheWarmth(nowMs - 360000, nowMs).state, 'cold');
     assert.ok(pillTxt().includes('160 tok/s'));
-    assert.ok(pillTxt().includes('Кэш 97.8%'));
+    assert.ok(pillTxt().includes('97.8%'));
 
     s.__antigravity_set_lang('en');
-    assert.ok(pillTxt().includes('Cache 97.8%'));
+    assert.strictEqual(pill.hasAttribute('hidden'), false, 'pill must stay visible after switching to EN');
+    assert.ok(s.__elementsById.get('agy-ru-stats-kv-label').textContent.startsWith('KV '), 'KV timer must be clearly labeled in EN');
+    s.__antigravity_set_lang('uk');
+    assert.strictEqual(pill.hasAttribute('hidden'), false, 'pill must stay visible after switching to another locale');
     s.__antigravity_set_lang('ru');
+    assert.strictEqual(pill.hasAttribute('hidden'), false, 'pill must stay visible after switching back to RU');
 
-    // v2.0.0: 30-day Activity Heatmap tab inside telemetry popover
+    // Open Cockpit & verify all 4 tabs (Context + /compact, Turns ledger, Models split, 30-Day Heatmap + CSV export)
     const days = Array.from({ length: 30 }, (_, idx) => ({
         date: `2026-11-${String((idx % 28) + 1).padStart(2, '0')}`,
         turns: idx % 3 === 0 ? 12 : 0,
@@ -1198,13 +1247,76 @@ test('Real Session Telemetry UI (0 CDP) renders tok/s, cache hit %, latency & sw
     tel.setHeatmapData({
         ok: true,
         days,
-        summary: { activeDays: 10, streakDays: 3, maxTurns: 12, sessionsCount: 20, totalTurns: 120, totalOutputTokens: 45000, totalCacheReadTokens: 9000000, avgCacheHitPct: 97.3 }
+        recentSessions: [{ convId: '11111111-2222-3333-4444-555555555555', model: 'gemini-4-neon-high', turns: 12, peakContextTokens: 400000, cacheHitPct: 97.8 }],
+        summary: { activeDays: 10, streakDays: 3, maxTurns: 12, sessionsCount: 20, totalTurns: 120, todayTokens: 400000, todayTurns: 5, week7Tokens: 3200000, totalOutputTokens: 45000, totalCacheReadTokens: 9000000, estCacheSavedUsd: 10.1, avgCacheHitPct: 97.3 }
     });
     tel.toggle();
+    assert.ok(s.__elementsById.get('agy-ru-ctx-compact-btn'), '/compact action button should render in Context tab');
+
+    // Verify official [data-testid="context-usage-indicator"] live sync (490.4K / 512K = 96%) & Lexical /compact insertion
+    const offBtn = s.document.createElement('BUTTON');
+    offBtn.setAttribute('data-testid', 'context-usage-indicator');
+    offBtn.textContent = '96%';
+    offBtn.__reactFiber$test = {
+        memoizedState: {
+            memoizedState: {
+                usedTokens: 490400,
+                maxTokens: 512000,
+                usedFraction: 490400 / 512000,
+                instructionTokens: 30000,
+                conversationTokens: 460400,
+                freeTokens: 21600,
+                compactedSinceLastCall: false
+            },
+            next: null
+        },
+        return: null
+    };
+    const lexEditor = s.document.createElement('DIV');
+    lexEditor.setAttribute('data-lexical-editor', 'true');
+    lexEditor.setAttribute('contenteditable', 'true');
+    lexEditor.focus = () => {};
+    const origQsaTel = s.document.querySelectorAll;
+    s.document.querySelectorAll = (sel) => {
+        if (sel === '[data-testid="context-usage-indicator"]') return [offBtn];
+        if (sel.includes('data-lexical-editor')) return [lexEditor];
+        return origQsaTel.call(s.document, sel);
+    };
+    try {
+        tel.render();
+        assert.strictEqual(s.__elementsById.get('agy-ru-stats-pct').textContent, '96%', 'cockpit must sync 1:1 with official Antigravity context indicator');
+
+        // Async Lexical simulation: execCommand returns true BEFORE DOM textContent flushes -> must NOT trigger fallback duplicates
+        let execCalls = 0;
+        let dispatchCalls = 0;
+        lexEditor.dispatchEvent = () => { dispatchCalls++; return true; };
+        s.document.execCommand = (name, _ui, val) => {
+            if (name === 'insertText' && val === '/compact') { execCalls++; return true; }
+            return false;
+        };
+        assert.strictEqual(tel.insertSlashCompact(), true, '/compact must insert via execCommand');
+        assert.strictEqual(execCalls, 1, 'execCommand must run exactly once');
+        assert.strictEqual(dispatchCalls, 0, 'must not fire fallback paste/beforeinput when execCommand succeeds asynchronously');
+        delete s.document.execCommand;
+        assert.strictEqual(tel.insertSlashCompact(), true, '/compact fallback must insert into mock composer');
+        assert.strictEqual(lexEditor.textContent, '/compact');
+    } finally {
+        s.document.querySelectorAll = origQsaTel;
+    }
+
+    tel.setTab('turns');
+    const turnsList = s.__elementsById.get('agy-ru-turns-list');
+    assert.ok(turnsList && turnsList.childNodes.length === 1, 'Turns tab should render step-by-step request ledger');
+
+    tel.setTab('models');
+    assert.ok(s.__elementsById.get('agy-ru-stats-tab-models').getAttribute('data-active') === '1', 'Models tab should activate cleanly');
+
     tel.setTab('heatmap');
     const hmGrid = s.__elementsById.get('agy-ru-heatmap-grid');
     assert.ok(hmGrid, '30-day heatmap grid should render inside telemetry popover');
     assert.strictEqual(hmGrid.childNodes.length, 30, 'heatmap must render 30 day cells');
+    const csv = tel.exportCsv();
+    assert.ok(csv.includes('step_or_date') && csv.includes('gemini-4-neon-high'), 'offline CSV export must include turn and day rows');
     tel.toggle();
 });
 
