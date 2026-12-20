@@ -9,7 +9,7 @@
 **Localización en 19 idiomas, integración nativa en Configuración, temas ópticos, fondos animados, telemetría `0 CDP` y suite de seguridad local para Google Antigravity 2.0**
 
 🌐 **README Languages (12):**  
-[English](../README.md) · [Русский](./README.ru.md) · [Українська](./README.uk.md) · [Deutsch](./README.de.md) · **Español** · [Français](./README.fr.md) · [Português (BR)](./README.pt-BR.md) · [Türkçe](./README.tr.md) · [简体中文](./README.zh-CN.md) · [繁體中文](./README.zh-TW.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md)
+[Русский](../README.md) · [English](./README.en.md) · [Українська](./README.uk.md) · [Deutsch](./README.de.md) · **Español** · [Français](./README.fr.md) · [Português (BR)](./README.pt-BR.md) · [Türkçe](./README.tr.md) · [简体中文](./README.zh-CN.md) · [繁體中文](./README.zh-TW.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md)
 
 <br />
 
@@ -305,7 +305,7 @@ npm run patch:restart
 
 ```text
 antigravity-multi-language/
-├── docs/                 # 11 archivos README localizados (ru, uk, de, es, fr, pt-BR, tr, zh-CN, zh-TW, ja, ko)
+├── docs/                 # 11 archivos README localizados (en, uk, de, es, fr, pt-BR, tr, zh-CN, zh-TW, ja, ko)
 ├── locales/              # 17 paquetes de idioma bajo demanda (uk, be, zh-CN/TW, pt-BR, pl, tr, fr, es, de, it, ja, ko, id, vi, th, hi)
 ├── assets/               # Logotipo, animación de muestra y capturas de 2560x1440
 ├── src/                  # 25 módulos aislados de Boot Fuse (core, native-settings, visual-fx, security, telemetry...)

@@ -9,7 +9,7 @@
 **适用于 Google Antigravity 2.0 的 19 种语言本地化、原生设置集成、光学主题、动态壁纸、0-CDP 遥测与本地安全套件**
 
 🌐 **README Languages (12):**  
-[English](../README.md) · [Русский](./README.ru.md) · [Українська](./README.uk.md) · [Deutsch](./README.de.md) · [Español](./README.es.md) · [Français](./README.fr.md) · [Português (BR)](./README.pt-BR.md) · [Türkçe](./README.tr.md) · **简体中文** · [繁體中文](./README.zh-TW.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md)
+[Русский](../README.md) · [English](./README.en.md) · [Українська](./README.uk.md) · [Deutsch](./README.de.md) · [Español](./README.es.md) · [Français](./README.fr.md) · [Português (BR)](./README.pt-BR.md) · [Türkçe](./README.tr.md) · **简体中文** · [繁體中文](./README.zh-TW.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md)
 
 <br />
 
@@ -305,7 +305,7 @@ npm run patch:restart
 
 ```text
 antigravity-multi-language/
-├── docs/                 # 11 份本地化 README 文档 (ru, uk, de, es, fr, pt-BR, tr, zh-CN, zh-TW, ja, ko)
+├── docs/                 # 11 份本地化 README 文档 (en, uk, de, es, fr, pt-BR, tr, zh-CN, zh-TW, ja, ko)
 ├── locales/              # 17 个按需加载语言包 (uk, be, zh-CN/TW, pt-BR, pl, tr, fr, es, de, it, ja, ko, id, vi, th, hi)
 ├── assets/               # Logo、展示动画与 2560x1440 高清截图
 ├── src/                  # 25 个隔离的 Boot Fuse 模块 (core, native-settings, visual-fx, security, telemetry...)

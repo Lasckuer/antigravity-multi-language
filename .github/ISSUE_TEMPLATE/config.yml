@@ -1,11 +1,11 @@
 blank_issues_enabled: true
 contact_links:
-  - name: "🇬🇧 Documentation (EN)"
-    url: https://github.com/Lasckuer/antigravity-multi-language#readme
-    about: "Full documentation, 19 languages, shortcuts & quick start (formerly antigravity-ru)"
   - name: "🇷🇺 Документация (RU)"
-    url: https://github.com/Lasckuer/antigravity-multi-language/blob/main/docs/README.ru.md
-    about: "Полная документация, горячие клавиши и быстрый старт на русском"
+    url: https://github.com/Lasckuer/antigravity-multi-language#readme
+    about: "Полная документация, 19 языков, горячие клавиши и быстрый старт на русском"
+  - name: "🇬🇧 Documentation (EN)"
+    url: https://github.com/Lasckuer/antigravity-multi-language/blob/main/docs/README.en.md
+    about: "English guide for Antigravity Multi-Language Suite (formerly antigravity-ru)"
   - name: "📦 Releases & Changelog"
     url: https://github.com/Lasckuer/antigravity-multi-language/releases
     about: "Download verified immutable releases with SHA256SUMS.txt"

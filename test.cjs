@@ -1726,10 +1726,10 @@ test('Native Settings integration distributes controls cleanly across 7 official
     }
 });
 
-test('Multi-language README suite: root English README + 11 docs/README.*.md exist, have valid relative links, and zero external repo mentions', () => {
+test('Multi-language README suite: root Russian README + 11 docs/README.*.md exist, have valid relative links, and zero external repo mentions', () => {
     const readmeFiles = [
         'README.md',
-        'docs/README.ru.md',
+        'docs/README.en.md',
         'docs/README.uk.md',
         'docs/README.de.md',
         'docs/README.es.md',
@@ -1741,7 +1741,8 @@ test('Multi-language README suite: root English README + 11 docs/README.*.md exi
         'docs/README.ja.md',
         'docs/README.ko.md'
     ];
-    assert.strictEqual(fs.existsSync(path.join(__dirname, 'README_EN.md')), false, 'README_EN.md should be superseded by root English README.md');
+    assert.strictEqual(fs.existsSync(path.join(__dirname, 'README_EN.md')), false, 'README_EN.md should be superseded by docs/README.en.md');
+    assert.strictEqual(fs.existsSync(path.join(__dirname, 'docs/README.ru.md')), false, 'docs/README.ru.md should be superseded by root Russian README.md');
     for (const rel of readmeFiles) {
         const full = path.join(__dirname, rel);
         assert.ok(fs.existsSync(full), `Missing README file: ${rel}`);

@@ -9,7 +9,7 @@
 **Google Antigravity 2.0을 위한 19개 언어 로컬라이제이션, 네이티브 설정 통합, 옵티컬 테마, 라이브 배경화면, 0-CDP 텔레메트리 및 로컬 보안 스위트**
 
 🌐 **README Languages (12):**  
-[English](../README.md) · [Русский](./README.ru.md) · [Українська](./README.uk.md) · [Deutsch](./README.de.md) · [Español](./README.es.md) · [Français](./README.fr.md) · [Português (BR)](./README.pt-BR.md) · [Türkçe](./README.tr.md) · [简体中文](./README.zh-CN.md) · [繁體中文](./README.zh-TW.md) · [日本語](./README.ja.md) · **한국어**
+[Русский](../README.md) · [English](./README.en.md) · [Українська](./README.uk.md) · [Deutsch](./README.de.md) · [Español](./README.es.md) · [Français](./README.fr.md) · [Português (BR)](./README.pt-BR.md) · [Türkçe](./README.tr.md) · [简体中文](./README.zh-CN.md) · [繁體中文](./README.zh-TW.md) · [日本語](./README.ja.md) · **한국어**
 
 <br />
 
@@ -305,7 +305,7 @@ npm run patch:restart
 
 ```text
 antigravity-multi-language/
-├── docs/                 # 11개 언어별 로컬라이즈 README 파일 (ru, uk, de, es, fr, pt-BR, tr, zh-CN, zh-TW, ja, ko)
+├── docs/                 # 11개 언어별 로컬라이즈 README 파일 (en, uk, de, es, fr, pt-BR, tr, zh-CN, zh-TW, ja, ko)
 ├── locales/              # 17개 온디맨드 언어 팩 (uk, be, zh-CN/TW, pt-BR, pl, tr, fr, es, de, it, ja, ko, id, vi, th, hi)
 ├── assets/               # 로고, 쇼케이스 애니메이션 및 2560x1440 스크린샷
 ├── src/                  # 25개 격리된 Boot Fuse 모듈 (core, native-settings, visual-fx, security, telemetry...)
