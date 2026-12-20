@@ -1,13 +1,18 @@
-// Compact RU / EN pill + quick settings popover + Alt+Shift+L hotkey (zero layout thrashing, zero innerHTML XSS)
+// Language switching runtime, cross-frame sync, Alt+Shift+L hotkey & GitHub Releases updater
+// All visual settings live natively inside official Antigravity Settings (src/native-settings.js);
+// zero floating corner capsule and zero legacy overlay popovers.
 
 function broadcastLangToSubframes(lang) {
     if (typeof document === 'undefined' || !document.querySelectorAll) return;
     try {
+        const dict = (lang !== 'en' && lang !== 'ru' && typeof loadLocaleDict === 'function')
+            ? loadLocaleDict(lang)
+            : null;
         const frames = document.querySelectorAll('iframe');
         for (let i = 0; i < frames.length; i++) {
             try {
                 if (frames[i] && frames[i].contentWindow) {
-                    frames[i].contentWindow.postMessage({ type: 'ANTIGRAVITY_RU_LANG_SYNC', lang }, '*');
+                    frames[i].contentWindow.postMessage({ type: 'ANTIGRAVITY_RU_LANG_SYNC', lang, dict }, '*');
                 }
             } catch {}
         }
@@ -29,13 +34,22 @@ function broadcastSettingsToSubframes(settings) {
 }
 
 function applyLanguageMode(nextLang, persist) {
-    const lang = persist ? setSavedLanguage(nextLang) : (currentUiLang = (nextLang === 'en' ? 'en' : 'ru'));
+    const normalized = typeof normalizeLanguageCode === 'function'
+        ? (normalizeLanguageCode(nextLang) || 'ru')
+        : (nextLang === 'en' ? 'en' : 'ru');
+    const lang = persist ? setSavedLanguage(normalized) : (currentUiLang = normalized);
+    if (!persist && lang !== 'en') {
+        lastNonEnLang = lang;
+    }
+
+    if (typeof regexTranslationCache !== 'undefined' && typeof regexTranslationCache.clear === 'function') {
+        regexTranslationCache.clear();
+    }
 
     if (typeof document !== 'undefined' && document.body) {
-        if (lang === 'en') {
-            stopObserving();
-            restoreOriginalTree();
-        } else {
+        stopObserving();
+        restoreOriginalTree();
+        if (lang !== 'en') {
             translateTree(document.body);
             startObserving();
         }
@@ -45,33 +59,17 @@ function applyLanguageMode(nextLang, persist) {
         broadcastLangToSubframes(lang);
     }
 
-    if (typeof runZenUiDomPass === 'function') {
-        runZenUiDomPass();
-    }
-    if (typeof runPrivacyShieldPass === 'function') {
-        runPrivacyShieldPass();
-    }
-    if (typeof updatePulseDom === 'function') {
-        updatePulseDom();
-    }
+    if (typeof runZenUiDomPass === 'function') runZenUiDomPass();
+    if (typeof runPrivacyShieldPass === 'function') runPrivacyShieldPass();
+    if (typeof updatePulseDom === 'function') updatePulseDom();
     if (typeof inspectPromptTokenTarget === 'function' && typeof agyTokenMeterState !== 'undefined' && agyTokenMeterState.activeInput) {
         inspectPromptTokenTarget(agyTokenMeterState.activeInput);
     }
-    if (typeof syncBookmarkUi === 'function') {
-        syncBookmarkUi();
-    }
-    if (typeof renderSessionStatsUi === 'function') {
-        renderSessionStatsUi();
-    }
-    if (typeof syncTurnMinimap === 'function') {
-        syncTurnMinimap();
-    }
-    if (typeof scanPreviewableCodeBlocks === 'function') {
-        scanPreviewableCodeBlocks();
-    }
-    if (typeof renderQuickChipsBar === 'function') {
-        renderQuickChipsBar();
-    }
+    if (typeof syncBookmarkUi === 'function') syncBookmarkUi();
+    if (typeof renderSessionStatsUi === 'function') renderSessionStatsUi();
+    if (typeof syncTurnMinimap === 'function') syncTurnMinimap();
+    if (typeof scanPreviewableCodeBlocks === 'function') scanPreviewableCodeBlocks();
+    if (typeof renderQuickChipsBar === 'function') renderQuickChipsBar();
     if (typeof agyChipsState !== 'undefined' && agyChipsState.popOpen && typeof renderQuickChipsPopover === 'function') {
         renderQuickChipsPopover();
     }
@@ -82,7 +80,7 @@ function applyLanguageMode(nextLang, persist) {
         closeLiveTranslatePopover();
     }
     if (typeof document !== 'undefined' && document.querySelectorAll) {
-        const isRuMode = lang !== 'en';
+        const isRuMode = lang === 'ru';
         const pvCards = document.querySelectorAll('.agy-ru-preview-card');
         for (let i = 0; i < pvCards.length; i++) {
             const card = pvCards[i];
@@ -102,7 +100,7 @@ function applyLanguageMode(nextLang, persist) {
         }
         const rsBar = document.getElementById('antigravity-ru-search-bar');
         if (rsBar) {
-            rsBar.setAttribute('aria-label', isRuMode ? 'Подсказки перевода запроса RU на EN' : 'RU-to-EN search query suggestions');
+            rsBar.setAttribute('aria-label', isRuMode ? 'Подсказки перевода запроса RU на EN' : 'Localized-to-EN search query suggestions');
             const rsHint = rsBar.querySelector && rsBar.querySelector('.agy-rs-hint');
             if (rsHint) {
                 rsHint.title = isRuMode ? 'Нажмите Tab для подстановки первого варианта' : 'Press Tab to insert the first suggestion';
@@ -112,133 +110,28 @@ function applyLanguageMode(nextLang, persist) {
     if (typeof updateCollectorBadge === 'function' && typeof document !== 'undefined' && document.getElementById('antigravity-ru-collector')) {
         updateCollectorBadge();
     }
-
-    updateLangSwitcherPill();
-    syncSettingsPanelUi();
+    if (typeof syncNativeSettingsPage === 'function') {
+        syncNativeSettingsPage(true);
+    }
     return lang;
 }
 
 function toggleLanguageMode() {
-    return applyLanguageMode(isEnglishMode() ? 'ru' : 'en', true);
+    const target = isEnglishMode()
+        ? (typeof getLastNonEnglishLanguage === 'function' ? getLastNonEnglishLanguage() : 'ru')
+        : 'en';
+    return applyLanguageMode(target, true);
 }
 
-function updateLangSwitcherPill() {
-    if (typeof document === 'undefined') return;
-    const btn = document.getElementById('antigravity-ru-switcher');
-    if (!btn) return;
-    const isRu = !isEnglishMode();
-    const isDev = isRu && typeof getAgySettings === 'function' && getAgySettings().devRussian;
-    btn.textContent = isRu ? (isDev ? 'RU·dev' : 'RU') : 'EN';
-    btn.setAttribute('data-lang', isRu ? 'ru' : 'en');
-    btn.title = isRu
-        ? 'Язык: Русский (ЛКМ или Alt+Shift+L → English, ПКМ → настройки)'
-        : 'Language: English (click or Alt+Shift+L → Русский, right-click → settings)';
-}
-
-function isSettingsPanelOpen() {
-    if (typeof document === 'undefined') return false;
-    const panel = document.getElementById('antigravity-ru-panel');
-    return !!(panel && panel.getAttribute('data-open') === '1');
-}
-
-function closeSettingsPanel() {
-    if (typeof document === 'undefined') return;
-    const panel = document.getElementById('antigravity-ru-panel');
-    if (panel) panel.setAttribute('data-open', '0');
-    const wrap = document.getElementById('antigravity-ru-switcher-wrap');
-    if (wrap) wrap.setAttribute('data-panel-open', '0');
-}
-
-const agyPanelI18nBindings = [];
-function isPanelRu() {
-    return typeof isEnglishMode === 'function' ? !isEnglishMode() : true;
-}
-function bindPanelText(el, ru, en) {
-    if (!el) return el;
-    el.textContent = isPanelRu() ? ru : en;
-    agyPanelI18nBindings.push({ el, attr: null, ru, en });
-    return el;
-}
-function bindPanelAttr(el, attr, ru, en) {
-    if (!el) return el;
-    const val = isPanelRu() ? ru : en;
-    if (attr === 'title') el.title = val;
-    else if (typeof el.setAttribute === 'function') el.setAttribute(attr, val);
-    agyPanelI18nBindings.push({ el, attr, ru, en });
-    return el;
-}
-function applyPanelI18n(isRu) {
-    for (let i = 0; i < agyPanelI18nBindings.length; i++) {
-        const b = agyPanelI18nBindings[i];
-        const val = isRu ? b.ru : b.en;
-        if (!b.attr) b.el.textContent = val;
-        else if (b.attr === 'title') b.el.title = val;
-        else if (typeof b.el.setAttribute === 'function') b.el.setAttribute(b.attr, val);
+function syncSettingsPanelUi() {
+    if (typeof syncNativeSettingsPage === 'function') {
+        syncNativeSettingsPage(true);
     }
-}
-
-const AGY_PANEL_TABS = [
-    { id: 'lang', label: 'Язык', labelEn: 'Lang' },
-    { id: 'wallpaper', label: 'Фон', labelEn: 'Backdrop' },
-    { id: 'visual', label: 'Эффекты', labelEn: 'Effects' },
-    { id: 'appearance', label: 'Вид', labelEn: 'View' },
-    { id: 'chat', label: 'Чат', labelEn: 'Chat' }
-];
-let activeSettingsTab = 'lang';
-
-function setActiveSettingsTab(tabId, focusTab) {
-    if (!AGY_PANEL_TABS.some((t) => t.id === tabId)) return activeSettingsTab;
-    activeSettingsTab = tabId;
-    if (typeof document === 'undefined') return activeSettingsTab;
-    for (let i = 0; i < AGY_PANEL_TABS.length; i++) {
-        const t = AGY_PANEL_TABS[i];
-        const isSelected = t.id === tabId;
-        const tabBtn = document.getElementById(`agy-ru-tab-${t.id}`);
-        const pane = document.getElementById(`agy-ru-pane-${t.id}`);
-        if (tabBtn) {
-            tabBtn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
-            tabBtn.tabIndex = isSelected ? 0 : -1;
-            if (isSelected && focusTab && typeof tabBtn.focus === 'function') {
-                tabBtn.focus();
-            }
-        }
-        if (pane) {
-            pane.hidden = !isSelected;
-            if (isSelected) {
-                pane.removeAttribute('hidden');
-            } else {
-                pane.setAttribute('hidden', '');
-            }
-        }
-    }
-    return activeSettingsTab;
-}
-
-function openSettingsPanel(tabId) {
-    if (typeof document === 'undefined') return;
-    const panel = document.getElementById('antigravity-ru-panel');
-    if (!panel) return;
-    if (tabId) setActiveSettingsTab(tabId, false);
-    panel.setAttribute('data-open', '1');
-    const wrap = document.getElementById('antigravity-ru-switcher-wrap');
-    if (wrap) wrap.setAttribute('data-panel-open', '1');
-    syncSettingsPanelUi();
-}
-
-function toggleSettingsPanel() {
-    if (typeof document === 'undefined') return;
-    const panel = document.getElementById('antigravity-ru-panel');
-    if (!panel) return;
-    const nextOpen = panel.getAttribute('data-open') !== '1';
-    panel.setAttribute('data-open', nextOpen ? '1' : '0');
-    const wrap = document.getElementById('antigravity-ru-switcher-wrap');
-    if (wrap) wrap.setAttribute('data-panel-open', nextOpen ? '1' : '0');
-    if (nextOpen) syncSettingsPanelUi();
 }
 
 const AGY_UPDATE_POLL_MS = 30 * 60 * 1000;
 const agyUpdateState = {
-    status: 'idle', // 'idle' | 'checking' | 'up-to-date' | 'available' | 'installing' | 'error'
+    status: 'idle',
     hasUpdate: false,
     latestTag: '',
     latestVersion: '',
@@ -250,74 +143,6 @@ const agyUpdateState = {
 let agyUpdateResetTimer = null;
 let agyUpdatePollTimer = null;
 
-function syncUpdaterUi() {
-    if (typeof document === 'undefined') return;
-    const isRu = isPanelRu();
-    const checkBtn = document.getElementById('agy-ru-check-update');
-    const updBtn = document.getElementById('agy-ru-update-btn');
-    const gearBtn = document.getElementById('antigravity-ru-gear');
-
-    if (gearBtn) {
-        gearBtn.setAttribute('data-has-update', agyUpdateState.hasUpdate ? '1' : '0');
-        const verSuffix = typeof AGY_RU_VERSION === 'string' && AGY_RU_VERSION ? ` (v${AGY_RU_VERSION})` : '';
-        gearBtn.title = isRu
-            ? (agyUpdateState.hasUpdate && agyUpdateState.latestTag
-                ? `Настройки Antigravity RU${verSuffix} — доступно обновление ${agyUpdateState.latestTag}`
-                : `Настройки Antigravity RU${verSuffix}`)
-            : (agyUpdateState.hasUpdate && agyUpdateState.latestTag
-                ? `Antigravity Suite Settings${verSuffix} — update ${agyUpdateState.latestTag} available`
-                : `Antigravity Suite Settings${verSuffix}`);
-    }
-
-    if (updBtn) {
-        if (agyUpdateState.hasUpdate && agyUpdateState.latestTag) {
-            updBtn.style.display = 'inline-flex';
-            if (agyUpdateState.status === 'installing') {
-                updBtn.textContent = isRu ? 'Обновление…' : 'Updating…';
-                updBtn.disabled = true;
-            } else if (agyUpdateState.status === 'restarting') {
-                updBtn.textContent = isRu ? 'Перезапуск…' : 'Restarting…';
-                updBtn.disabled = true;
-            } else {
-                updBtn.textContent = `↑ ${agyUpdateState.latestTag}`;
-                updBtn.disabled = false;
-                updBtn.title = isRu
-                    ? (agyUpdateState.canSelfUpdate
-                        ? `Доступна новая версия ${agyUpdateState.latestTag} — нажмите, чтобы обновить и перезапустить`
-                        : `Доступна новая версия ${agyUpdateState.latestTag} — открыть релиз на GitHub`)
-                    : (agyUpdateState.canSelfUpdate
-                        ? `New version ${agyUpdateState.latestTag} available — click to update & restart`
-                        : `New version ${agyUpdateState.latestTag} available — open GitHub Release`);
-            }
-        } else {
-            updBtn.style.display = 'none';
-            updBtn.disabled = false;
-        }
-    }
-
-    if (checkBtn) {
-        checkBtn.style.display = agyUpdateState.hasUpdate ? 'none' : 'inline-flex';
-        checkBtn.setAttribute('data-state', agyUpdateState.status);
-        if (agyUpdateState.status === 'checking') {
-            checkBtn.textContent = '↻';
-            checkBtn.title = isRu ? 'Проверка обновлений на GitHub…' : 'Checking GitHub for updates…';
-            checkBtn.disabled = true;
-        } else if (agyUpdateState.status === 'up-to-date') {
-            checkBtn.textContent = '✓';
-            checkBtn.title = isRu ? 'Установлена последняя версия' : 'Up to date';
-            checkBtn.disabled = false;
-        } else if (agyUpdateState.status === 'error') {
-            checkBtn.textContent = '!';
-            checkBtn.title = agyUpdateState.error || (isRu ? 'Не удалось проверить обновления' : 'Could not check for updates');
-            checkBtn.disabled = false;
-        } else {
-            checkBtn.textContent = '↻';
-            checkBtn.title = isRu ? 'Проверить обновления на GitHub' : 'Check GitHub for updates';
-            checkBtn.disabled = false;
-        }
-    }
-}
-
 async function checkForAgyUpdates(opts) {
     const force = Boolean(opts && opts.force);
     const manual = Boolean(opts && opts.manual);
@@ -325,16 +150,12 @@ async function checkForAgyUpdates(opts) {
     if (!bridge || typeof bridge.check !== 'function') {
         if (manual) {
             agyUpdateState.status = 'error';
-            agyUpdateState.error = isPanelRu()
+            agyUpdateState.error = isRussianMode()
                 ? 'Перепатчите IDE для проверки обновлений'
                 : 'Re-patch the IDE to enable update checks';
-            syncUpdaterUi();
             clearTimeout(agyUpdateResetTimer);
             agyUpdateResetTimer = setTimeout(() => {
-                if (agyUpdateState.status === 'error') {
-                    agyUpdateState.status = 'idle';
-                    syncUpdaterUi();
-                }
+                if (agyUpdateState.status === 'error') agyUpdateState.status = 'idle';
             }, 3000);
         }
         return { ok: false, unavailable: true };
@@ -346,7 +167,6 @@ async function checkForAgyUpdates(opts) {
 
     agyUpdateState.status = 'checking';
     agyUpdateState.error = '';
-    syncUpdaterUi();
 
     try {
         const res = await bridge.check({ force });
@@ -358,1331 +178,57 @@ async function checkForAgyUpdates(opts) {
             agyUpdateState.canSelfUpdate = Boolean(res.canSelfUpdate);
             agyUpdateState.isDevRepo = Boolean(res.isDevRepo);
             agyUpdateState.status = res.hasUpdate ? 'available' : (manual ? 'up-to-date' : 'idle');
-            syncUpdaterUi();
+            if (typeof syncNativeSettingsPage === 'function') syncNativeSettingsPage(false);
             if (!res.hasUpdate && manual) {
                 clearTimeout(agyUpdateResetTimer);
                 agyUpdateResetTimer = setTimeout(() => {
-                    if (agyUpdateState.status === 'up-to-date') {
-                        agyUpdateState.status = 'idle';
-                        syncUpdaterUi();
-                    }
+                    if (agyUpdateState.status === 'up-to-date') agyUpdateState.status = 'idle';
                 }, 3200);
             }
             return res;
         }
         agyUpdateState.status = manual ? 'error' : 'idle';
-        agyUpdateState.error = (res && res.error) || (isPanelRu() ? 'Не удалось проверить обновления' : 'Failed to check for updates');
-        syncUpdaterUi();
-        if (manual) {
-            clearTimeout(agyUpdateResetTimer);
-            agyUpdateResetTimer = setTimeout(() => {
-                if (agyUpdateState.status === 'error') {
-                    agyUpdateState.status = 'idle';
-                    syncUpdaterUi();
-                }
-            }, 3000);
-        }
+        agyUpdateState.error = (res && res.error) || (isRussianMode() ? 'Не удалось проверить обновления' : 'Failed to check for updates');
         return res || { ok: false };
     } catch (err) {
         agyUpdateState.status = manual ? 'error' : 'idle';
-        agyUpdateState.error = (err && err.message) || (isPanelRu() ? 'Нет подключения к GitHub' : 'Cannot reach GitHub');
-        syncUpdaterUi();
-        if (manual) {
-            clearTimeout(agyUpdateResetTimer);
-            agyUpdateResetTimer = setTimeout(() => {
-                if (agyUpdateState.status === 'error') {
-                    agyUpdateState.status = 'idle';
-                    syncUpdaterUi();
-                }
-            }, 3000);
-        }
+        agyUpdateState.error = (err && err.message) || (isRussianMode() ? 'Нет подключения к GitHub' : 'Cannot reach GitHub');
         return { ok: false, error: agyUpdateState.error };
     }
 }
 
 async function triggerAgyUpdateInstall() {
     const bridge = typeof window !== 'undefined' ? window.__antigravity_ru_updater : null;
-    const updBtn = typeof document !== 'undefined' ? document.getElementById('agy-ru-update-btn') : null;
     if (!bridge || typeof bridge.install !== 'function') return { ok: false };
 
     agyUpdateState.status = 'installing';
-    syncUpdaterUi();
     try {
         const res = await bridge.install(agyUpdateState.latestTag);
-        const isRu = isPanelRu();
         if (res && res.ok) {
             agyUpdateState.status = 'restarting';
-            syncUpdaterUi();
-            // Safety recovery if download/network fails silently and IDE never restarts
             clearTimeout(agyUpdateResetTimer);
             agyUpdateResetTimer = setTimeout(() => {
-                if (agyUpdateState.status === 'restarting') {
-                    agyUpdateState.status = 'available';
-                    syncUpdaterUi();
-                }
+                if (agyUpdateState.status === 'restarting') agyUpdateState.status = 'available';
             }, 60000);
             if (agyUpdateResetTimer && typeof agyUpdateResetTimer.unref === 'function') {
                 agyUpdateResetTimer.unref();
             }
             return res;
         }
-        // Local .git dev repo or missing update.cjs -> open GitHub Release page cleanly
         if (typeof bridge.openRelease === 'function') {
             await bridge.openRelease((res && res.releaseUrl) || agyUpdateState.releaseUrl);
         }
         agyUpdateState.status = 'available';
-        syncUpdaterUi();
-        if (updBtn) {
-            updBtn.textContent = (res && res.dirtyRepo)
-                ? (isRu ? 'Грязный git ↗' : 'Dirty git ↗')
-                : (isRu ? 'Релиз ↗' : 'Release ↗');
-            setTimeout(() => syncUpdaterUi(), 2400);
-        }
         return res || { ok: false };
     } catch {
         agyUpdateState.status = 'available';
-        syncUpdaterUi();
         return { ok: false };
     }
-}
-
-function syncSettingsPanelUi() {
-    if (typeof document === 'undefined') return;
-    updateLangSwitcherPill();
-    const cfg = typeof getAgySettings === 'function' ? getAgySettings() : {};
-
-    const wrap = document.getElementById('antigravity-ru-switcher-wrap');
-    if (wrap) {
-        wrap.setAttribute('data-autohide', cfg.autoHidePill ? '1' : '0');
-    }
-
-    const syncToggle = (id, checked) => {
-        const el = document.getElementById(id);
-        if (el) el.setAttribute('aria-checked', checked ? 'true' : 'false');
-    };
-
-    syncToggle('agy-ru-opt-devru', Boolean(cfg.devRussian));
-    syncToggle('agy-ru-opt-autoupdate', cfg.autoCheckUpdates !== false);
-    syncToggle('agy-ru-opt-secret', cfg.secretGuard !== false);
-    syncToggle('agy-ru-opt-upgrade', Boolean(cfg.hideUpgradeBanner));
-    syncToggle('agy-ru-opt-ligatures', cfg.codeLigatures !== false);
-    syncToggle('agy-ru-opt-codefold', cfg.codeFolding !== false);
-    syncToggle('agy-ru-opt-turnnav', cfg.turnNav !== false);
-    syncToggle('agy-ru-opt-glow', Boolean(cfg.composerGlow));
-    syncToggle('agy-ru-opt-cursorglow', Boolean(cfg.cursorGlow));
-    syncToggle('agy-ru-opt-typingsparks', Boolean(cfg.typingSparks));
-    syncToggle('agy-ru-opt-tokens', cfg.promptTokens !== false);
-    syncToggle('agy-ru-opt-cmdshield', cfg.commandShield !== false);
-    syncToggle('agy-ru-opt-privacy', Boolean(cfg.privacyCurtain));
-    syncToggle('agy-ru-opt-sidebarbeam', cfg.sidebarBeam !== false);
-    syncToggle('agy-ru-opt-tod', Boolean(cfg.timeOfDayTheme));
-    syncToggle('agy-ru-opt-bookmarks', cfg.chatBookmarks !== false);
-    syncToggle('agy-ru-opt-rusearch', cfg.ruSearch !== false);
-    syncToggle('agy-ru-opt-livetr', cfg.liveTranslate !== false);
-    syncToggle('agy-ru-opt-stats', cfg.sessionStats !== false);
-    syncToggle('agy-ru-opt-hidemic', Boolean(cfg.hideMicButton));
-    syncToggle('agy-ru-opt-minimap', cfg.turnMinimap !== false);
-    syncToggle('agy-ru-opt-preview', cfg.codePreview !== false);
-    syncToggle('agy-ru-opt-chips', cfg.quickChips !== false);
-    syncToggle('agy-ru-opt-autohide', Boolean(cfg.autoHidePill));
-
-    const uiFontSel = document.getElementById('agy-ru-select-uifont');
-    if (uiFontSel) uiFontSel.value = cfg.uiFont || 'default';
-    const codeFontSel = document.getElementById('agy-ru-select-codefont');
-    if (codeFontSel) codeFontSel.value = cfg.codeFont || 'default';
-    const customCssInput = document.getElementById('agy-ru-custom-css');
-    if (customCssInput && typeof getCustomCss === 'function') {
-        const storedCss = getCustomCss();
-        if (document.activeElement !== customCssInput) customCssInput.value = storedCss;
-    }
-
-    const curTheme = cfg.theme || 'default';
-    const themeBtns = document.querySelectorAll('#antigravity-ru-panel [data-set-theme]');
-    for (let i = 0; i < themeBtns.length; i++) {
-        const b = themeBtns[i];
-        const active = b.getAttribute('data-set-theme') === curTheme;
-        b.setAttribute('data-active', active ? '1' : '0');
-        b.setAttribute('aria-pressed', active ? 'true' : 'false');
-    }
-
-    const curAccent = cfg.accent || 'blue';
-    const accentBtns = document.querySelectorAll('#antigravity-ru-panel [data-set-accent]');
-    for (let i = 0; i < accentBtns.length; i++) {
-        const b = accentBtns[i];
-        const active = b.getAttribute('data-set-accent') === curAccent;
-        b.setAttribute('data-active', active ? '1' : '0');
-        b.setAttribute('aria-pressed', active ? 'true' : 'false');
-    }
-
-    const curWp = cfg.wallpaper || 'none';
-    const wpBtns = document.querySelectorAll('#antigravity-ru-panel [data-set-wallpaper]');
-    for (let i = 0; i < wpBtns.length; i++) {
-        const b = wpBtns[i];
-        const active = b.getAttribute('data-set-wallpaper') === curWp;
-        b.setAttribute('data-active', active ? '1' : '0');
-        b.setAttribute('aria-pressed', active ? 'true' : 'false');
-    }
-
-    const wpControls = document.getElementById('agy-ru-wp-controls');
-    if (wpControls) {
-        wpControls.setAttribute('data-disabled', curWp === 'none' ? '1' : '0');
-    }
-
-    const curWpOp = cfg.wallpaperOpacity || '35';
-    const wpOpBtns = document.querySelectorAll('#antigravity-ru-panel [data-wp-opacity]');
-    for (let i = 0; i < wpOpBtns.length; i++) {
-        const b = wpOpBtns[i];
-        b.setAttribute('data-active', b.getAttribute('data-wp-opacity') === curWpOp ? '1' : '0');
-    }
-
-    const curWpBlur = cfg.wallpaperBlur || '0';
-    const wpBlurBtns = document.querySelectorAll('#antigravity-ru-panel [data-wp-blur]');
-    for (let i = 0; i < wpBlurBtns.length; i++) {
-        const b = wpBlurBtns[i];
-        b.setAttribute('data-active', b.getAttribute('data-wp-blur') === curWpBlur ? '1' : '0');
-    }
-
-    const wpFileStatus = document.getElementById('agy-ru-wp-file-status');
-    const wpClearBtn = document.getElementById('agy-ru-wp-clear');
-    const customMeta = typeof readStoredCustomWallpaper === 'function' ? readStoredCustomWallpaper() : null;
-    const isRu = isPanelRu();
-    if (wpFileStatus) {
-        wpFileStatus.textContent = customMeta && customMeta.name
-            ? (isRu ? `Файл: ${customMeta.name}` : `File: ${customMeta.name}`)
-            : (isRu ? 'Локально, 0 сети (PNG/JPG/WebP/GIF/MP4)' : 'Local only, 0 network (PNG/JPG/WebP/GIF/MP4)');
-    }
-    if (wpClearBtn) {
-        wpClearBtn.style.display = customMeta ? 'inline-flex' : 'none';
-    }
-
-    const curFx = cfg.ambientFx || 'none';
-    const fxBtns = document.querySelectorAll('#antigravity-ru-panel [data-set-fx]');
-    for (let i = 0; i < fxBtns.length; i++) {
-        const b = fxBtns[i];
-        const active = b.getAttribute('data-set-fx') === curFx;
-        b.setAttribute('data-active', active ? '1' : '0');
-        b.setAttribute('aria-pressed', active ? 'true' : 'false');
-    }
-
-    const intensityRow = document.getElementById('agy-ru-fx-intensity-row');
-    if (intensityRow) {
-        intensityRow.setAttribute('data-disabled', curFx === 'none' ? '1' : '0');
-    }
-
-    const curIntensity = cfg.ambientIntensity || 'medium';
-    const intensityBtns = document.querySelectorAll('#antigravity-ru-panel [data-fx-intensity]');
-    for (let i = 0; i < intensityBtns.length; i++) {
-        const b = intensityBtns[i];
-        b.setAttribute('data-active', b.getAttribute('data-fx-intensity') === curIntensity ? '1' : '0');
-    }
-
-    const widthButtons = document.querySelectorAll('#antigravity-ru-panel [data-chat-width]');
-    for (let i = 0; i < widthButtons.length; i++) {
-        const b = widthButtons[i];
-        b.setAttribute('data-active', b.getAttribute('data-chat-width') === (cfg.chatWidth || 'default') ? '1' : '0');
-    }
-
-    const scaleButtons = document.querySelectorAll('#antigravity-ru-panel [data-font-scale]');
-    const curScale = cfg.chatFontScale || '100';
-    for (let i = 0; i < scaleButtons.length; i++) {
-        const b = scaleButtons[i];
-        b.setAttribute('data-active', b.getAttribute('data-font-scale') === curScale ? '1' : '0');
-    }
-
-    const langButtons = document.querySelectorAll('#antigravity-ru-panel [data-set-lang]');
-    const curLang = getSavedLanguage();
-    for (let i = 0; i < langButtons.length; i++) {
-        const b = langButtons[i];
-        b.setAttribute('data-active', b.getAttribute('data-set-lang') === curLang ? '1' : '0');
-    }
-
-    applyPanelI18n(isRu);
-    syncUpdaterUi();
-}
-
-function buildSettingsPanel() {
-    agyPanelI18nBindings.length = 0;
-    const panel = document.createElement('div');
-    panel.id = 'antigravity-ru-panel';
-    panel.setAttribute('data-open', '0');
-    panel.setAttribute('role', 'dialog');
-    panel.setAttribute('aria-labelledby', 'agy-ru-panel-title');
-
-    const header = document.createElement('div');
-    header.className = 'agy-p-header';
-    const titleWrap = document.createElement('div');
-    titleWrap.className = 'agy-p-title-wrap';
-    const title = document.createElement('h2');
-    title.id = 'agy-ru-panel-title';
-    title.className = 'agy-p-title';
-    bindPanelText(title, 'Antigravity RU', 'Antigravity Suite');
-    titleWrap.appendChild(title);
-    const ver = typeof AGY_RU_VERSION === 'string' && AGY_RU_VERSION ? AGY_RU_VERSION : '';
-    if (ver) {
-        const verBadge = document.createElement('span');
-        verBadge.id = 'agy-ru-version';
-        verBadge.className = 'agy-p-ver';
-        verBadge.textContent = 'v' + ver;
-        bindPanelAttr(verBadge, 'title', 'Версия Antigravity RU', 'Antigravity Suite version');
-        titleWrap.appendChild(verBadge);
-    }
-    const checkUpdBtn = document.createElement('button');
-    checkUpdBtn.type = 'button';
-    checkUpdBtn.id = 'agy-ru-check-update';
-    checkUpdBtn.className = 'agy-p-upd-check';
-    checkUpdBtn.textContent = '↻';
-    bindPanelAttr(checkUpdBtn, 'title', 'Проверить обновления на GitHub', 'Check GitHub for updates');
-    bindPanelAttr(checkUpdBtn, 'aria-label', 'Проверить обновления', 'Check for updates');
-    checkUpdBtn.addEventListener('click', (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        checkForAgyUpdates({ force: true, manual: true });
-    });
-    titleWrap.appendChild(checkUpdBtn);
-
-    const updBtn = document.createElement('button');
-    updBtn.type = 'button';
-    updBtn.id = 'agy-ru-update-btn';
-    updBtn.className = 'agy-p-upd-btn';
-    updBtn.style.display = 'none';
-    updBtn.addEventListener('click', (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        triggerAgyUpdateInstall();
-    });
-    titleWrap.appendChild(updBtn);
-    const closeBtn = document.createElement('button');
-    closeBtn.type = 'button';
-    closeBtn.className = 'agy-p-close';
-    closeBtn.textContent = '✕';
-    bindPanelAttr(closeBtn, 'title', 'Закрыть (Esc)', 'Close (Esc)');
-    bindPanelAttr(closeBtn, 'aria-label', 'Закрыть настройки', 'Close settings');
-    closeBtn.addEventListener('click', (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        closeSettingsPanel();
-    });
-    header.appendChild(titleWrap);
-    header.appendChild(closeBtn);
-    panel.appendChild(header);
-
-    // Accessible single-row tablist (selection follows focus on ArrowLeft/ArrowRight/Home/End)
-    const tablist = document.createElement('div');
-    tablist.className = 'agy-p-tabs';
-    tablist.setAttribute('role', 'tablist');
-    bindPanelAttr(tablist, 'aria-label', 'Разделы настроек Antigravity RU', 'Antigravity Suite settings tabs');
-
-    const panes = {};
-    for (let i = 0; i < AGY_PANEL_TABS.length; i++) {
-        const tabDef = AGY_PANEL_TABS[i];
-        const isInitial = tabDef.id === activeSettingsTab;
-
-        const tabBtn = document.createElement('button');
-        tabBtn.type = 'button';
-        tabBtn.id = `agy-ru-tab-${tabDef.id}`;
-        tabBtn.className = 'agy-p-tab';
-        tabBtn.setAttribute('role', 'tab');
-        tabBtn.setAttribute('aria-selected', isInitial ? 'true' : 'false');
-        tabBtn.setAttribute('data-tab-id', tabDef.id);
-        tabBtn.tabIndex = isInitial ? 0 : -1;
-        bindPanelText(tabBtn, tabDef.label, tabDef.labelEn || tabDef.label);
-        tabBtn.addEventListener('click', (ev) => {
-            ev.preventDefault();
-            ev.stopPropagation();
-            setActiveSettingsTab(tabDef.id, false);
-        });
-        tabBtn.addEventListener('keydown', (ev) => {
-            if (!ev) return;
-            const key = ev.key;
-            if (key !== 'ArrowRight' && key !== 'ArrowLeft' && key !== 'Home' && key !== 'End') return;
-            ev.preventDefault();
-            ev.stopPropagation();
-            const curIdx = AGY_PANEL_TABS.findIndex((t) => t.id === tabDef.id);
-            let nextIdx = curIdx;
-            if (key === 'ArrowRight') nextIdx = (curIdx + 1) % AGY_PANEL_TABS.length;
-            else if (key === 'ArrowLeft') nextIdx = (curIdx - 1 + AGY_PANEL_TABS.length) % AGY_PANEL_TABS.length;
-            else if (key === 'Home') nextIdx = 0;
-            else if (key === 'End') nextIdx = AGY_PANEL_TABS.length - 1;
-            setActiveSettingsTab(AGY_PANEL_TABS[nextIdx].id, true);
-        });
-        tablist.appendChild(tabBtn);
-
-        const pane = document.createElement('div');
-        pane.id = `agy-ru-pane-${tabDef.id}`;
-        pane.className = 'agy-p-pane';
-        pane.setAttribute('role', 'tabpanel');
-        pane.setAttribute('aria-labelledby', tabBtn.id);
-        if (!isInitial) {
-            pane.hidden = true;
-            pane.setAttribute('hidden', '');
-        }
-        const inner = document.createElement('div');
-        inner.className = 'agy-p-pane-inner';
-        pane.appendChild(inner);
-        panes[tabDef.id] = { pane, inner };
-    }
-    panel.appendChild(tablist);
-
-    const panesWrap = document.createElement('div');
-    panesWrap.className = 'agy-p-body';
-    for (let i = 0; i < AGY_PANEL_TABS.length; i++) {
-        panesWrap.appendChild(panes[AGY_PANEL_TABS[i].id].pane);
-    }
-    panel.appendChild(panesWrap);
-
-    const addSwitchRow = (container, id, label, hint, onToggle, labelEn, hintEn) => {
-        const row = document.createElement('div');
-        row.className = 'agy-p-row';
-        const left = document.createElement('div');
-        left.className = 'agy-p-text';
-        const l = document.createElement('div');
-        l.className = 'agy-p-lbl';
-        bindPanelText(l, label, labelEn || label);
-        const h = document.createElement('div');
-        h.className = 'agy-p-hint';
-        bindPanelText(h, hint, hintEn || hint);
-        left.appendChild(l);
-        left.appendChild(h);
-
-        const sw = document.createElement('button');
-        sw.type = 'button';
-        sw.id = id;
-        sw.className = 'agy-p-switch';
-        sw.setAttribute('role', 'switch');
-        sw.setAttribute('aria-checked', 'false');
-        sw.addEventListener('click', (ev) => {
-            ev.preventDefault();
-            ev.stopPropagation();
-            onToggle();
-        });
-
-        row.appendChild(left);
-        row.appendChild(sw);
-        container.appendChild(row);
-    };
-
-    // --- Tab 1: Язык / Lang ---
-    const langPane = panes.lang.inner;
-
-    const langRow = document.createElement('div');
-    langRow.className = 'agy-p-row';
-    const langText = document.createElement('div');
-    langText.className = 'agy-p-text';
-    const langLbl = document.createElement('div');
-    langLbl.className = 'agy-p-lbl';
-    bindPanelText(langLbl, 'Язык интерфейса', 'Interface language');
-    const langHint = document.createElement('div');
-    langHint.className = 'agy-p-hint';
-    bindPanelText(langHint, 'Быстрое переключение: Alt+Shift+L', 'Quick switch: Alt+Shift+L');
-    langText.appendChild(langLbl);
-    langText.appendChild(langHint);
-    const langSeg = document.createElement('div');
-    langSeg.className = 'agy-p-seg';
-    [['ru', 'RU'], ['en', 'EN']].forEach(([code, text]) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.setAttribute('data-set-lang', code);
-        b.textContent = text;
-        b.addEventListener('click', () => applyLanguageMode(code, true));
-        langSeg.appendChild(b);
-    });
-    langRow.appendChild(langText);
-    langRow.appendChild(langSeg);
-    langPane.appendChild(langRow);
-
-    addSwitchRow(
-        langPane,
-        'agy-ru-opt-devru',
-        'Dev-русский',
-        'Оставлять Commit/Push/Branch/Workspace на EN',
-        () => updateAgySettings({ devRussian: !getAgySettings().devRussian }, true),
-        'Dev-Russian',
-        'Keep Commit/Push/Branch/Workspace in English (RU mode)'
-    );
-
-    addSwitchRow(
-        langPane,
-        'agy-ru-opt-rusearch',
-        'Обратный RU → EN поиск',
-        'Подсказки английских ключей в Настройках и палитре',
-        () => updateAgySettings({ ruSearch: getAgySettings().ruSearch === false }, true),
-        'Reverse RU → EN search',
-        'English query chips when typing Cyrillic in Settings'
-    );
-
-    addSwitchRow(
-        langPane,
-        'agy-ru-opt-livetr',
-        'Свой перевод (Alt+Shift+Click)',
-        'Клик по любой фразе в UI для правки на лету',
-        () => updateAgySettings({ liveTranslate: getAgySettings().liveTranslate === false }, true),
-        'Live edit (Alt+Shift+Click)',
-        'Click any UI phrase to customize its translation live'
-    );
-
-    addSwitchRow(
-        langPane,
-        'agy-ru-opt-autoupdate',
-        'Автопроверка обновлений',
-        'Проверять новые релизы на GitHub раз в 30 мин',
-        () => updateAgySettings({ autoCheckUpdates: getAgySettings().autoCheckUpdates === false }, true),
-        'Auto-check updates',
-        'Check GitHub Releases every 30 min'
-    );
-
-    // --- Tab 2: Фон / Backdrop ---
-    const bgPane = panes.wallpaper.inner;
-
-    const wpSection = document.createElement('div');
-    wpSection.className = 'agy-p-row agy-p-row-col';
-    const wpLbl = document.createElement('div');
-    wpLbl.className = 'agy-p-lbl';
-    bindPanelText(wpLbl, 'Живые обои и фон', 'Live wallpapers & backdrop');
-    wpSection.appendChild(wpLbl);
-
-    const wpFileInput = document.createElement('input');
-    wpFileInput.type = 'file';
-    wpFileInput.id = 'agy-ru-wp-file-input';
-    wpFileInput.accept = 'image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm';
-    wpFileInput.style.display = 'none';
-    wpFileInput.addEventListener('change', () => {
-        const file = wpFileInput.files && wpFileInput.files[0];
-        if (!file || typeof setCustomWallpaperFile !== 'function') return;
-        setCustomWallpaperFile(file, () => {
-            syncSettingsPanelUi();
-        });
-        wpFileInput.value = '';
-    });
-
-    const wpGrid = document.createElement('div');
-    wpGrid.className = 'agy-p-fx-grid';
-    const wpList = typeof AGY_WALLPAPER_PRESETS !== 'undefined'
-        ? AGY_WALLPAPER_PRESETS
-        : [
-            { id: 'none', label: 'Нет', hint: 'Чистый фон' },
-            { id: 'aether-cipher', label: 'Эфир-горизонт', hint: 'Шифр и сияние' },
-            { id: 'optical-prism', label: 'Призма-матрица', hint: 'Матрица и аура' },
-            { id: 'neural-matrix', label: 'Нейро-матрица', hint: 'Живой ритм ИИ' },
-            { id: 'prism-waves', label: 'Жидкая призма', hint: 'Шёлковый неон' },
-            { id: 'deep-nebula', label: 'Космос 4K', hint: 'Туманность' },
-            { id: 'synth-grid', label: 'Кибер-горизонт', hint: 'Неоновая сетка' },
-            { id: 'custom', label: 'Свой файл', hint: 'Фото / GIF / MP4' }
-        ];
-    wpList.forEach((wp) => {
-        const card = document.createElement('button');
-        card.type = 'button';
-        card.id = `agy-ru-wp-${wp.id}`;
-        card.className = `agy-p-fx-card agy-p-wp-preview-${wp.id}`;
-        card.setAttribute('data-set-wallpaper', wp.id);
-        card.setAttribute('aria-pressed', 'false');
-
-        const orb = document.createElement('span');
-        orb.className = 'agy-p-fx-orb';
-        orb.setAttribute('aria-hidden', 'true');
-
-        const meta = document.createElement('span');
-        meta.className = 'agy-p-card-meta';
-        const name = document.createElement('span');
-        name.className = 'agy-p-card-name';
-        bindPanelText(name, wp.label, wp.labelEn || wp.label);
-        const hint = document.createElement('span');
-        hint.className = 'agy-p-card-hint';
-        bindPanelText(hint, wp.hint, wp.hintEn || wp.hint);
-        meta.appendChild(name);
-        meta.appendChild(hint);
-
-        const check = document.createElement('span');
-        check.className = 'agy-p-card-check';
-        check.setAttribute('aria-hidden', 'true');
-        check.textContent = '✓';
-
-        card.appendChild(orb);
-        card.appendChild(meta);
-        card.appendChild(check);
-        card.addEventListener('click', (ev) => {
-            ev.preventDefault();
-            ev.stopPropagation();
-            if (wp.id === 'custom') {
-                const hasExisting = typeof readStoredCustomWallpaper === 'function' && readStoredCustomWallpaper();
-                if (!hasExisting) {
-                    wpFileInput.click();
-                    return;
-                }
-            }
-            updateAgySettings({ wallpaper: wp.id }, true);
-        });
-        wpGrid.appendChild(card);
-    });
-    wpSection.appendChild(wpGrid);
-
-    const wpActionRow = document.createElement('div');
-    wpActionRow.className = 'agy-p-wp-actions';
-    const wpPickBtn = document.createElement('button');
-    wpPickBtn.type = 'button';
-    wpPickBtn.id = 'agy-ru-wp-upload';
-    wpPickBtn.className = 'agy-p-io-btn';
-    bindPanelText(wpPickBtn, 'Выбрать фото / GIF / MP4', 'Choose image / GIF / MP4');
-    wpPickBtn.addEventListener('click', (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        wpFileInput.click();
-    });
-    const wpClearBtn = document.createElement('button');
-    wpClearBtn.type = 'button';
-    wpClearBtn.id = 'agy-ru-wp-clear';
-    wpClearBtn.className = 'agy-p-io-btn agy-p-io-reset agy-p-wp-clear-btn';
-    bindPanelText(wpClearBtn, 'Удалить', 'Remove');
-    wpClearBtn.style.display = 'none';
-    wpClearBtn.addEventListener('click', (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        if (typeof clearCustomWallpaper === 'function') clearCustomWallpaper();
-    });
-    wpActionRow.appendChild(wpPickBtn);
-    wpActionRow.appendChild(wpClearBtn);
-    wpActionRow.appendChild(wpFileInput);
-    wpSection.appendChild(wpActionRow);
-
-    const wpFileStatus = document.createElement('div');
-    wpFileStatus.id = 'agy-ru-wp-file-status';
-    wpFileStatus.className = 'agy-p-hint';
-    wpFileStatus.textContent = 'Локально, 0 сети (PNG/JPG/WebP/GIF/MP4)';
-    wpSection.appendChild(wpFileStatus);
-    bgPane.appendChild(wpSection);
-
-    const wpControls = document.createElement('div');
-    wpControls.id = 'agy-ru-wp-controls';
-    wpControls.className = 'agy-p-wp-controls';
-
-    const wpOpCol = document.createElement('div');
-    wpOpCol.className = 'agy-p-row agy-p-row-col';
-    const wpOpLbl = document.createElement('div');
-    wpOpLbl.className = 'agy-p-lbl';
-    bindPanelText(wpOpLbl, 'Яркость фона', 'Backdrop opacity');
-    const wpOpSeg = document.createElement('div');
-    wpOpSeg.className = 'agy-p-seg agy-p-seg-full';
-    [['20', '20%'], ['35', '35%'], ['50', '50%'], ['65', '65%']].forEach(([val, text]) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.setAttribute('data-wp-opacity', val);
-        b.textContent = text;
-        b.addEventListener('click', () => updateAgySettings({ wallpaperOpacity: val }, true));
-        wpOpSeg.appendChild(b);
-    });
-    wpOpCol.appendChild(wpOpLbl);
-    wpOpCol.appendChild(wpOpSeg);
-    wpControls.appendChild(wpOpCol);
-
-    const wpBlurCol = document.createElement('div');
-    wpBlurCol.className = 'agy-p-row agy-p-row-col';
-    const wpBlurLbl = document.createElement('div');
-    wpBlurLbl.className = 'agy-p-lbl';
-    bindPanelText(wpBlurLbl, 'Размытие фона', 'Backdrop blur');
-    const wpBlurSeg = document.createElement('div');
-    wpBlurSeg.className = 'agy-p-seg agy-p-seg-full';
-    [['0', '0px'], ['4', '4px'], ['10', '10px'], ['18', '18px']].forEach(([val, text]) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.setAttribute('data-wp-blur', val);
-        b.textContent = text;
-        b.addEventListener('click', () => updateAgySettings({ wallpaperBlur: val }, true));
-        wpBlurSeg.appendChild(b);
-    });
-    wpBlurCol.appendChild(wpBlurLbl);
-    wpBlurCol.appendChild(wpBlurSeg);
-    wpControls.appendChild(wpBlurCol);
-    bgPane.appendChild(wpControls);
-
-    const themeSection = document.createElement('div');
-    themeSection.className = 'agy-p-row agy-p-row-col';
-    const themeLbl = document.createElement('div');
-    themeLbl.className = 'agy-p-lbl';
-    bindPanelText(themeLbl, 'Тема интерфейса', 'Interface theme');
-    themeSection.appendChild(themeLbl);
-
-    const themeGrid = document.createElement('div');
-    themeGrid.className = 'agy-p-theme-grid';
-    const themeIds = typeof AGY_THEME_PRESETS !== 'undefined'
-        ? Object.keys(AGY_THEME_PRESETS)
-        : ['default', 'obsidian-glass', 'midnight-nebula', 'emerald-terminal', 'warm-night'];
-    themeIds.forEach((tid) => {
-        const preset = typeof getThemePreset === 'function'
-            ? getThemePreset(tid)
-            : { id: tid, label: tid, hint: '', preview: ['#0c0d10', '#1a1c23', '#8ab4f8'] };
-        const card = document.createElement('button');
-        card.type = 'button';
-        card.id = `agy-ru-theme-${tid}`;
-        card.className = tid === 'default' ? 'agy-p-theme-card agy-p-theme-card-full' : 'agy-p-theme-card';
-        card.setAttribute('data-set-theme', tid);
-        card.setAttribute('aria-pressed', 'false');
-
-        const swatchBar = document.createElement('span');
-        swatchBar.className = 'agy-p-theme-swatch';
-        swatchBar.setAttribute('aria-hidden', 'true');
-        const cols = preset.preview || ['#0c0d10', '#1a1c23', '#8ab4f8'];
-        cols.forEach((hex) => {
-            const dot = document.createElement('span');
-            dot.className = 'agy-p-theme-dot';
-            dot.style.background = hex;
-            swatchBar.appendChild(dot);
-        });
-
-        const meta = document.createElement('span');
-        meta.className = 'agy-p-card-meta';
-        const name = document.createElement('span');
-        name.className = 'agy-p-card-name';
-        bindPanelText(name, preset.label, preset.labelEn || preset.label);
-        const hint = document.createElement('span');
-        hint.className = 'agy-p-card-hint';
-        bindPanelText(hint, preset.hint, preset.hintEn || preset.hint);
-        meta.appendChild(name);
-        meta.appendChild(hint);
-
-        const check = document.createElement('span');
-        check.className = 'agy-p-card-check';
-        check.setAttribute('aria-hidden', 'true');
-        check.textContent = '✓';
-
-        card.appendChild(swatchBar);
-        card.appendChild(meta);
-        card.appendChild(check);
-        card.addEventListener('click', (ev) => {
-            ev.preventDefault();
-            ev.stopPropagation();
-            updateAgySettings({ theme: tid }, true);
-        });
-        themeGrid.appendChild(card);
-    });
-    themeSection.appendChild(themeGrid);
-    bgPane.appendChild(themeSection);
-
-    const accentRow = document.createElement('div');
-    accentRow.className = 'agy-p-row';
-    const accentLbl = document.createElement('div');
-    accentLbl.className = 'agy-p-lbl';
-    bindPanelText(accentLbl, 'Акцентный цвет', 'Accent color');
-    const swatchWrap = document.createElement('div');
-    swatchWrap.className = 'agy-p-swatches';
-    swatchWrap.setAttribute('role', 'group');
-    bindPanelAttr(swatchWrap, 'aria-label', 'Выбор акцентного цвета', 'Choose accent color');
-    const accentIds = typeof AGY_ACCENT_PALETTES !== 'undefined'
-        ? Object.keys(AGY_ACCENT_PALETTES)
-        : ['blue', 'violet', 'emerald', 'amber', 'rose', 'cyan'];
-    accentIds.forEach((aid) => {
-        const pal = typeof getAccentPalette === 'function'
-            ? getAccentPalette(aid)
-            : { id: aid, label: aid, labelEn: aid, hex: '#8ab4f8', solid: '#2563eb' };
-        const sw = document.createElement('button');
-        sw.type = 'button';
-        sw.id = `agy-ru-accent-${aid}`;
-        sw.className = 'agy-p-swatch';
-        sw.setAttribute('data-set-accent', aid);
-        bindPanelAttr(sw, 'aria-label', pal.label, pal.labelEn || pal.label);
-        sw.setAttribute('aria-pressed', 'false');
-        bindPanelAttr(sw, 'title', pal.label, pal.labelEn || pal.label);
-        sw.style.background = pal.solid;
-        if (typeof sw.style.setProperty === 'function') {
-            sw.style.setProperty('--swatch-ring', pal.hex);
-        }
-        sw.addEventListener('click', (ev) => {
-            ev.preventDefault();
-            ev.stopPropagation();
-            updateAgySettings({ accent: aid }, true);
-        });
-        swatchWrap.appendChild(sw);
-    });
-    accentRow.appendChild(accentLbl);
-    accentRow.appendChild(swatchWrap);
-    bgPane.appendChild(accentRow);
-
-    addSwitchRow(
-        bgPane,
-        'agy-ru-opt-tod',
-        'Атмосфера по времени суток',
-        'Авто-подбор темы и акцента: утро / день / вечер / ночь',
-        () => updateAgySettings({ timeOfDayTheme: !getAgySettings().timeOfDayTheme }, true),
-        'Time-of-day atmosphere',
-        'Auto-shift theme & accent for morning / day / evening / night'
-    );
-
-    // --- Tab 3: Эффекты / Effects ---
-    const visualPane = panes.visual.inner;
-
-    const fxSection = document.createElement('div');
-    fxSection.className = 'agy-p-row agy-p-row-col';
-    const fxLbl = document.createElement('div');
-    fxLbl.className = 'agy-p-lbl';
-    bindPanelText(fxLbl, 'Живая атмосфера (FX)', 'Ambient atmosphere (FX)');
-    fxSection.appendChild(fxLbl);
-
-    const fxGrid = document.createElement('div');
-    fxGrid.className = 'agy-p-fx-grid';
-    const fxList = typeof AGY_FX_MODES !== 'undefined'
-        ? AGY_FX_MODES
-        : [
-            { id: 'none', label: 'Выкл', hint: '0% CPU' },
-            { id: 'fireflies', label: 'Светлячки', hint: 'Огоньки со шлейфом' },
-            { id: 'stardust', label: 'Невесомость', hint: 'Космическая пыль' },
-            { id: 'constellation', label: 'Созвездия', hint: 'Нити и звёзды' },
-            { id: 'sakura', label: 'Лепестки', hint: 'Неоновый ветер' },
-            { id: 'aurora', label: 'Аврора', hint: 'Северное сияние' }
-        ];
-    fxList.forEach((fx) => {
-        const card = document.createElement('button');
-        card.type = 'button';
-        card.id = `agy-ru-fx-${fx.id}`;
-        card.className = `agy-p-fx-card agy-p-fx-preview-${fx.id}`;
-        card.setAttribute('data-set-fx', fx.id);
-        card.setAttribute('aria-pressed', 'false');
-
-        const badge = document.createElement('span');
-        badge.className = 'agy-p-fx-orb';
-        badge.setAttribute('aria-hidden', 'true');
-
-        const meta = document.createElement('span');
-        meta.className = 'agy-p-card-meta';
-        const name = document.createElement('span');
-        name.className = 'agy-p-card-name';
-        bindPanelText(name, fx.label, fx.labelEn || fx.label);
-        const hint = document.createElement('span');
-        hint.className = 'agy-p-card-hint';
-        bindPanelText(hint, fx.hint, fx.hintEn || fx.hint);
-        meta.appendChild(name);
-        meta.appendChild(hint);
-
-        const check = document.createElement('span');
-        check.className = 'agy-p-card-check';
-        check.setAttribute('aria-hidden', 'true');
-        check.textContent = '✓';
-
-        card.appendChild(badge);
-        card.appendChild(meta);
-        card.appendChild(check);
-        card.addEventListener('click', (ev) => {
-            ev.preventDefault();
-            ev.stopPropagation();
-            updateAgySettings({ ambientFx: fx.id }, true);
-        });
-        fxGrid.appendChild(card);
-    });
-    fxSection.appendChild(fxGrid);
-    visualPane.appendChild(fxSection);
-
-    const intensityRow = document.createElement('div');
-    intensityRow.id = 'agy-ru-fx-intensity-row';
-    intensityRow.className = 'agy-p-row agy-p-row-col';
-    const intensityLbl = document.createElement('div');
-    intensityLbl.className = 'agy-p-lbl';
-    bindPanelText(intensityLbl, 'Интенсивность FX', 'FX intensity');
-    const intensitySeg = document.createElement('div');
-    intensitySeg.className = 'agy-p-seg agy-p-seg-full';
-    [['subtle', 'Тихо', 'Subtle'], ['medium', 'Средне', 'Medium'], ['vivid', 'Ярко', 'Vivid']].forEach(([val, ruText, enText]) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.setAttribute('data-fx-intensity', val);
-        bindPanelText(b, ruText, enText);
-        b.addEventListener('click', () => updateAgySettings({ ambientIntensity: val }, true));
-        intensitySeg.appendChild(b);
-    });
-    intensityRow.appendChild(intensityLbl);
-    intensityRow.appendChild(intensitySeg);
-    visualPane.appendChild(intensityRow);
-
-    addSwitchRow(
-        visualPane,
-        'agy-ru-opt-sidebarbeam',
-        'Луч активных чатов и (N)',
-        'Подсветка работающих чатов слева + счётчик в панели задач',
-        () => updateAgySettings({ sidebarBeam: getAgySettings().sidebarBeam === false }, true),
-        'Sidebar beam & (N) badge',
-        'Glow on running sidebar chats + taskbar unread count'
-    );
-
-    addSwitchRow(
-        visualPane,
-        'agy-ru-opt-glow',
-        'Призма поля ввода',
-        'Бегущая неоновая аура вокруг рамки промпта',
-        () => updateAgySettings({ composerGlow: !getAgySettings().composerGlow }, true),
-        'Prism Composer Aura',
-        'Animated neon aura around the prompt box'
-    );
-
-    addSwitchRow(
-        visualPane,
-        'agy-ru-opt-cursorglow',
-        'Сияние курсора',
-        'Мягкий световой шлейф и волны при клике',
-        () => updateAgySettings({ cursorGlow: !getAgySettings().cursorGlow }, true),
-        'Cursor Glow',
-        'Soft light trail and expanding click ripples'
-    );
-
-    addSwitchRow(
-        visualPane,
-        'agy-ru-opt-typingsparks',
-        'Искры при печати',
-        'Деликатные искры в чате при наборе и Enter',
-        () => updateAgySettings({ typingSparks: !getAgySettings().typingSparks }, true),
-        'Typing Sparks',
-        'Subtle sparks while typing and pressing Enter'
-    );
-
-    // --- Tab 4: Вид / View ---
-    const appearPane = panes.appearance.inner;
-
-    const widthRow = document.createElement('div');
-    widthRow.className = 'agy-p-row agy-p-row-col';
-    const widthLbl = document.createElement('div');
-    widthLbl.className = 'agy-p-lbl';
-    bindPanelText(widthLbl, 'Ширина чата', 'Chat width');
-    const widthSeg = document.createElement('div');
-    widthSeg.className = 'agy-p-seg agy-p-seg-full';
-    [['default', 'Авто', 'Auto'], ['wide', 'Широкий', 'Wide'], ['full', 'Во всю', 'Full']].forEach(([val, ruText, enText]) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.setAttribute('data-chat-width', val);
-        bindPanelText(b, ruText, enText);
-        b.addEventListener('click', () => updateAgySettings({ chatWidth: val }, true));
-        widthSeg.appendChild(b);
-    });
-    widthRow.appendChild(widthLbl);
-    widthRow.appendChild(widthSeg);
-    appearPane.appendChild(widthRow);
-
-    const scaleRow = document.createElement('div');
-    scaleRow.className = 'agy-p-row agy-p-row-col';
-    const scaleLbl = document.createElement('div');
-    scaleLbl.className = 'agy-p-lbl';
-    bindPanelText(scaleLbl, 'Шрифт чата', 'Chat font scale');
-    const scaleSeg = document.createElement('div');
-    scaleSeg.className = 'agy-p-seg agy-p-seg-full';
-    [['90', '90%'], ['100', '100%'], ['110', '110%'], ['120', '120%']].forEach(([val, text]) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.setAttribute('data-font-scale', val);
-        b.textContent = text;
-        b.addEventListener('click', () => updateAgySettings({ chatFontScale: val }, true));
-        scaleSeg.appendChild(b);
-    });
-    scaleRow.appendChild(scaleLbl);
-    scaleRow.appendChild(scaleSeg);
-    appearPane.appendChild(scaleRow);
-
-    addSwitchRow(
-        appearPane,
-        'agy-ru-opt-ligatures',
-        'Лигатуры в коде',
-        'Отображать составные символы (===, =>)',
-        () => updateAgySettings({ codeLigatures: !getAgySettings().codeLigatures }, true),
-        'Code ligatures',
-        'Render combined font ligatures (===, =>)'
-    );
-
-    const fontGrid = document.createElement('div');
-    fontGrid.className = 'agy-p-font-grid';
-    const makeFontSelect = (id, ruLbl, enLbl, presets, settingKey) => {
-        const box = document.createElement('div');
-        box.className = 'agy-p-font-col';
-        const lbl = document.createElement('label');
-        lbl.className = 'agy-p-hint';
-        lbl.setAttribute('for', id);
-        bindPanelText(lbl, ruLbl, enLbl);
-        const sel = document.createElement('select');
-        sel.id = id;
-        sel.className = 'agy-p-select';
-        for (let i = 0; i < presets.length; i++) {
-            const p = presets[i];
-            const opt = document.createElement('option');
-            opt.value = p.id;
-            bindPanelText(opt, p.label, p.labelEn || p.label);
-            sel.appendChild(opt);
-        }
-        sel.addEventListener('change', () => {
-            const patch = {};
-            patch[settingKey] = sel.value;
-            updateAgySettings(patch, true);
-        });
-        box.appendChild(lbl);
-        box.appendChild(sel);
-        return box;
-    };
-    const uiPresets = typeof AGY_UI_FONT_PRESETS !== 'undefined'
-        ? AGY_UI_FONT_PRESETS
-        : [{ id: 'default', label: 'Стандарт', labelEn: 'Default' }, { id: 'Inter', label: 'Inter', labelEn: 'Inter' }];
-    const codePresets = typeof AGY_CODE_FONT_PRESETS !== 'undefined'
-        ? AGY_CODE_FONT_PRESETS
-        : [{ id: 'default', label: 'Стандарт', labelEn: 'Default' }, { id: 'JetBrains Mono', label: 'JetBrains Mono', labelEn: 'JetBrains Mono' }];
-    fontGrid.appendChild(makeFontSelect('agy-ru-select-uifont', 'Шрифт UI (локальный)', 'Local UI font', uiPresets, 'uiFont'));
-    fontGrid.appendChild(makeFontSelect('agy-ru-select-codefont', 'Шрифт кода', 'Local code font', codePresets, 'codeFont'));
-    appearPane.appendChild(fontGrid);
-
-    addSwitchRow(
-        appearPane,
-        'agy-ru-opt-upgrade',
-        'Скрыть Upgrade',
-        'Убрать промо-баннер тарифа (квоты остаются)',
-        () => updateAgySettings({ hideUpgradeBanner: !getAgySettings().hideUpgradeBanner }, true),
-        'Hide Upgrade banner',
-        'Hide promo banner (usage quotas stay visible)'
-    );
-
-    addSwitchRow(
-        appearPane,
-        'agy-ru-opt-hidemic',
-        'Скрыть микрофон',
-        'Убрать кнопку голосового ввода из поля промпта',
-        () => updateAgySettings({ hideMicButton: !getAgySettings().hideMicButton }, true),
-        'Hide voice button',
-        'Hide microphone button inside the composer'
-    );
-
-    addSwitchRow(
-        appearPane,
-        'agy-ru-opt-autohide',
-        'Скрывать капсулу RU',
-        'Приглушать кнопку в углу до наведения',
-        () => updateAgySettings({ autoHidePill: !getAgySettings().autoHidePill }, true),
-        'Auto-hide corner pill',
-        'Dim the corner button until hovered'
-    );
-
-    // Shareable Style Code (AGY-STYLE:...)
-    const styleCodeBox = document.createElement('div');
-    styleCodeBox.className = 'agy-p-row agy-p-row-col';
-    const styleCodeLbl = document.createElement('div');
-    styleCodeLbl.className = 'agy-p-lbl';
-    bindPanelText(styleCodeLbl, 'Код стиля (AGY-STYLE)', 'Shareable Style Code');
-    const styleCodeActions = document.createElement('div');
-    styleCodeActions.className = 'agy-p-wp-actions';
-    const copyStyleBtn = document.createElement('button');
-    copyStyleBtn.type = 'button';
-    copyStyleBtn.id = 'agy-ru-copy-style';
-    copyStyleBtn.className = 'agy-p-io-btn';
-    bindPanelText(copyStyleBtn, '📋 Скопировать стиль', '📋 Copy style code');
-    copyStyleBtn.addEventListener('click', (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        if (typeof encodeStyleCode === 'function') {
-            const code = encodeStyleCode();
-            try {
-                if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-                    navigator.clipboard.writeText(code).catch(() => {});
-                }
-            } catch {}
-            if (styleCodeInput) styleCodeInput.value = code;
-            copyStyleBtn.textContent = isPanelRu() ? 'Скопировано ✓' : 'Copied ✓';
-            setTimeout(() => { copyStyleBtn.textContent = isPanelRu() ? '📋 Скопировать стиль' : '📋 Copy style code'; }, 1400);
-        }
-    });
-    const applyStyleBtn = document.createElement('button');
-    applyStyleBtn.type = 'button';
-    applyStyleBtn.id = 'agy-ru-apply-style';
-    applyStyleBtn.className = 'agy-p-io-btn';
-    bindPanelText(applyStyleBtn, 'Применить код', 'Apply code');
-    const styleCodeInput = document.createElement('input');
-    styleCodeInput.type = 'text';
-    styleCodeInput.id = 'agy-ru-style-input';
-    styleCodeInput.className = 'agy-p-input';
-    styleCodeInput.placeholder = 'AGY-STYLE:...';
-    applyStyleBtn.addEventListener('click', (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        if (typeof applyStyleCode === 'function') {
-            const res = applyStyleCode(styleCodeInput.value);
-            const ru = isPanelRu();
-            applyStyleBtn.textContent = res.ok ? (ru ? 'Применено ✓' : 'Applied ✓') : (ru ? 'Неверный код' : 'Invalid code');
-            setTimeout(() => { applyStyleBtn.textContent = isPanelRu() ? 'Применить код' : 'Apply code'; }, 1500);
-        }
-    });
-    styleCodeActions.appendChild(copyStyleBtn);
-    styleCodeActions.appendChild(applyStyleBtn);
-    styleCodeBox.appendChild(styleCodeLbl);
-    styleCodeBox.appendChild(styleCodeInput);
-    styleCodeBox.appendChild(styleCodeActions);
-    appearPane.appendChild(styleCodeBox);
-
-    // Collapsible Live Custom CSS
-    const cssDetails = document.createElement('details');
-    cssDetails.className = 'agy-p-details';
-    const cssSummary = document.createElement('summary');
-    cssSummary.className = 'agy-p-lbl';
-    bindPanelText(cssSummary, 'Свой CSS (Live Custom CSS)', 'Live Custom CSS');
-    const cssArea = document.createElement('textarea');
-    cssArea.id = 'agy-ru-custom-css';
-    cssArea.className = 'agy-p-textarea';
-    cssArea.rows = 3;
-    cssArea.placeholder = '/* :root { --agy-accent: #38bdf8; } */';
-    const cssActs = document.createElement('div');
-    cssActs.className = 'agy-p-wp-actions';
-    const cssApplyBtn = document.createElement('button');
-    cssApplyBtn.type = 'button';
-    cssApplyBtn.id = 'agy-ru-apply-css';
-    cssApplyBtn.className = 'agy-p-io-btn';
-    bindPanelText(cssApplyBtn, 'Применить CSS', 'Apply CSS');
-    cssApplyBtn.addEventListener('click', (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        if (typeof setCustomCss === 'function') setCustomCss(cssArea.value, true);
-        cssApplyBtn.textContent = isPanelRu() ? 'Применено ✓' : 'Applied ✓';
-        setTimeout(() => { cssApplyBtn.textContent = isPanelRu() ? 'Применить CSS' : 'Apply CSS'; }, 1300);
-    });
-    const cssClearBtn = document.createElement('button');
-    cssClearBtn.type = 'button';
-    cssClearBtn.id = 'agy-ru-clear-css';
-    cssClearBtn.className = 'agy-p-io-btn agy-p-wp-clear-btn';
-    bindPanelText(cssClearBtn, 'Очистить', 'Clear');
-    cssClearBtn.addEventListener('click', (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        cssArea.value = '';
-        if (typeof setCustomCss === 'function') setCustomCss('', true);
-    });
-    cssActs.appendChild(cssApplyBtn);
-    cssActs.appendChild(cssClearBtn);
-    cssDetails.appendChild(cssSummary);
-    cssDetails.appendChild(cssArea);
-    cssDetails.appendChild(cssActs);
-    appearPane.appendChild(cssDetails);
-
-    // --- Tab 5: Чат / Chat ---
-    const chatPane = panes.chat.inner;
-
-    addSwitchRow(
-        chatPane,
-        'agy-ru-opt-secret',
-        'Секрет-щит',
-        'Предупреждать о ключах и токенах в промпте',
-        () => updateAgySettings({ secretGuard: !getAgySettings().secretGuard }, true),
-        'Secret Guard',
-        'Warn on leaked API keys and tokens in prompts'
-    );
-
-    addSwitchRow(
-        chatPane,
-        'agy-ru-opt-cmdshield',
-        'Щит опасных команд ИИ',
-        'Подсвечивать рискованные команды в блоках кода',
-        () => updateAgySettings({ commandShield: getAgySettings().commandShield === false }, true),
-        'AI Command Shield',
-        'Highlight risky shell/SQL commands in code blocks'
-    );
-
-    addSwitchRow(
-        chatPane,
-        'agy-ru-opt-tokens',
-        'Токенометр промпта',
-        'Оценка токенов и сжатие шумных логов в 1 клик',
-        () => updateAgySettings({ promptTokens: getAgySettings().promptTokens === false }, true),
-        'Prompt Token Meter',
-        'Live token count & 1-click noisy log compression'
-    );
-
-    addSwitchRow(
-        chatPane,
-        'agy-ru-opt-privacy',
-        'Шторка приватности',
-        'Alt+Shift+H — размыть пути, ключи, IP и email',
-        () => updateAgySettings({ privacyCurtain: !getAgySettings().privacyCurtain }, true),
-        'Privacy Curtain',
-        'Alt+Shift+H — blur paths, keys, IPs & emails'
-    );
-
-    addSwitchRow(
-        chatPane,
-        'agy-ru-opt-codefold',
-        'Сворачивать код',
-        'Липкая кнопка для блоков от 48 строк',
-        () => updateAgySettings({ codeFolding: !getAgySettings().codeFolding }, true),
-        'Fold long code',
-        'Sticky fold button for blocks >= 48 lines'
-    );
-
-    addSwitchRow(
-        chatPane,
-        'agy-ru-opt-turnnav',
-        'Навигация по чату',
-        'Alt+↑ / Alt+↓ переход между промптами',
-        () => updateAgySettings({ turnNav: !getAgySettings().turnNav }, true),
-        'Prompt navigation',
-        'Alt+↑ / Alt+↓ jump between prompts'
-    );
-
-    addSwitchRow(
-        chatPane,
-        'agy-ru-opt-bookmarks',
-        'Закладки в чате (🔖)',
-        'Alt+Shift+B — закреплять важные ответы и прыгать к ним',
-        () => updateAgySettings({ chatBookmarks: getAgySettings().chatBookmarks === false }, true),
-        'Chat bookmarks (🔖)',
-        'Alt+Shift+B — pin key messages and jump in 1 click'
-    );
-
-    addSwitchRow(
-        chatPane,
-        'agy-ru-opt-stats',
-        'Телеметрия и Heatmap 30 дн.',
-        'Скорость tok/s, кэш и календарь активности (0 CDP)',
-        () => updateAgySettings({ sessionStats: getAgySettings().sessionStats === false }, true),
-        'Telemetry & 30d Heatmap',
-        'Real tok/s, cache savings & 30d calendar (0 CDP)'
-    );
-
-    addSwitchRow(
-        chatPane,
-        'agy-ru-opt-minimap',
-        'Миникарта чата',
-        'Вертикальная шкала всех ходов, ошибок и закладок справа',
-        () => updateAgySettings({ turnMinimap: getAgySettings().turnMinimap === false }, true),
-        'Turn Minimap',
-        'Right-edge vertical navigator for turns, errors & pins'
-    );
-
-    addSwitchRow(
-        chatPane,
-        'agy-ru-opt-preview',
-        'Живое превью кода (👁)',
-        'SVG/HTML в sandbox, дерево JSON и сортируемый CSV',
-        () => updateAgySettings({ codePreview: getAgySettings().codePreview === false }, true),
-        'Live Code Preview (👁)',
-        'Sandboxed SVG/HTML, JSON tree & sortable CSV tables'
-    );
-
-    addSwitchRow(
-        chatPane,
-        'agy-ru-opt-chips',
-        'Быстрые чипы и черновик',
-        '1-клик промпты над чатом + Alt+Shift+Q Сниппеты',
-        () => updateAgySettings({ quickChips: getAgySettings().quickChips === false }, true),
-        'Quick Chips & Scratchpad',
-        '1-click prompt chips above composer + Alt+Shift+Q drawer'
-    );
-
-    const mdExportRow = document.createElement('div');
-    mdExportRow.className = 'agy-p-wp-actions';
-    const mdDlBtn = document.createElement('button');
-    mdDlBtn.type = 'button';
-    mdDlBtn.id = 'agy-ru-export-md';
-    mdDlBtn.className = 'agy-p-io-btn';
-    bindPanelText(mdDlBtn, '↓ Экспорт чата (.md)', '↓ Export chat (.md)');
-    bindPanelAttr(mdDlBtn, 'title', 'Скачать текущий диалог в Markdown (Alt+Shift+M)', 'Download current chat as Markdown (Alt+Shift+M)');
-    mdDlBtn.addEventListener('click', (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        if (typeof downloadChatMarkdown === 'function') downloadChatMarkdown();
-        mdDlBtn.textContent = isPanelRu() ? 'Скачано ✓' : 'Saved ✓';
-        setTimeout(() => { mdDlBtn.textContent = isPanelRu() ? '↓ Экспорт чата (.md)' : '↓ Export chat (.md)'; }, 1400);
-    });
-    const mdCopyBtn = document.createElement('button');
-    mdCopyBtn.type = 'button';
-    mdCopyBtn.id = 'agy-ru-copy-md';
-    mdCopyBtn.className = 'agy-p-io-btn';
-    bindPanelText(mdCopyBtn, 'Копировать .md', 'Copy .md');
-    bindPanelAttr(mdCopyBtn, 'title', 'Скопировать текущий диалог в буфер обмена (Markdown)', 'Copy current chat to clipboard as Markdown');
-    mdCopyBtn.addEventListener('click', (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        if (typeof copyChatMarkdown === 'function') copyChatMarkdown();
-        mdCopyBtn.textContent = isPanelRu() ? 'Скопировано ✓' : 'Copied ✓';
-        setTimeout(() => { mdCopyBtn.textContent = isPanelRu() ? 'Копировать .md' : 'Copy .md'; }, 1400);
-    });
-    mdExportRow.appendChild(mdDlBtn);
-    mdExportRow.appendChild(mdCopyBtn);
-    chatPane.appendChild(mdExportRow);
-
-    // Persistent footer: JSON backup/restore + Reset defaults
-    const ioRow = document.createElement('div');
-    ioRow.className = 'agy-p-io';
-
-    const exportBtn = document.createElement('button');
-    exportBtn.type = 'button';
-    exportBtn.id = 'agy-ru-export-cfg';
-    exportBtn.className = 'agy-p-io-btn';
-    bindPanelText(exportBtn, 'Экспорт', 'Export');
-    bindPanelAttr(exportBtn, 'title', 'Сохранить настройки в JSON', 'Export settings to JSON');
-    exportBtn.addEventListener('click', (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        try {
-            const json = exportAgySettingsJson();
-            if (typeof Blob !== 'undefined' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
-                const blob = new Blob([json], { type: 'application/json' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = 'antigravity-ru-settings.json';
-                a.click();
-                setTimeout(() => URL.revokeObjectURL(url), 1000);
-            }
-            exportBtn.textContent = isPanelRu() ? 'Сохранено ✓' : 'Saved ✓';
-            setTimeout(() => { exportBtn.textContent = isPanelRu() ? 'Экспорт' : 'Export'; }, 1500);
-        } catch {}
-    });
-
-    const importInput = document.createElement('input');
-    importInput.type = 'file';
-    importInput.accept = '.json,application/json';
-    importInput.style.display = 'none';
-    importInput.addEventListener('change', () => {
-        const file = importInput.files && importInput.files[0];
-        if (!file || typeof FileReader === 'undefined') return;
-        const reader = new FileReader();
-        reader.onload = () => {
-            const res = importAgySettingsJson(String(reader.result || ''));
-            const ru = isPanelRu();
-            importBtn.textContent = res.ok ? (ru ? 'Загружено ✓' : 'Loaded ✓') : (ru ? 'Ошибка JSON' : 'Invalid JSON');
-            setTimeout(() => { importBtn.textContent = isPanelRu() ? 'Импорт' : 'Import'; }, 1800);
-        };
-        reader.readAsText(file);
-        importInput.value = '';
-    });
-
-    const importBtn = document.createElement('button');
-    importBtn.type = 'button';
-    importBtn.id = 'agy-ru-import-cfg';
-    importBtn.className = 'agy-p-io-btn';
-    bindPanelText(importBtn, 'Импорт', 'Import');
-    bindPanelAttr(importBtn, 'title', 'Загрузить настройки из JSON', 'Import settings from JSON');
-    importBtn.addEventListener('click', (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        importInput.click();
-    });
-
-    const resetBtn = document.createElement('button');
-    resetBtn.type = 'button';
-    resetBtn.id = 'agy-ru-reset-cfg';
-    resetBtn.className = 'agy-p-io-btn agy-p-io-reset';
-    bindPanelText(resetBtn, 'Сброс', 'Reset');
-    bindPanelAttr(resetBtn, 'title', 'Сбросить все настройки по умолчанию', 'Reset all settings to defaults');
-    resetBtn.addEventListener('click', (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        if (typeof setCustomCss === 'function') {
-            setCustomCss('', true);
-        }
-        const customCssInput = document.getElementById('agy-ru-custom-css');
-        if (customCssInput) customCssInput.value = '';
-        if (typeof updateAgySettings === 'function' && typeof AGY_DEFAULT_SETTINGS !== 'undefined') {
-            updateAgySettings(AGY_DEFAULT_SETTINGS, true);
-        }
-        resetBtn.textContent = isPanelRu() ? 'Сброшено ✓' : 'Reset ✓';
-        setTimeout(() => { resetBtn.textContent = isPanelRu() ? 'Сброс' : 'Reset'; }, 1400);
-    });
-
-    ioRow.appendChild(exportBtn);
-    ioRow.appendChild(importBtn);
-    ioRow.appendChild(resetBtn);
-    ioRow.appendChild(importInput);
-    panel.appendChild(ioRow);
-
-    return panel;
 }
 
 function mountLangSwitcherUi() {
     if (typeof window === 'undefined' || typeof document === 'undefined' || !document.body) return;
 
-    // Bind Alt+Shift+L hotkey, Escape handler & cross-frame storage sync
     if (!window.__antigravity_ru_switcher_events) {
         window.__antigravity_ru_switcher_events = true;
 
@@ -1691,27 +237,38 @@ function mountLangSwitcherUi() {
                 ev.preventDefault();
                 ev.stopPropagation();
                 toggleLanguageMode();
-                return;
             }
-            if (ev.key === 'Escape' && isSettingsPanelOpen()) {
-                closeSettingsPanel();
-            }
-        }, true);
-
-        document.addEventListener('click', (ev) => {
-            if (!isSettingsPanelOpen()) return;
-            const target = ev && ev.target;
-            if (target && target.closest && target.closest('#antigravity-ru-panel, #antigravity-ru-switcher-wrap')) return;
-            closeSettingsPanel();
         }, true);
 
         window.addEventListener('message', (ev) => {
             if (!ev || !ev.data) return;
-            // Accept sync strictly from parent/top window (never from untrusted child iframes)
+            if (ev.data.type === 'ANTIGRAVITY_RU_LOCALE_REQ') {
+                if (typeof document !== 'undefined' && document.querySelectorAll) {
+                    const frames = document.querySelectorAll('iframe');
+                    for (let i = 0; i < frames.length; i++) {
+                        if (frames[i] && frames[i].contentWindow === ev.source) {
+                            const cur = getSavedLanguage();
+                            const dict = (cur !== 'en' && cur !== 'ru' && typeof loadLocaleDict === 'function')
+                                ? loadLocaleDict(cur)
+                                : null;
+                            try {
+                                ev.source.postMessage({ type: 'ANTIGRAVITY_RU_LANG_SYNC', lang: cur, dict }, '*');
+                            } catch {}
+                            break;
+                        }
+                    }
+                }
+                return;
+            }
             if (ev.source !== window.parent && ev.source !== window.top) return;
             if (ev.data.type === 'ANTIGRAVITY_RU_LANG_SYNC') {
-                const next = ev.data.lang;
-                if ((next === 'ru' || next === 'en') && next !== getSavedLanguage()) {
+                const next = typeof normalizeLanguageCode === 'function'
+                    ? normalizeLanguageCode(ev.data.lang)
+                    : ((ev.data.lang === 'ru' || ev.data.lang === 'en') ? ev.data.lang : null);
+                if (next && ev.data.dict && typeof registerExternalLocaleDict === 'function') {
+                    registerExternalLocaleDict(next, ev.data.dict);
+                }
+                if (next && (next !== getSavedLanguage() || ev.data.dict)) {
                     applyLanguageMode(next, false);
                 }
             } else if (ev.data.type === 'ANTIGRAVITY_RU_SETTINGS_SYNC' && ev.data.settings && typeof ev.data.settings === 'object') {
@@ -1721,9 +278,12 @@ function mountLangSwitcherUi() {
 
         window.addEventListener('storage', (ev) => {
             if (!ev) return;
-            if (ev.key === AGY_LANG_STORAGE_KEY && (ev.newValue === 'ru' || ev.newValue === 'en')) {
-                if (ev.newValue !== getSavedLanguage()) {
-                    applyLanguageMode(ev.newValue, false);
+            if (ev.key === AGY_LANG_STORAGE_KEY && ev.newValue) {
+                const next = typeof normalizeLanguageCode === 'function'
+                    ? normalizeLanguageCode(ev.newValue)
+                    : ((ev.newValue === 'ru' || ev.newValue === 'en') ? ev.newValue : null);
+                if (next && next !== getSavedLanguage()) {
+                    applyLanguageMode(next, false);
                 }
             } else if (ev.key === AGY_SETTINGS_STORAGE_KEY && ev.newValue) {
                 try {
@@ -1736,761 +296,37 @@ function mountLangSwitcherUi() {
         window.__antigravity_toggle_lang = toggleLanguageMode;
         window.__antigravity_ru_version = typeof AGY_RU_VERSION === 'string' ? AGY_RU_VERSION : '';
         window.__antigravity_ru_panel = {
-            open: openSettingsPanel,
-            close: closeSettingsPanel,
-            toggle: toggleSettingsPanel,
-            setTab: (id) => setActiveSettingsTab(id, false),
-            getTab: () => activeSettingsTab,
             checkUpdates: (force) => checkForAgyUpdates({ force: Boolean(force), manual: true }),
             installUpdate: triggerAgyUpdateInstall,
             getUpdateState: () => Object.assign({}, agyUpdateState)
         };
     }
 
-    // Render compact floating pill + popover only in the top window
+    // Request active locale pack from top frame if running inside a plugin:// subframe
     let isTopFrame = true;
     try { isTopFrame = window.self === window.top; } catch { isTopFrame = false; }
-    if (!isTopFrame) return;
+    if (!isTopFrame) {
+        try {
+            if (window.parent && window.parent !== window) {
+                window.parent.postMessage({ type: 'ANTIGRAVITY_RU_LOCALE_REQ' }, '*');
+            }
+        } catch {}
+        return;
+    }
 
+    // Remove any stale legacy corner capsule or overlay panel if left over
+    const oldWrap = document.getElementById('antigravity-ru-switcher-wrap');
+    if (oldWrap) oldWrap.remove();
+    const oldPanel = document.getElementById('antigravity-ru-panel');
+    if (oldPanel) oldPanel.remove();
+
+    // Ensure CSS accent custom property defaults exist for visual FX and native controls
     if (!document.getElementById('antigravity-ru-switcher-style')) {
         const style = document.createElement('style');
         style.id = 'antigravity-ru-switcher-style';
-        style.textContent = `
-:root {
-    --agy-accent: #8ab4f8;
-    --agy-accent-solid: #2563eb;
-    --agy-accent-rgb: 138, 180, 248;
-    --agy-panel-bg: rgba(20, 22, 28, 0.90);
-    --agy-panel-border: rgba(138, 180, 248, 0.28);
-    --agy-spring: linear(0, 0.012 1%, 0.05 2.2%, 0.19 4.8%, 0.88 15%, 1.07 22%, 1.08 26%, 1.02 36%, 0.99 48%, 1.003 65%, 1);
-}
-#antigravity-ru-switcher-wrap {
-    position: fixed;
-    right: 12px;
-    bottom: 10px;
-    z-index: 2147483000;
-    display: inline-flex;
-    align-items: center;
-    border-radius: 999px;
-    border: 1px solid rgba(var(--agy-accent-rgb), 0.28);
-    background: var(--agy-panel-bg);
-    backdrop-filter: blur(12px) saturate(140%);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-    opacity: 0.62;
-    transition: opacity 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.25s ease-out;
-    transition-timing-function: ease, ease, ease, var(--agy-spring);
-    user-select: none;
-    overflow: hidden;
-}
-#antigravity-ru-switcher-wrap[data-autohide="1"] {
-    opacity: 0.15;
-    transform: scale(0.92);
-}
-#antigravity-ru-switcher-wrap:hover,
-#antigravity-ru-switcher-wrap:focus-within,
-#antigravity-ru-switcher-wrap[data-panel-open="1"] {
-    opacity: 1;
-    transform: scale(1);
-    border-color: rgba(var(--agy-accent-rgb), 0.78);
-    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45), 0 0 14px rgba(var(--agy-accent-rgb), 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-}
-#antigravity-ru-switcher,
-#antigravity-ru-gear {
-    height: 23px;
-    border: none;
-    background: transparent;
-    color: #e8eaed;
-    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    font-size: 11px;
-    font-weight: 600;
-    line-height: 23px;
-    cursor: pointer;
-    padding: 0 8px;
-}
-#antigravity-ru-switcher[data-lang="en"] {
-    color: #bdc1c6;
-}
-#antigravity-ru-gear {
-    position: relative;
-    padding: 0 7px 0 5px;
-    border-left: 1px solid rgba(255, 255, 255, 0.12);
-    font-size: 12px;
-    color: #9aa0a6;
-}
-#antigravity-ru-gear[data-has-update="1"]::after {
-    content: '';
-    position: absolute;
-    top: 3px;
-    right: 4px;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: #34d399;
-    box-shadow: 0 0 6px rgba(52, 211, 153, 0.9);
-}
-#antigravity-ru-gear:hover {
-    color: var(--agy-accent);
-    background: rgba(var(--agy-accent-rgb), 0.10);
-}
-#antigravity-ru-panel {
-    position: fixed;
-    right: 12px;
-    bottom: 42px;
-    z-index: 2147483002;
-    width: 372px;
-    max-height: calc(100vh - 64px);
-    overscroll-behavior: contain;
-    border-radius: 16px;
-    border: 1px solid var(--agy-panel-border);
-    background: var(--agy-panel-bg);
-    color: #e8eaed;
-    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    font-size: 12px;
-    backdrop-filter: blur(20px) saturate(150%);
-    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(255, 255, 255, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.09);
-    display: none;
-    flex-direction: column;
-    overflow: hidden;
-    user-select: none;
-    opacity: 0;
-    transform: translateY(6px) scale(0.985);
-    transition: opacity 0.18s ease-out, transform 0.26s ease-out, display 0.18s;
-    transition-behavior: allow-discrete;
-}
-#antigravity-ru-panel[data-open="1"] {
-    display: flex;
-    opacity: 1;
-    transform: translateY(0) scale(1);
-}
-@starting-style {
-    #antigravity-ru-panel[data-open="1"] {
-        opacity: 0;
-        transform: translateY(8px) scale(0.98);
-    }
-}
-#antigravity-ru-panel .agy-p-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 12px 14px 9px;
-    background: linear-gradient(180deg, rgba(var(--agy-accent-rgb), 0.07) 0%, transparent 100%);
-}
-#antigravity-ru-panel .agy-p-title-wrap {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-}
-#antigravity-ru-panel .agy-p-title {
-    margin: 0;
-    font-weight: 700;
-    font-size: 13px;
-    letter-spacing: 0.01em;
-    color: #f1f3f4;
-}
-#antigravity-ru-panel .agy-p-ver {
-    font-size: 10px;
-    font-weight: 600;
-    color: var(--agy-accent);
-    background: rgba(var(--agy-accent-rgb), 0.12);
-    border: 1px solid rgba(var(--agy-accent-rgb), 0.24);
-    border-radius: 999px;
-    padding: 1px 7px;
-    line-height: 1.45;
-}
-#antigravity-ru-panel .agy-p-upd-check {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 20px;
-    height: 20px;
-    border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    background: rgba(255, 255, 255, 0.05);
-    color: #9aa0a6;
-    font-size: 11px;
-    font-weight: 700;
-    cursor: pointer;
-    padding: 0;
-    transition: color 0.14s ease, background 0.14s ease, border-color 0.14s ease;
-}
-#antigravity-ru-panel .agy-p-upd-check:hover {
-    color: var(--agy-accent);
-    border-color: rgba(var(--agy-accent-rgb), 0.45);
-    background: rgba(var(--agy-accent-rgb), 0.14);
-}
-#antigravity-ru-panel .agy-p-upd-check[data-state="up-to-date"] {
-    color: #34d399;
-    border-color: rgba(52, 211, 153, 0.45);
-    background: rgba(52, 211, 153, 0.12);
-}
-#antigravity-ru-panel .agy-p-upd-check[data-state="error"] {
-    color: #f28b82;
-    border-color: rgba(242, 139, 130, 0.45);
-}
-@media (prefers-reduced-motion: no-preference) {
-    @keyframes agy-ru-upd-spin {
-        to { transform: rotate(360deg); }
-    }
-    #antigravity-ru-panel .agy-p-upd-check[data-state="checking"] {
-        color: var(--agy-accent);
-        animation: agy-ru-upd-spin 0.85s linear infinite;
-    }
-}
-#antigravity-ru-panel .agy-p-upd-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    height: 20px;
-    padding: 0 8px;
-    border-radius: 999px;
-    border: 1px solid rgba(52, 211, 153, 0.55);
-    background: linear-gradient(135deg, rgba(16, 185, 129, 0.28), rgba(var(--agy-accent-rgb), 0.26));
-    color: #ecfdf5;
-    font-family: inherit;
-    font-size: 10.5px;
-    font-weight: 700;
-    cursor: pointer;
-    box-shadow: 0 0 12px rgba(52, 211, 153, 0.24);
-    transition: transform 0.15s ease, filter 0.15s ease, box-shadow 0.15s ease;
-}
-#antigravity-ru-panel .agy-p-upd-btn:hover:not(:disabled) {
-    filter: brightness(1.12);
-    transform: translateY(-1px);
-    box-shadow: 0 0 16px rgba(52, 211, 153, 0.4);
-}
-#antigravity-ru-panel .agy-p-upd-btn:disabled {
-    opacity: 0.7;
-    cursor: default;
-}
-#antigravity-ru-panel .agy-p-close {
-    border: none;
-    background: transparent;
-    color: #9aa0a6;
-    cursor: pointer;
-    font-size: 12px;
-    padding: 3px 6px;
-    border-radius: 7px;
-    transition: color 0.14s ease, background 0.14s ease;
-}
-#antigravity-ru-panel .agy-p-close:hover {
-    color: #fff;
-    background: rgba(255, 255, 255, 0.1);
-}
-#antigravity-ru-panel .agy-p-tabs {
-    display: flex;
-    flex-wrap: nowrap;
-    padding: 0 10px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-    gap: 2px;
-}
-#antigravity-ru-panel .agy-p-tab {
-    position: relative;
-    flex: 1;
-    border: none;
-    background: transparent;
-    color: #9aa0a6;
-    font-family: inherit;
-    font-size: 11.5px;
-    font-weight: 600;
-    padding: 7px 4px 8px;
-    cursor: pointer;
-    white-space: nowrap;
-    transition: color 0.14s ease;
-}
-#antigravity-ru-panel .agy-p-tab:hover {
-    color: #e8eaed;
-}
-#antigravity-ru-panel .agy-p-tab[aria-selected="true"] {
-    color: var(--agy-accent);
-}
-#antigravity-ru-panel .agy-p-tab[aria-selected="true"]::after {
-    content: '';
-    position: absolute;
-    inset: auto 8px 0;
-    border-block-end: 2px solid var(--agy-accent);
-    border-radius: 2px 2px 0 0;
-}
-#antigravity-ru-panel .agy-p-body {
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    min-height: 184px;
-}
-#antigravity-ru-panel .agy-p-pane[hidden] {
-    display: none;
-}
-#antigravity-ru-panel .agy-p-pane-inner {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding: 13px 14px;
-}
-#antigravity-ru-panel .agy-p-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-}
-#antigravity-ru-panel .agy-p-row[data-disabled="1"] {
-    opacity: 0.48;
-}
-#antigravity-ru-panel .agy-p-row-col {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 7px;
-}
-#antigravity-ru-panel .agy-p-text {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-}
-#antigravity-ru-panel .agy-p-lbl {
-    font-size: 12px;
-    font-weight: 500;
-    color: #e8eaed;
-}
-#antigravity-ru-panel .agy-p-hint {
-    font-size: 10.5px;
-    color: #9aa0a6;
-    line-height: 1.3;
-}
-#antigravity-ru-panel .agy-p-theme-grid,
-#antigravity-ru-panel .agy-p-fx-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 7px;
-}
-#antigravity-ru-panel .agy-p-theme-card,
-#antigravity-ru-panel .agy-p-fx-card {
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    padding: 7px 8px;
-    border-radius: 10px;
-    border: 1px solid rgba(255, 255, 255, 0.11);
-    background: rgba(255, 255, 255, 0.035);
-    color: #e8eaed;
-    font-family: inherit;
-    text-align: left;
-    cursor: pointer;
-    transition: border-color 0.16s ease, background 0.16s ease, transform 0.2s ease-out, box-shadow 0.16s ease;
-}
-#antigravity-ru-panel .agy-p-theme-card-full {
-    grid-column: 1 / -1;
-}
-#antigravity-ru-panel .agy-p-theme-card:hover,
-#antigravity-ru-panel .agy-p-fx-card:hover {
-    background: rgba(255, 255, 255, 0.07);
-    border-color: rgba(var(--agy-accent-rgb), 0.45);
-    transform: translateY(-1px);
-}
-#antigravity-ru-panel .agy-p-theme-card[data-active="1"],
-#antigravity-ru-panel .agy-p-fx-card[data-active="1"] {
-    border-color: var(--agy-accent);
-    background: rgba(var(--agy-accent-rgb), 0.13);
-    box-shadow: 0 0 0 1px rgba(var(--agy-accent-rgb), 0.35);
-}
-#antigravity-ru-panel .agy-p-theme-swatch {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    padding: 4px;
-    border-radius: 7px;
-    background: rgba(0, 0, 0, 0.35);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    flex-shrink: 0;
-}
-#antigravity-ru-panel .agy-p-theme-dot {
-    width: 5px;
-    height: 14px;
-    border-radius: 3px;
-    display: inline-block;
-}
-#antigravity-ru-panel .agy-p-fx-orb {
-    width: 24px;
-    height: 24px;
-    border-radius: 8px;
-    flex-shrink: 0;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    background: rgba(255, 255, 255, 0.05);
-    position: relative;
-}
-#antigravity-ru-panel .agy-p-wp-actions {
-    display: flex;
-    gap: 6px;
-}
-#antigravity-ru-panel .agy-p-wp-clear-btn {
-    flex: 0 0 auto;
-    padding: 5px 10px;
-}
-#antigravity-ru-panel .agy-p-wp-controls {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}
-#antigravity-ru-panel .agy-p-wp-controls[data-disabled="1"] {
-    opacity: 0.45;
-}
-#antigravity-ru-panel .agy-p-wp-preview-none .agy-p-fx-orb {
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 46%, rgba(255, 255, 255, 0.25) 48%, rgba(255, 255, 255, 0.25) 52%, rgba(255, 255, 255, 0.06) 54%);
-}
-#antigravity-ru-panel .agy-p-wp-preview-optical-prism .agy-p-fx-orb {
-    background:
-        radial-gradient(circle at 28% 34%, rgba(255, 255, 255, 0.72) 0 1px, transparent 1.5px),
-        radial-gradient(circle at 52% 46%, rgba(var(--agy-accent-rgb), 0.9) 0 1px, transparent 1.5px),
-        radial-gradient(circle at 72% 38%, rgba(255, 255, 255, 0.65) 0 1px, transparent 1.5px),
-        radial-gradient(circle at 38% 64%, rgba(var(--agy-accent-rgb), 0.95) 0 1.2px, transparent 2px),
-        radial-gradient(circle at 64% 68%, rgba(255, 255, 255, 0.85) 0 1.2px, transparent 2px),
-        radial-gradient(ellipse at 50% 100%, rgba(var(--agy-accent-rgb), 0.85) 0%, rgba(34, 211, 238, 0.32) 48%, transparent 78%),
-        #07080d;
-}
-#antigravity-ru-panel .agy-p-wp-preview-aether-cipher .agy-p-fx-orb {
-    background:
-        repeating-linear-gradient(180deg, rgba(210, 228, 255, 0.22) 0 1px, transparent 1px 3px),
-        radial-gradient(ellipse at 62% 100%, rgba(147, 197, 253, 0.96) 0%, rgba(var(--agy-accent-rgb), 0.72) 38%, transparent 72%),
-        radial-gradient(ellipse at 24% 96%, rgba(37, 99, 235, 0.55) 0%, transparent 62%),
-        linear-gradient(180deg, #121726 0%, #0b0f1b 100%);
-}
-#antigravity-ru-panel .agy-p-wp-preview-neural-matrix .agy-p-fx-orb {
-    background:
-        linear-gradient(180deg, transparent 10%, rgba(52, 211, 153, 0.95) 75%, #d1fae5 82%, transparent 86%) 24% 0 / 2px 100% no-repeat,
-        linear-gradient(180deg, transparent 24%, rgba(34, 211, 238, 0.92) 66%, #cffafe 74%, transparent 78%) 52% 0 / 2px 100% no-repeat,
-        linear-gradient(180deg, transparent 6%, rgba(167, 139, 250, 0.88) 54%, #ede9fe 60%, transparent 65%) 78% 0 / 2px 100% no-repeat,
-        radial-gradient(ellipse at 50% 100%, rgba(16, 185, 129, 0.45) 0%, transparent 72%),
-        #050a0b;
-}
-#antigravity-ru-panel .agy-p-wp-preview-prism-waves .agy-p-fx-orb {
-    background:
-        linear-gradient(130deg, transparent 15%, rgba(var(--agy-accent-rgb), 0.9) 46%, rgba(34, 211, 238, 0.85) 62%, transparent 88%),
-        linear-gradient(220deg, rgba(167, 139, 250, 0.55), #060916);
-}
-#antigravity-ru-panel .agy-p-wp-preview-deep-nebula .agy-p-fx-orb {
-    background:
-        radial-gradient(circle at 30% 70%, rgba(var(--agy-accent-rgb), 0.9) 0%, transparent 56%),
-        radial-gradient(circle at 72% 30%, rgba(244, 114, 182, 0.72) 0%, transparent 58%),
-        radial-gradient(circle at 60% 60%, rgba(255, 255, 255, 0.95) 0%, transparent 12%),
-        #050714;
-}
-#antigravity-ru-panel .agy-p-wp-preview-synth-grid .agy-p-fx-orb {
-    background:
-        radial-gradient(circle at 50% 48%, rgba(255, 255, 255, 0.95) 0%, rgba(var(--agy-accent-rgb), 0.85) 26%, transparent 52%),
-        linear-gradient(180deg, #07091b 0%, rgba(var(--agy-accent-rgb), 0.42) 55%, #090b18 56%, rgba(var(--agy-accent-rgb), 0.32) 100%);
-}
-#antigravity-ru-panel .agy-p-wp-preview-custom .agy-p-fx-orb {
-    background:
-        radial-gradient(circle at 32% 32%, rgba(255, 255, 255, 0.85) 0%, transparent 22%),
-        linear-gradient(155deg, rgba(var(--agy-accent-rgb), 0.35) 0%, rgba(16, 18, 28, 0.95) 55%, rgba(var(--agy-accent-rgb), 0.55) 100%);
-}
-#antigravity-ru-panel .agy-p-fx-preview-none .agy-p-fx-orb {
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 46%, rgba(255, 255, 255, 0.25) 48%, rgba(255, 255, 255, 0.25) 52%, rgba(255, 255, 255, 0.06) 54%);
-}
-#antigravity-ru-panel .agy-p-fx-preview-fireflies .agy-p-fx-orb {
-    background:
-        radial-gradient(circle at 32% 35%, rgba(255, 240, 178, 0.95) 0%, rgba(255, 224, 130, 0.45) 28%, transparent 55%),
-        radial-gradient(circle at 70% 68%, rgba(var(--agy-accent-rgb), 0.95) 0%, rgba(var(--agy-accent-rgb), 0.4) 30%, transparent 60%),
-        #0b0d14;
-}
-#antigravity-ru-panel .agy-p-fx-preview-stardust .agy-p-fx-orb {
-    background:
-        radial-gradient(circle at 28% 72%, rgba(255, 255, 255, 0.9) 0%, transparent 25%),
-        radial-gradient(circle at 65% 30%, rgba(var(--agy-accent-rgb), 0.95) 0%, transparent 32%),
-        radial-gradient(circle at 78% 76%, rgba(255, 255, 255, 0.7) 0%, transparent 20%),
-        linear-gradient(180deg, rgba(var(--agy-accent-rgb), 0.22), #090b13);
-}
-#antigravity-ru-panel .agy-p-fx-preview-constellation .agy-p-fx-orb {
-    background:
-        radial-gradient(circle at 26% 30%, #ffffff 0%, rgba(var(--agy-accent-rgb), 0.75) 18%, transparent 34%),
-        radial-gradient(circle at 74% 36%, #ffffff 0%, rgba(var(--agy-accent-rgb), 0.75) 18%, transparent 34%),
-        radial-gradient(circle at 50% 76%, #ffffff 0%, rgba(var(--agy-accent-rgb), 0.75) 18%, transparent 34%),
-        linear-gradient(145deg, transparent 46%, rgba(var(--agy-accent-rgb), 0.45) 49%, rgba(var(--agy-accent-rgb), 0.45) 51%, transparent 54%),
-        linear-gradient(35deg, transparent 46%, rgba(var(--agy-accent-rgb), 0.38) 49%, rgba(var(--agy-accent-rgb), 0.38) 51%, transparent 54%),
-        #070a14;
-}
-#antigravity-ru-panel .agy-p-fx-preview-sakura .agy-p-fx-orb {
-    background:
-        radial-gradient(ellipse 5px 3px at 34% 36%, rgba(253, 164, 195, 0.95) 0%, transparent 72%),
-        radial-gradient(ellipse 4px 2.5px at 68% 66%, rgba(244, 114, 182, 0.9) 0%, transparent 75%),
-        radial-gradient(ellipse 3.5px 2px at 66% 28%, rgba(255, 232, 240, 0.85) 0%, transparent 72%),
-        linear-gradient(135deg, rgba(244, 114, 182, 0.16), #110912);
-}
-#antigravity-ru-panel .agy-p-fx-preview-aurora .agy-p-fx-orb {
-    background:
-        radial-gradient(ellipse at 30% 25%, rgba(var(--agy-accent-rgb), 0.85) 0%, transparent 65%),
-        radial-gradient(ellipse at 75% 75%, rgba(167, 243, 208, 0.55) 0%, transparent 68%),
-        #080c15;
-}
-#antigravity-ru-panel .agy-p-card-meta {
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-    min-width: 0;
-    flex: 1;
-}
-#antigravity-ru-panel .agy-p-card-name {
-    font-size: 11.5px;
-    font-weight: 600;
-    color: #f1f3f4;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-#antigravity-ru-panel .agy-p-card-hint {
-    font-size: 10px;
-    color: #9aa0a6;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-#antigravity-ru-panel .agy-p-card-check {
-    font-size: 11px;
-    font-weight: 700;
-    color: var(--agy-accent);
-    opacity: 0;
-    flex-shrink: 0;
-    transition: opacity 0.14s ease;
-}
-#antigravity-ru-panel .agy-p-theme-card[data-active="1"] .agy-p-card-check,
-#antigravity-ru-panel .agy-p-fx-card[data-active="1"] .agy-p-card-check {
-    opacity: 1;
-}
-#antigravity-ru-panel .agy-p-swatches {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-}
-#antigravity-ru-panel .agy-p-swatch {
-    position: relative;
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    border: 2px solid rgba(255, 255, 255, 0.18);
-    cursor: pointer;
-    padding: 0;
-    forced-color-adjust: none;
-    transition: transform 0.2s ease-out, border-color 0.14s ease, box-shadow 0.14s ease;
-}
-#antigravity-ru-panel .agy-p-swatch:hover {
-    transform: scale(1.12);
-    border-color: rgba(255, 255, 255, 0.65);
-}
-#antigravity-ru-panel .agy-p-swatch[data-active="1"] {
-    border-color: #ffffff;
-    box-shadow: 0 0 0 2px var(--swatch-ring, var(--agy-accent));
-}
-#antigravity-ru-panel .agy-p-swatch[data-active="1"]::after {
-    content: '✓';
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: #ffffff;
-    font-size: 11px;
-    font-weight: 800;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
-}
-#antigravity-ru-panel .agy-p-switch {
-    position: relative;
-    flex-shrink: 0;
-    width: 34px;
-    height: 19px;
-    border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    background: rgba(255, 255, 255, 0.12);
-    cursor: pointer;
-    transition: background 0.16s ease, border-color 0.16s ease;
-    padding: 0;
-}
-#antigravity-ru-panel .agy-p-switch::after {
-    content: '';
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 13px;
-    height: 13px;
-    border-radius: 50%;
-    background: #e8eaed;
-    transition: transform 0.26s ease-out;
-    transition-timing-function: var(--agy-spring);
-}
-#antigravity-ru-panel .agy-p-switch[aria-checked="true"] {
-    background: var(--agy-accent-solid);
-    border-color: var(--agy-accent);
-}
-#antigravity-ru-panel .agy-p-switch[aria-checked="true"]::after {
-    transform: translateX(15px);
-}
-#antigravity-ru-panel .agy-p-seg {
-    display: inline-flex;
-    border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    overflow: hidden;
-    flex-shrink: 0;
-}
-#antigravity-ru-panel .agy-p-seg-full {
-    display: flex;
-}
-#antigravity-ru-panel .agy-p-seg button {
-    flex: 1;
-    border: none;
-    background: rgba(255, 255, 255, 0.05);
-    color: #bdc1c6;
-    font-size: 11px;
-    font-weight: 600;
-    padding: 5px 9px;
-    cursor: pointer;
-    transition: background 0.14s ease, color 0.14s ease;
-}
-#antigravity-ru-panel .agy-p-seg button:hover {
-    background: rgba(255, 255, 255, 0.1);
-}
-#antigravity-ru-panel .agy-p-seg button[data-active="1"] {
-    background: var(--agy-accent-solid);
-    color: #fff;
-}
-#antigravity-ru-panel .agy-p-io {
-    display: flex;
-    gap: 6px;
-    padding: 9px 14px 11px;
-    border-top: 1px solid rgba(255, 255, 255, 0.09);
-    background: rgba(255, 255, 255, 0.02);
-}
-#antigravity-ru-panel .agy-p-io-btn {
-    flex: 1;
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    background: rgba(255, 255, 255, 0.05);
-    color: #d2e3fc;
-    font-size: 11px;
-    font-weight: 600;
-    padding: 5px 8px;
-    border-radius: 8px;
-    cursor: pointer;
-    transition: background 0.14s ease, border-color 0.14s ease;
-}
-#antigravity-ru-panel .agy-p-io-btn:hover {
-    background: rgba(var(--agy-accent-rgb), 0.18);
-    border-color: rgba(var(--agy-accent-rgb), 0.45);
-}
-#antigravity-ru-panel .agy-p-io-reset {
-    color: #f28b82;
-    border-color: rgba(242, 139, 130, 0.25);
-}
-#antigravity-ru-panel .agy-p-io-reset:hover {
-    background: rgba(242, 139, 130, 0.15);
-    border-color: rgba(242, 139, 130, 0.48);
-}
-#antigravity-ru-panel .agy-p-font-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-}
-#antigravity-ru-panel .agy-p-font-col {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-}
-#antigravity-ru-panel .agy-p-select,
-#antigravity-ru-panel .agy-p-input,
-#antigravity-ru-panel .agy-p-textarea {
-    width: 100%;
-    box-sizing: border-box;
-    border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    background: rgba(255, 255, 255, 0.05);
-    color: inherit;
-    font-family: inherit;
-    font-size: 11px;
-    padding: 5px 8px;
-}
-#antigravity-ru-panel .agy-p-textarea {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    resize: vertical;
-    margin-top: 6px;
-    margin-bottom: 6px;
-}
-#antigravity-ru-panel .agy-p-details {
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 10px;
-    padding: 7px 9px;
-    background: rgba(255, 255, 255, 0.025);
-}
-#antigravity-ru-panel .agy-p-details summary {
-    cursor: pointer;
-    list-style: none;
-}
-#antigravity-ru-panel .agy-p-details summary::before {
-    content: '▸ ';
-    color: var(--agy-accent);
-}
-#antigravity-ru-panel .agy-p-details[open] summary::before {
-    content: '▾ ';
-}
-@media (prefers-reduced-motion: reduce) {
-    #antigravity-ru-switcher-wrap,
-    #antigravity-ru-panel,
-    #antigravity-ru-panel .agy-p-switch::after,
-    #antigravity-ru-panel .agy-p-theme-card,
-    #antigravity-ru-panel .agy-p-fx-card,
-    #antigravity-ru-panel .agy-p-swatch {
-        transition: none;
-    }
-}
-@media (forced-colors: active) {
-    #antigravity-ru-panel,
-    #antigravity-ru-switcher-wrap {
-        backdrop-filter: none;
-        border: 2px solid CanvasText;
-    }
-    #antigravity-ru-panel .agy-p-theme-card[data-active="1"],
-    #antigravity-ru-panel .agy-p-fx-card[data-active="1"] {
-        outline: 2px solid Highlight;
-    }
-}
-`;
+        style.textContent = `:root { --agy-accent: #8ab4f8; --agy-accent-solid: #2563eb; --agy-accent-rgb: 138, 180, 248; }`;
         (document.head || document.documentElement).appendChild(style);
     }
-
-    if (!document.getElementById('antigravity-ru-switcher-wrap')) {
-        const wrap = document.createElement('div');
-        wrap.id = 'antigravity-ru-switcher-wrap';
-
-        const btn = document.createElement('button');
-        btn.id = 'antigravity-ru-switcher';
-        btn.type = 'button';
-        btn.addEventListener('click', (ev) => {
-            ev.preventDefault();
-            ev.stopPropagation();
-            toggleLanguageMode();
-        });
-        btn.addEventListener('contextmenu', (ev) => {
-            ev.preventDefault();
-            ev.stopPropagation();
-            toggleSettingsPanel();
-        });
-
-        const gear = document.createElement('button');
-        gear.id = 'antigravity-ru-gear';
-        gear.type = 'button';
-        gear.textContent = '⚙';
-        const verSuffix = typeof AGY_RU_VERSION === 'string' && AGY_RU_VERSION ? ` (v${AGY_RU_VERSION})` : '';
-        gear.title = `Настройки Antigravity RU${verSuffix}`;
-        gear.addEventListener('click', (ev) => {
-            ev.preventDefault();
-            ev.stopPropagation();
-            toggleSettingsPanel();
-        });
-
-        wrap.appendChild(btn);
-        wrap.appendChild(gear);
-        document.body.appendChild(wrap);
-    }
-
-    if (!document.getElementById('antigravity-ru-panel')) {
-        document.body.appendChild(buildSettingsPanel());
-    }
-
-    syncSettingsPanelUi();
 
     // Schedule non-blocking GitHub release checks via allowlisted Electron main-process bridge
     if (!agyUpdatePollTimer && typeof window !== 'undefined' && window.__antigravity_ru_updater) {

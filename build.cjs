@@ -16,6 +16,7 @@ const SRC_DIR = path.join(ROOT, 'src');
 const DIST_DIR = path.join(ROOT, 'dist');
 const OUT_FILE = path.join(DIST_DIR, 'ru-localization.js');
 const CUSTOM_DICT_FILE = path.join(SRC_DIR, 'custom-dict.json');
+const LOCALES_DIR = path.join(ROOT, 'locales');
 const PKG_FILE = path.join(ROOT, 'package.json');
 
 function readPackageVersion() {
@@ -51,6 +52,7 @@ const MODULES = [
     'code-preview.js',
     'quick-chips.js',
     'ui-switcher.js',
+    'native-settings.js',
     'dev-collector.js',
     'boot.js'
 ];
@@ -85,6 +87,14 @@ function computeSourcesHash() {
         hash.update('custom-dict.json\0');
         hash.update(fs.readFileSync(CUSTOM_DICT_FILE));
         hash.update('\0');
+    }
+    if (fs.existsSync(LOCALES_DIR)) {
+        const localeFiles = fs.readdirSync(LOCALES_DIR).filter((f) => f.endsWith('.json')).sort();
+        for (const f of localeFiles) {
+            hash.update('locales/' + f + '\0');
+            hash.update(fs.readFileSync(path.join(LOCALES_DIR, f)));
+            hash.update('\0');
+        }
     }
     return hash.digest('hex');
 }

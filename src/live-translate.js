@@ -47,6 +47,12 @@ function saveLiveDictOverrides() {
     } catch {}
 }
 
+function getLiveDictOverrideValue(lowerKey) {
+    if (!lowerKey || !Object.prototype.hasOwnProperty.call(agyLiveTrState.overrides, lowerKey)) return null;
+    const v = agyLiveTrState.overrides[lowerKey];
+    return typeof v === 'string' && v.length > 0 ? v : null;
+}
+
 function applyAllLiveDictOverridesToRuntime() {
     if (typeof translationDictionary !== 'object' || !translationDictionary) return;
     const keys = Object.keys(agyLiveTrState.overrides);

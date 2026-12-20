@@ -41,6 +41,7 @@ const AGY_DEFAULT_SETTINGS = Object.freeze({
     ruSearch: true,
     liveTranslate: true,
     sessionStats: true,
+    hideCornerPill: false,
     autoHidePill: false,
     autoCheckUpdates: true
 });
@@ -260,7 +261,7 @@ function readPersistentKey(key) {
     return null;
 }
 
-const AGY_COOKIE_MIRROR_KEYS = new Set(['antigravity_ru_lang', AGY_SETTINGS_STORAGE_KEY]);
+const AGY_COOKIE_MIRROR_KEYS = new Set(['antigravity_ru_lang', 'antigravity_ru_last_lang', AGY_SETTINGS_STORAGE_KEY]);
 
 function writePersistentKey(key, value) {
     const strVal = String(value);
@@ -347,6 +348,7 @@ function sanitizeAgySettings(raw) {
         ruSearch: src.ruSearch === undefined ? true : Boolean(src.ruSearch),
         liveTranslate: src.liveTranslate === undefined ? true : Boolean(src.liveTranslate),
         sessionStats: src.sessionStats === undefined ? true : Boolean(src.sessionStats),
+        hideCornerPill: Boolean(src.hideCornerPill),
         autoHidePill: Boolean(src.autoHidePill),
         autoCheckUpdates: src.autoCheckUpdates === undefined ? true : Boolean(src.autoCheckUpdates)
     };
@@ -438,6 +440,9 @@ function updateAgySettings(patch, persist = true) {
     if (typeof syncSettingsPanelUi === 'function') {
         syncSettingsPanelUi();
     }
+    if (typeof syncNativeSettingsPage === 'function') {
+        syncNativeSettingsPage(true);
+    }
 
     return getAgySettings();
 }
@@ -459,7 +464,7 @@ function exportAgySettingsJson() {
 }
 
 function importAgySettingsJson(rawText) {
-    const isRu = typeof getSavedLanguage === 'function' ? getSavedLanguage() !== 'en' : true;
+    const isRu = typeof isRussianMode === 'function' ? isRussianMode() : true;
     try {
         const parsed = typeof rawText === 'string' ? JSON.parse(rawText) : rawText;
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -469,8 +474,11 @@ function importAgySettingsJson(rawText) {
             ? parsed.settings
             : parsed;
         const nextSettings = updateAgySettings(sanitizeAgySettings(cfgObj), true);
-        if ((parsed.lang === 'ru' || parsed.lang === 'en') && typeof applyLanguageMode === 'function') {
-            applyLanguageMode(parsed.lang, true);
+        const importedLang = typeof normalizeLanguageCode === 'function'
+            ? normalizeLanguageCode(parsed.lang)
+            : ((parsed.lang === 'ru' || parsed.lang === 'en') ? parsed.lang : null);
+        if (importedLang && typeof applyLanguageMode === 'function') {
+            applyLanguageMode(importedLang, true);
         }
         return { ok: true, settings: nextSettings };
     } catch (e) {
@@ -569,7 +577,7 @@ function encodeStyleCode(settingsOverride, includeCss = true) {
 }
 
 function applyStyleCode(rawCode) {
-    const isRu = typeof getSavedLanguage === 'function' ? getSavedLanguage() !== 'en' : true;
+    const isRu = typeof isRussianMode === 'function' ? isRussianMode() : true;
     try {
         const trimmed = String(rawCode || '').trim();
         if (!trimmed.startsWith(AGY_STYLE_CODE_PREFIX)) {

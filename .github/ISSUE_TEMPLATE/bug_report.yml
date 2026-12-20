@@ -21,8 +21,8 @@ body:
   - type: input
     id: versions
     attributes:
-      label: "Versions / Версии (antigravity-ru & Google Antigravity)"
-      placeholder: "e.g. antigravity-ru v2.0.0, Antigravity v2.40.0"
+      label: "Versions / Версии (antigravity-multi-language & Google Antigravity)"
+      placeholder: "e.g. antigravity-multi-language v2.0.1, Antigravity v2.42.0"
     validations:
       required: true
   - type: textarea

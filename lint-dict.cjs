@@ -17,6 +17,8 @@ const ROOT = __dirname;
 const DICT_UI_PATH = path.join(ROOT, 'src', 'dict-ui.js');
 const DICT_PLUGINS_PATH = path.join(ROOT, 'src', 'dict-plugins.js');
 const REGEX_PATH = path.join(ROOT, 'src', 'regex-rules.js');
+const LOCALES_DIR = path.join(ROOT, 'locales');
+const PROTO_BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 const ENTRY_RE = /^(\s*)"((?:[^"\\]|\\.)+)"\s*:\s*"((?:[^"\\]|\\.)*)"\s*(,?)\s*$/;
 const PATTERN_RE = /^\s*pattern:\s*(\/.+\/[gimsuy]*)\s*,?\s*$/;
@@ -157,13 +159,54 @@ function run(fixMode = false) {
     if (pl.unnormalized.length > 0) errors.push(`src/dict-plugins.js has ${pl.unnormalized.length} unnormalized key(s) (e.g. line ${pl.unnormalized[0].line})`);
     if (rx.dupes.length > 0) errors.push(`src/regex-rules.js has ${rx.dupes.length} duplicate pattern(s)`);
 
-    if (errors.length > 0) {
-        for (const e of errors) console.error(`[lint-dict] FAIL: ${e}`);
-        return { ok: false, errors, stats: { ui: ui.seen.size, plugins: pl.seen.size } };
+    const localeStats = Object.create(null);
+    let localeCount = 0;
+    let localeTotalKeys = 0;
+    if (fs.existsSync(LOCALES_DIR)) {
+        const files = fs.readdirSync(LOCALES_DIR).filter((f) => f.endsWith('.json')).sort();
+        for (const f of files) {
+            const fp = path.join(LOCALES_DIR, f);
+            try {
+                const raw = JSON.parse(fs.readFileSync(fp, 'utf8'));
+                if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+                    errors.push(`locales/${f} must be a JSON object`);
+                    continue;
+                }
+                const entries = Object.entries(raw);
+                if (entries.length === 0) {
+                    errors.push(`locales/${f} is empty`);
+                    continue;
+                }
+                for (const [k, v] of entries) {
+                    if (PROTO_BAD_KEYS.has(k)) {
+                        errors.push(`locales/${f} contains forbidden prototype key "${k}"`);
+                        break;
+                    }
+                    if (typeof v !== 'string' || v.length === 0) {
+                        errors.push(`locales/${f} has empty/non-string value for "${k}"`);
+                        break;
+                    }
+                    if (k !== normalizeDictKey(k)) {
+                        errors.push(`locales/${f} has unnormalized key "${k}"`);
+                        break;
+                    }
+                }
+                localeCount++;
+                localeTotalKeys += entries.length;
+                localeStats[f.replace(/\.json$/, '')] = entries.length;
+            } catch (e) {
+                errors.push(`locales/${f} failed to parse: ${e.message}`);
+            }
+        }
     }
 
-    console.log(`[lint-dict] OK — dict-ui: ${ui.seen.size} keys, dict-plugins: ${pl.seen.size} keys, 0 duplicates, 0 overlaps, 0 duplicate regexes.`);
-    return { ok: true, errors: [], stats: { ui: ui.seen.size, plugins: pl.seen.size } };
+    if (errors.length > 0) {
+        for (const e of errors) console.error(`[lint-dict] FAIL: ${e}`);
+        return { ok: false, errors, stats: { ui: ui.seen.size, plugins: pl.seen.size, localeCount, localeTotalKeys, localeStats } };
+    }
+
+    console.log(`[lint-dict] OK — dict-ui: ${ui.seen.size} keys, dict-plugins: ${pl.seen.size} keys, ${localeCount} extra locale packs (${localeTotalKeys} keys), 0 duplicates, 0 overlaps, 0 duplicate regexes.`);
+    return { ok: true, errors: [], stats: { ui: ui.seen.size, plugins: pl.seen.size, localeCount, localeTotalKeys, localeStats } };
 }
 
 if (require.main === module) {

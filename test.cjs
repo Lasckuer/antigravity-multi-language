@@ -155,6 +155,13 @@ function createSandboxWindow(initialLang, sharedNativeMap, sharedCookieJar) {
             getItemSync: (k) => (nativeMap.has(k) ? nativeMap.get(k) : null),
             setItem: (k, v) => { nativeMap.set(k, String(v)); return true; }
         },
+        __antigravity_ru_locales: {
+            loadSync: (lang) => {
+                if (typeof lang !== 'string' || !/^[a-z]{2}(?:-[A-Z]{2})?$/.test(lang)) return null;
+                const fp = path.join(__dirname, 'locales', `${lang}.json`);
+                return fs.existsSync(fp) ? fs.readFileSync(fp, 'utf8') : null;
+            }
+        },
         MutationObserver: class {
             observe() {}
             disconnect() {}
@@ -196,61 +203,23 @@ test('exports __antigravity_translate_string and RU/EN switcher API', () => {
     assert.strictEqual(win.__antigravity_get_lang(), 'ru');
 });
 
-test('displays current package.json version inside settings panel header', () => {
+test('exposes current package.json version and removes legacy floating corner capsule/panel', () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
-    const verEl = win.__elementsById.get('agy-ru-version');
-    const gearEl = win.__elementsById.get('antigravity-ru-gear');
     assert.strictEqual(win.__antigravity_ru_version, pkg.version);
-    assert.ok(verEl, 'version badge #agy-ru-version should be mounted in settings panel');
-    assert.strictEqual(verEl.textContent, `v${pkg.version}`);
-    assert.ok(gearEl && gearEl.title.includes(`v${pkg.version}`), 'gear tooltip should include version');
+    assert.strictEqual(win.__elementsById.has('antigravity-ru-switcher-wrap'), false, 'legacy floating corner pill must NOT mount');
+    assert.strictEqual(win.__elementsById.has('antigravity-ru-switcher'), false, 'legacy corner button must NOT mount');
+    assert.strictEqual(win.__elementsById.has('antigravity-ru-panel'), false, 'legacy floating settings panel must NOT mount');
+    assert.ok(win.__antigravity_ru_native_settings, 'native official Settings integration API must exist');
 });
 
-test('tabbed settings panel switches tabs (click + arrow keys), hides inactive panes, and supports Reset', () => {
-    const panelApi = win.__antigravity_ru_panel;
-    assert.ok(panelApi, 'panel API should be exported');
-    assert.strictEqual(panelApi.getTab(), 'lang');
-
-    const tabLang = win.__elementsById.get('agy-ru-tab-lang');
-    const tabAppear = win.__elementsById.get('agy-ru-tab-appearance');
-    const tabChat = win.__elementsById.get('agy-ru-tab-chat');
-    const paneLang = win.__elementsById.get('agy-ru-pane-lang');
-    const paneAppear = win.__elementsById.get('agy-ru-pane-appearance');
-    const paneChat = win.__elementsById.get('agy-ru-pane-chat');
-    assert.strictEqual(win.__elementsById.has('agy-ru-opt-collector'), false, 'dev collector toggle should be hidden from settings panel');
-
-    assert.strictEqual(tabLang.getAttribute('aria-selected'), 'true');
-    assert.strictEqual(paneLang.hasAttribute('hidden'), false);
-    assert.strictEqual(paneAppear.hasAttribute('hidden'), true);
-    assert.strictEqual(paneChat.hasAttribute('hidden'), true);
-
-    // Click second tab
-    tabAppear.click();
-    assert.strictEqual(panelApi.getTab(), 'appearance');
-    assert.strictEqual(tabAppear.getAttribute('aria-selected'), 'true');
-    assert.strictEqual(tabLang.getAttribute('aria-selected'), 'false');
-    assert.strictEqual(paneAppear.hasAttribute('hidden'), false);
-    assert.strictEqual(paneLang.hasAttribute('hidden'), true);
-
-    // ArrowRight keyboard navigation from appearance -> chat
-    const keyHandlers = tabAppear._listeners.get('keydown') || [];
-    keyHandlers.forEach((fn) => fn({ key: 'ArrowRight', preventDefault() {}, stopPropagation() {} }));
-    assert.strictEqual(panelApi.getTab(), 'chat');
-    assert.strictEqual(tabChat.getAttribute('aria-selected'), 'true');
-    assert.strictEqual(paneChat.hasAttribute('hidden'), false);
-    assert.strictEqual(paneAppear.hasAttribute('hidden'), true);
-
-    // Reset button restores default settings
+test('settings reset restores default values cleanly', () => {
+    assert.ok(win.__antigravity_ru_panel, 'updater/panel API should be exported');
     win.__antigravity_ru_settings.update({ devRussian: true, chatWidth: 'full', chatFontScale: '120', codeLigatures: false });
-    const resetBtn = win.__elementsById.get('agy-ru-reset-cfg');
-    assert.ok(resetBtn, 'reset button should be mounted');
-    resetBtn.click();
+    win.__antigravity_ru_settings.reset();
     assert.strictEqual(win.__antigravity_ru_settings.get().devRussian, false);
     assert.strictEqual(win.__antigravity_ru_settings.get().chatWidth, 'default');
     assert.strictEqual(win.__antigravity_ru_settings.get().chatFontScale, '100');
     assert.strictEqual(win.__antigravity_ru_settings.get().codeLigatures, true);
-
-    panelApi.setTab('lang');
 });
 
 test('translates exact UI dictionary entries', () => {
@@ -273,46 +242,20 @@ test('does NOT corrupt prototype properties like "Constructor" or "__proto__"', 
     assert.strictEqual(tr('valueOf'), 'valueOf');
 });
 
-test('RU <-> EN switcher toggles mode, persists to localStorage, and updates pill', () => {
-    const pill = win.__elementsById.get('antigravity-ru-switcher');
-    assert.ok(pill, 'switcher pill should be mounted');
-    assert.ok(win.__elementsById.get('antigravity-ru-gear'), 'settings gear should be mounted');
-    assert.ok(win.__elementsById.get('antigravity-ru-panel'), 'settings panel should be mounted');
-    assert.strictEqual(pill.textContent, 'RU');
-
+test('RU <-> EN toggle switches mode cleanly and persists to localStorage', () => {
     win.__antigravity_toggle_lang();
     assert.strictEqual(win.__antigravity_get_lang(), 'en');
     assert.strictEqual(win.__store.get('antigravity_ru_lang'), 'en');
-    assert.strictEqual(pill.textContent, 'EN');
     assert.strictEqual(tr('Stop'), 'Stop');
-    // Settings panel, tabs, wallpaper/FX cards & footer buttons must switch cleanly to English
-    assert.strictEqual(win.__elementsById.get('agy-ru-panel-title').textContent, 'Antigravity Suite');
-    assert.strictEqual(win.__elementsById.get('agy-ru-tab-lang').textContent, 'Lang');
-    assert.strictEqual(win.__elementsById.get('agy-ru-tab-wallpaper').textContent, 'Backdrop');
-    assert.strictEqual(win.__elementsById.get('agy-ru-tab-visual').textContent, 'Effects');
-    assert.strictEqual(win.__elementsById.get('agy-ru-tab-appearance').textContent, 'View');
-    assert.strictEqual(win.__elementsById.get('agy-ru-tab-chat').textContent, 'Chat');
-    assert.strictEqual(win.__elementsById.get('agy-ru-export-cfg').textContent, 'Export');
-    assert.strictEqual(win.__elementsById.get('agy-ru-import-cfg').textContent, 'Import');
-    assert.strictEqual(win.__elementsById.get('agy-ru-reset-cfg').textContent, 'Reset');
-    assert.strictEqual(win.__elementsById.get('agy-ru-wp-neural-matrix').querySelector('.agy-p-card-name').textContent, 'Neural Matrix');
-    assert.strictEqual(win.__elementsById.get('agy-ru-fx-fireflies').querySelector('.agy-p-card-name').textContent, 'Fireflies');
 
     win.__antigravity_toggle_lang();
     assert.strictEqual(win.__antigravity_get_lang(), 'ru');
     assert.strictEqual(win.__store.get('antigravity_ru_lang'), 'ru');
-    assert.strictEqual(pill.textContent, 'RU');
     assert.strictEqual(tr('Stop'), 'Остановить');
-    assert.strictEqual(win.__elementsById.get('agy-ru-panel-title').textContent, 'Antigravity RU');
-    assert.strictEqual(win.__elementsById.get('agy-ru-tab-wallpaper').textContent, 'Фон');
-    assert.strictEqual(win.__elementsById.get('agy-ru-export-cfg').textContent, 'Экспорт');
-    assert.strictEqual(win.__elementsById.get('agy-ru-wp-neural-matrix').querySelector('.agy-p-card-name').textContent, 'Нейро-матрица');
 });
 
 test('Dev-Russian preset keeps Git/IDE terms in English while translating normal UI', () => {
-    const pill = win.__elementsById.get('antigravity-ru-switcher');
     win.__antigravity_ru_settings.update({ devRussian: true });
-    assert.strictEqual(pill.textContent, 'RU·dev');
     assert.strictEqual(tr('Commit'), 'Commit');
     assert.strictEqual(tr('Push'), 'Push');
     assert.strictEqual(tr('Branch'), 'Branch');
@@ -327,7 +270,6 @@ test('Dev-Russian preset keeps Git/IDE terms in English while translating normal
     assert.strictEqual(commitNode.nodeValue, 'Commit');
 
     win.__antigravity_ru_settings.update({ devRussian: false });
-    assert.strictEqual(pill.textContent, 'RU');
 });
 
 test('Zen UI settings widen chat ancestors and hide ONLY Upgrade banner (keeping View usage intact)', () => {
@@ -699,6 +641,7 @@ test('settings & language persist across IDE restarts with new random localhost 
         ruSearch: true,
         liveTranslate: true,
         sessionStats: true,
+        hideCornerPill: false,
         autoHidePill: false,
         autoCheckUpdates: true
     };
@@ -756,11 +699,11 @@ test('update.cjs SemVer comparison, SHA256SUMS parsing, strict HTTPS host allowl
     assert.strictEqual(parsed['patcher.cjs'], 'b'.repeat(64));
     assert.strictEqual(Object.keys(parsed).length, 2);
 
-    assert.strictEqual(upd.isAllowedDownloadUrl('https://github.com/Lasckuer/antigravity-ru/releases/download/v1.4.0/SHA256SUMS.txt'), true);
+    assert.strictEqual(upd.isAllowedDownloadUrl('https://github.com/Lasckuer/antigravity-multi-language/releases/download/v2.0.1/SHA256SUMS.txt'), true);
     assert.strictEqual(upd.isAllowedDownloadUrl('https://objects.githubusercontent.com/some/blob'), true);
-    assert.strictEqual(upd.isAllowedDownloadUrl('http://github.com/Lasckuer/antigravity-ru'), false, 'HTTP must be blocked');
+    assert.strictEqual(upd.isAllowedDownloadUrl('http://github.com/Lasckuer/antigravity-multi-language'), false, 'HTTP must be blocked');
     assert.strictEqual(upd.isAllowedDownloadUrl('https://evil.example.com/SHA256SUMS.txt'), false, 'non-GitHub host must be blocked');
-    assert.strictEqual(upd.isAllowedDownloadUrl('https://raw.githubusercontent.com/Lasckuer/antigravity-ru/main/install.ps1'), false, 'raw mutable main must be blocked');
+    assert.strictEqual(upd.isAllowedDownloadUrl('https://raw.githubusercontent.com/Lasckuer/antigravity-multi-language/main/install.ps1'), false, 'raw mutable main must be blocked');
 });
 
 test('launch.cjs throttles auto-update checks (30 min TTL) and launch.vbs falls back to Antigravity.exe', () => {
@@ -790,23 +733,6 @@ test('Visual Pack & Ambient FX: themes, accents, 6 FX scenes, Prism Composer Aur
     assert.strictEqual(s.__elementsById.has('antigravity-ru-composer-aura'), false, 'zero composer aura when off');
     assert.strictEqual(s.__elementsById.has('antigravity-ru-visual-style'), false, 'no extra visual style when all defaults');
 
-    // Wallpaper & Visual tabs and cards exist in upgraded settings panel
-    assert.ok(s.__elementsById.get('agy-ru-tab-wallpaper'), 'wallpaper tab should exist');
-    assert.ok(s.__elementsById.get('agy-ru-pane-wallpaper'), 'wallpaper pane should exist');
-    assert.ok(s.__elementsById.get('agy-ru-tab-visual'), 'visual FX tab should exist');
-    assert.ok(s.__elementsById.get('agy-ru-pane-visual'), 'visual FX pane should exist');
-    const opticalWpCard = s.__elementsById.get('agy-ru-wp-optical-prism');
-    const prismWpCard = s.__elementsById.get('agy-ru-wp-prism-waves');
-    const nebulaWpCard = s.__elementsById.get('agy-ru-wp-deep-nebula');
-    const synthWpCard = s.__elementsById.get('agy-ru-wp-synth-grid');
-    assert.ok(opticalWpCard && prismWpCard && nebulaWpCard && synthWpCard, 'all scenic wallpaper cards should be mounted');
-    const nebulaCard = s.__elementsById.get('agy-ru-theme-midnight-nebula');
-    const violetSwatch = s.__elementsById.get('agy-ru-accent-violet');
-    const firefliesCard = s.__elementsById.get('agy-ru-fx-fireflies');
-    const constellationCard = s.__elementsById.get('agy-ru-fx-constellation');
-    const sakuraCard = s.__elementsById.get('agy-ru-fx-sakura');
-    assert.ok(nebulaCard && violetSwatch && firefliesCard && constellationCard && sakuraCard, 'all theme, accent and FX cards should be mounted');
-
     // Verify resolveComposerCard targets outer rounded card instead of inner sharp wrapper
     const outerCard = s.document.createElement('DIV');
     outerCard.className = 'rounded-2xl border bg-surface';
@@ -819,15 +745,14 @@ test('Visual Pack & Ambient FX: themes, accents, 6 FX scenes, Prism Composer Aur
     innerWrapper.appendChild(promptInput);
     assert.strictEqual(fx.resolveComposerCard(promptInput), outerCard, 'must resolve outer rounded composer card');
 
-    // Activate theme + accent + fireflies + composerGlow + cursorGlow + typingSparks + autoHidePill
-    nebulaCard.click();
-    violetSwatch.click();
-    firefliesCard.click();
+    // Activate theme + accent + fireflies + composerGlow + cursorGlow + typingSparks
     s.__antigravity_ru_settings.update({
+        theme: 'midnight-nebula',
+        accent: 'violet',
+        ambientFx: 'fireflies',
         composerGlow: true,
         cursorGlow: true,
         typingSparks: true,
-        autoHidePill: true,
         ambientIntensity: 'vivid'
     });
 
@@ -839,7 +764,6 @@ test('Visual Pack & Ambient FX: themes, accents, 6 FX scenes, Prism Composer Aur
     assert.strictEqual(cfg.composerGlow, true);
     assert.strictEqual(cfg.cursorGlow, true);
     assert.strictEqual(cfg.typingSparks, true);
-    assert.strictEqual(cfg.autoHidePill, true);
 
     const visualStyle = s.__elementsById.get('antigravity-ru-visual-style');
     assert.ok(visualStyle, 'visual style tag should be injected');
@@ -854,15 +778,12 @@ test('Visual Pack & Ambient FX: themes, accents, 6 FX scenes, Prism Composer Aur
     assert.ok(s.__elementsById.get('antigravity-ru-fx-canvas'), 'Canvas should mount for fireflies');
     assert.strictEqual(fx.getState().particleCount, 58, 'vivid fireflies count should be 58');
 
-    const pillWrap = s.__elementsById.get('antigravity-ru-switcher-wrap');
-    assert.strictEqual(pillWrap.getAttribute('data-autohide'), '1');
-
     // Switch across Constellation, Sakura, Stardust, and Aurora
-    constellationCard.click();
+    s.__antigravity_ru_settings.update({ ambientFx: 'constellation' });
     assert.strictEqual(fx.getState().mode, 'constellation');
     assert.strictEqual(fx.getState().particleCount, 58);
 
-    sakuraCard.click();
+    s.__antigravity_ru_settings.update({ ambientFx: 'sakura' });
     assert.strictEqual(fx.getState().mode, 'sakura');
     assert.strictEqual(fx.getState().particleCount, 44);
 
@@ -877,17 +798,17 @@ test('Visual Pack & Ambient FX: themes, accents, 6 FX scenes, Prism Composer Aur
     assert.ok(s.__elementsById.get('antigravity-ru-visual-style').textContent.includes('agy-ru-aurora-drift-a'));
 
     // Switch across scenic wallpapers (Optical Prism, Prism Waves, Deep Nebula, Synth Grid) + opacity/blur
-    opticalWpCard.click();
+    s.__antigravity_ru_settings.update({ wallpaper: 'optical-prism' });
     assert.strictEqual(fx.getState().wallpaper, 'optical-prism');
     assert.ok(s.__elementsById.get('antigravity-ru-wallpaper-layer'), 'optical-prism wallpaper layer should mount');
     assert.ok(s.__elementsById.get('antigravity-ru-wallpaper-canvas'), 'optical-prism canvas should mount');
-    prismWpCard.click();
+    s.__antigravity_ru_settings.update({ wallpaper: 'prism-waves' });
     assert.strictEqual(fx.getState().wallpaper, 'prism-waves');
     assert.ok(s.__elementsById.get('antigravity-ru-wallpaper-layer'), 'wallpaper layer should mount');
     assert.ok(s.__elementsById.get('antigravity-ru-wallpaper-canvas'), 'procedural wallpaper canvas should mount');
-    nebulaWpCard.click();
+    s.__antigravity_ru_settings.update({ wallpaper: 'deep-nebula' });
     assert.strictEqual(fx.getState().wallpaper, 'deep-nebula');
-    synthWpCard.click();
+    s.__antigravity_ru_settings.update({ wallpaper: 'synth-grid' });
     assert.strictEqual(fx.getState().wallpaper, 'synth-grid');
     s.__antigravity_ru_settings.update({ wallpaperOpacity: '50', wallpaperBlur: '4' });
     assert.ok(s.__elementsById.get('antigravity-ru-visual-style').textContent.includes('blur(4px)'));
@@ -918,7 +839,7 @@ test('Visual Pack & Ambient FX: themes, accents, 6 FX scenes, Prism Composer Aur
     assert.strictEqual(s.__elementsById.has('antigravity-ru-aurora-layer'), false, 'Aurora layer must be removed when off');
     assert.strictEqual(s.__elementsById.has('antigravity-ru-composer-aura'), false, 'Composer aura must be removed when off');
     assert.strictEqual(s.__elementsById.has('antigravity-ru-visual-style'), false, 'visual style must be removed on all defaults');
-    assert.strictEqual(pillWrap.getAttribute('data-autohide'), '0');
+    assert.strictEqual(s.__elementsById.has('antigravity-ru-switcher-wrap'), false, 'legacy corner pill must never mount');
 });
 
 test('Neural Matrix wallpaper: zero top HUD pill, false-trigger protection, Matrix rain & full teardown', () => {
@@ -928,10 +849,8 @@ test('Neural Matrix wallpaper: zero top HUD pill, false-trigger protection, Matr
     assert.strictEqual(pulse.getState().enabled, false, 'OFF by default when wallpaper is none');
     assert.strictEqual(s.__elementsById.has('antigravity-ru-pulse-hud'), false, 'top HUD pill must not exist');
 
-    // Select "Нейро-матрица" preset directly in the Wallpaper tab
-    const neuralWpCard = s.__elementsById.get('agy-ru-wp-neural-matrix');
-    assert.ok(neuralWpCard, 'Нейро-матрица wallpaper card should exist in Wallpaper tab');
-    neuralWpCard.click();
+    // Select "Нейро-матрица" wallpaper preset via settings API
+    s.__antigravity_ru_settings.update({ wallpaper: 'neural-matrix' });
     assert.strictEqual(s.__antigravity_ru_settings.get().wallpaper, 'neural-matrix');
     assert.strictEqual(pulse.getState().enabled, true);
     assert.strictEqual(pulse.getState().state, 'idle');
@@ -987,8 +906,7 @@ test('Neural Matrix wallpaper: zero top HUD pill, false-trigger protection, Matr
     assert.strictEqual(s.__elementsById.get('antigravity-ru-pulse-edge').getAttribute('data-state'), 'attention');
 
     // Switch back to "Нет" wallpaper -> full teardown (0% CPU)
-    const noneWpCard = s.__elementsById.get('agy-ru-wp-none');
-    noneWpCard.click();
+    s.__antigravity_ru_settings.update({ wallpaper: 'none' });
     assert.strictEqual(s.__antigravity_ru_settings.get().wallpaper, 'none');
     assert.strictEqual(pulse.getState().enabled, false);
     assert.strictEqual(s.__elementsById.has('antigravity-ru-wallpaper-layer'), false);
@@ -1046,9 +964,7 @@ test('Prompt Token Meter: Cyrillic-aware estimation, log noise compression, live
     assert.strictEqual(badge.getAttribute('data-visible'), '0', 'Hidden composer must hide token meter badge');
 
     // Disable toggle -> clean teardown
-    const tmSwitch = s.__elementsById.get('agy-ru-opt-tokens');
-    assert.ok(tmSwitch, 'token meter toggle should exist in Chat tab');
-    tmSwitch.click();
+    s.__antigravity_ru_settings.update({ promptTokens: false });
     assert.strictEqual(s.__elementsById.has('antigravity-ru-token-meter'), false);
 });
 
@@ -1445,16 +1361,14 @@ test('P0-1: sanitizeCustomCss blocks CSS escape/comment/image-set bypasses and R
     assert.ok(sanitized.includes('data:image/png;base64,iVBORw0KGgo='), 'safe raster base64 data URI should remain allowed');
     assert.ok(sanitized.includes('color: #38bdf8'), 'safe CSS declarations should be preserved');
 
-    // Applying AGY-STYLE:... with customCss and clicking Reset button must clear customCss
+    // Applying AGY-STYLE:... with customCss and resetting must clear customCss
     const code = cfgApi.encodeStyleCode();
     const s2 = createSandboxWindow();
     const res = s2.__antigravity_ru_settings.applyStyleCode(code);
     assert.strictEqual(res.ok, true);
     assert.strictEqual(res.hasCustomCss, true);
-    const resetBtn = s2.__elementsById.get('agy-ru-reset-cfg');
-    assert.ok(resetBtn);
-    resetBtn.click();
-    assert.strictEqual(s2.__antigravity_ru_settings.getCustomCss(), '', 'Reset button must clear customCss');
+    s2.__antigravity_ru_settings.reset();
+    assert.strictEqual(s2.__antigravity_ru_settings.getCustomCss(), '', 'Reset must clear customCss');
     const cssTag = s2.__elementsById.get('antigravity-ru-custom-css');
     assert.ok(!cssTag || cssTag.textContent === '', 'custom CSS style tag must be cleared on Reset');
 });
@@ -1596,6 +1510,251 @@ test('P1-9 & P2-13: Secret Guard redacts padded Bearer == and preserves prose af
     assert.strictEqual(priv.findPrivacySpans('Host 192.168.1.45 connected').length, 1, 'real IPv4 must still be masked');
 });
 
+test('Multi-language suite: all 19 languages load on-demand, translate cleanly with zero Russian leakage, and toggle with Alt+Shift+L', () => {
+    const s = createSandboxWindow();
+    const trFn = s.__antigravity_translate_string;
+    assert.strictEqual(s.__antigravity_supported_langs.length, 19);
+
+    const extraCodes = ['uk', 'be', 'zh-CN', 'zh-TW', 'pt-BR', 'pl', 'tr', 'fr', 'es', 'de', 'it', 'ja', 'ko', 'id', 'vi', 'th', 'hi'];
+    for (const code of extraCodes) {
+        s.__antigravity_set_lang(code);
+        assert.strictEqual(s.__antigravity_get_lang(), code);
+        const translatedSettings = trFn('Settings');
+        const translatedCancel = trFn('Cancel');
+        assert.ok(
+            translatedSettings !== 'Settings' || translatedCancel !== 'Cancel',
+            `locale ${code} should translate core UI terms`
+        );
+        // Dynamic pattern must NEVER leak Russian words in non-RU locales
+        const card = trFn('Card 2 of 5');
+        assert.strictEqual(card.includes('Карточка'), false, `locale ${code} must not leak Russian regex output`);
+        assert.notStrictEqual(card, 'Card 2 of 5', `locale ${code} should translate Card 2 of 5`);
+    }
+
+    // Specific spot checks + toggle remembers last non-EN language
+    s.__antigravity_set_lang('uk');
+    assert.strictEqual(trFn('Settings'), 'Налаштування');
+    assert.strictEqual(trFn('Card 2 of 5'), 'Картка 2 з 5');
+    s.__antigravity_toggle_lang();
+    assert.strictEqual(s.__antigravity_get_lang(), 'en');
+    s.__antigravity_toggle_lang();
+    assert.strictEqual(s.__antigravity_get_lang(), 'uk', 'Alt+Shift+L toggle must return to last active non-EN language (uk)');
+
+    s.__antigravity_set_lang('de');
+    assert.strictEqual(trFn('Card 2 of 5'), 'Karte 2 von 5');
+
+    s.__antigravity_set_lang('zh-CN');
+    assert.strictEqual(trFn('Card 2 of 5'), '第 2/5 张卡片');
+
+    // Dev-mode works on non-RU locales too
+    s.__antigravity_ru_settings.update({ devRussian: true });
+    assert.strictEqual(trFn('Commit'), 'Commit');
+
+    // Verify IPC locale loader allowlist rejects path traversal
+    const { buildUpdaterIpcBlock } = require('./patcher.cjs');
+    const ipcCode = buildUpdaterIpcBlock('2.0.1', __dirname, process.execPath);
+    const syncHandlers = new Map();
+    const fakeReq = (mod) => {
+        if (mod === 'electron') {
+            return {
+                ipcMain: { handle: () => {}, on: (ch, fn) => syncHandlers.set(ch, fn) },
+                shell: { openExternal: async () => {} }
+            };
+        }
+        return require(mod);
+    };
+    const ipcCtx = { global: {}, require: fakeReq, process, Buffer, console, Date, URL, setTimeout, clearTimeout, __dirname };
+    vm.createContext(ipcCtx);
+    vm.runInContext(ipcCode, ipcCtx, { filename: 'locale-ipc-test.js' });
+    const localeSync = syncHandlers.get('antigravity-ru:load-locale-sync');
+    assert.strictEqual(typeof localeSync, 'function', 'load-locale-sync IPC handler must register');
+    const evBad = { returnValue: 'UNSET' };
+    localeSync(evBad, '../package.json');
+    assert.strictEqual(evBad.returnValue, null, 'path traversal must be blocked');
+    const evBad2 = { returnValue: 'UNSET' };
+    localeSync(evBad2, 'ru');
+    assert.strictEqual(evBad2.returnValue, null, 'non-allowlisted locale code must return null');
+});
+
+test('Native Settings integration distributes controls cleanly across 7 official tabs with zero bleed to Account or Conversations', () => {
+    const s = createSandboxWindow();
+    assert.ok(s.__antigravity_ru_native_settings, 'native settings API should be exported');
+    assert.strictEqual(s.__elementsById.has('antigravity-ru-switcher-wrap'), false, 'corner capsule must be completely removed');
+
+    // Exact Antigravity 2.42.0 Settings DOM:
+    // - [data-testid="settings-sidebar"] with [data-testid="settings-nav-item-<Screen>"] & bg-sidebar-secondary active class
+    // - ALL screens mounted simultaneously in <div style="display:block/none"> wrappers, with Account FIRST in DOM!
+    const settingsShell = s.document.createElement('DIV');
+    const sidebarDiv = s.document.createElement('DIV');
+    sidebarDiv.setAttribute('data-testid', 'settings-sidebar');
+
+    const navScreens = [
+        ['General', 'Общие'],
+        ['Appearance', 'Внешний вид'],
+        ['Voice', 'Голос'],
+        ['Shortcuts', 'Горячие клавиши'],
+        ['Notifications', 'Уведомления'],
+        ['Models', 'Модели и использование'],
+        ['Permissions', 'Разрешения'],
+        ['Browser', 'Браузер'],
+        ['Conversations', 'Диалоги']
+    ];
+    const navMap = {};
+    for (const [screen, label] of navScreens) {
+        const b = s.document.createElement('BUTTON');
+        b.setAttribute('data-testid', `settings-nav-item-${screen}`);
+        b.className = 'flex items-center gap-1.5 w-full px-2 py-1 rounded-lg hover:bg-sidebar-muted';
+        b.textContent = label;
+        sidebarDiv.appendChild(b);
+        navMap[screen] = b;
+    }
+    const allNavBtns = Object.values(navMap);
+
+    // Mount ALL tab panes simultaneously (Account FIRST, just like real Antigravity 2.42.0!)
+    const paneOrder = ['Account', 'General', 'Appearance', 'Voice', 'Shortcuts', 'Notifications', 'Models', 'Permissions', 'Browser', 'Conversations'];
+    const panes = {};
+    const allMaxW = [];
+    const allCards = [];
+    for (const screen of paneOrder) {
+        const wrapper = s.document.createElement('DIV');
+        wrapper.style.display = 'none';
+        const maxW = s.document.createElement('DIV');
+        maxW.className = 'p-6 flex flex-col gap-4 w-full max-w-2xl mx-auto';
+        const stack = s.document.createElement('DIV');
+        stack.className = 'flex flex-col gap-8 w-full';
+        const sec = s.document.createElement('DIV');
+        sec.className = 'space-y-2';
+        const card = s.document.createElement('DIV');
+        card.className = 'agy-card';
+        card.closest = (sel) => (sel === '.space-y-2' ? sec : null);
+        if (screen === 'Appearance') {
+            const preset = s.document.createElement('SPAN');
+            preset.id = 'theme-preset-label-1';
+            card.appendChild(preset);
+        }
+        sec.appendChild(card);
+        stack.appendChild(sec);
+        maxW.appendChild(stack);
+        maxW.querySelectorAll = (sel) => (sel.includes('.flex.flex-col.gap-8') ? [stack] : []);
+        wrapper.appendChild(maxW);
+        settingsShell.appendChild(wrapper);
+        panes[screen] = { wrapper, maxW, stack, card };
+        allMaxW.push(maxW);
+        allCards.push(card);
+    }
+    settingsShell.appendChild(sidebarDiv);
+    s.document.body.appendChild(settingsShell);
+
+    const setActiveScreen = (screen) => {
+        for (const [k, btn] of Object.entries(navMap)) {
+            btn.className = k === screen
+                ? 'flex items-center gap-1.5 w-full px-2 py-1 rounded-lg bg-sidebar-secondary'
+                : 'flex items-center gap-1.5 w-full px-2 py-1 rounded-lg hover:bg-sidebar-muted';
+        }
+        for (const [k, p] of Object.entries(panes)) {
+            p.wrapper.style.display = k === screen ? 'block' : 'none';
+        }
+    };
+
+    const origQS = s.document.querySelector;
+    const origQSA = s.document.querySelectorAll;
+    s.document.querySelector = (sel) => {
+        if (sel === '[data-testid="settings-sidebar"]') return sidebarDiv;
+        if (sel === '[id^="theme-preset-label-"]') return s.__elementsById.get('theme-preset-label-1') || null;
+        return origQS ? origQS.call(s.document, sel) : null;
+    };
+    s.document.querySelectorAll = (sel) => {
+        if (sel === '[data-testid^="settings-nav-item-"]') return allNavBtns;
+        if (sel.includes('.max-w-2xl')) return allMaxW;
+        if (sel === '.agy-card') return allCards;
+        return origQSA.call(s.document, sel);
+    };
+
+    try {
+        // 1. General (Общие): mounts inside General's stack ONLY (never Account!)
+        setActiveScreen('General');
+        assert.strictEqual(s.__antigravity_ru_native_settings.sync(), true);
+        assert.strictEqual(s.__antigravity_ru_native_settings.detectTab(), 'general');
+        assert.strictEqual(s.__elementsById.get('agy-ns-tab-bundle').parentElement, panes.General.stack, 'must mount inside visible General pane');
+        assert.strictEqual(s.__elementsById.has('agy-ns-nav-suite-tab'), false, 'zero foreign sidebar tabs');
+        assert.ok(s.__elementsById.get('agy-ns-sec-langtools'), 'General must contain Language & Translation');
+        assert.ok(s.__elementsById.get('agy-ns-sec-chat'), 'General must contain Chat & Productivity');
+        assert.ok(s.__elementsById.get('agy-ns-sec-system'), 'General must contain Plugin Info & Updates');
+        assert.strictEqual(s.__elementsById.has('agy-ns-sec-themes'), false, 'General must not contain Appearance sections');
+
+        const langDd = s.__elementsById.get('agy-ns-lang-select');
+        assert.ok(langDd && langDd.tagName === 'BUTTON', 'language selector must be custom pill button');
+        langDd.click();
+        const pop = s.__elementsById.get('agy-ns-dropdown-popover');
+        assert.ok(pop && pop.childNodes.length === 19, 'language popover must list all 19 languages');
+        s.__antigravity_ru_native_settings.closeDropdown();
+
+        // 2. Appearance (Внешний вид): strictly visual sections inside Appearance's visible stack
+        setActiveScreen('Appearance');
+        assert.strictEqual(s.__antigravity_ru_native_settings.sync(), true);
+        assert.strictEqual(s.__elementsById.get('agy-ns-tab-bundle').parentElement, panes.Appearance.stack);
+        assert.ok(s.__elementsById.get('agy-ns-sec-themes'));
+        assert.ok(s.__elementsById.get('agy-ns-sec-effects'));
+        assert.ok(s.__elementsById.get('agy-ns-sec-layout'));
+        assert.ok(s.__elementsById.get('agy-ns-sec-stylecss'));
+        assert.strictEqual(s.__elementsById.has('agy-ns-sec-system'), false);
+        assert.strictEqual(s.__elementsById.has('agy-ns-sec-security'), false);
+
+        // 3. Voice, Shortcuts, Notifications, Models, Permissions
+        for (const [screen, expectedSecId] of [
+            ['Voice', 'agy-ns-sec-voice'],
+            ['Shortcuts', 'agy-ns-sec-shortcuts'],
+            ['Notifications', 'agy-ns-sec-notifications'],
+            ['Models', 'agy-ns-sec-models'],
+            ['Permissions', 'agy-ns-sec-security']
+        ]) {
+            setActiveScreen(screen);
+            assert.strictEqual(s.__antigravity_ru_native_settings.sync(), true, `${screen} must mount`);
+            assert.strictEqual(s.__elementsById.get('agy-ns-tab-bundle').parentElement, panes[screen].stack, `${screen} bundle must mount in ${screen} pane`);
+            assert.ok(s.__elementsById.get(expectedSecId), `${screen} must render ${expectedSecId}`);
+        }
+
+        // 4. Conversations (Диалоги), Browser, and Account (no active nav-item): ZERO injected cards!
+        for (const screen of ['Conversations', 'Browser', 'Account']) {
+            setActiveScreen(screen);
+            assert.strictEqual(s.__antigravity_ru_native_settings.sync(), false, `${screen} must NOT mount injected sections`);
+            assert.strictEqual(s.__elementsById.has('agy-ns-tab-bundle'), false, `${screen} must have zero bundle DOM`);
+        }
+    } finally {
+        s.document.querySelector = origQS;
+        s.document.querySelectorAll = origQSA;
+    }
+});
+
+test('Multi-language README suite: root English README + 11 docs/README.*.md exist, have valid relative links, and zero external repo mentions', () => {
+    const readmeFiles = [
+        'README.md',
+        'docs/README.ru.md',
+        'docs/README.uk.md',
+        'docs/README.de.md',
+        'docs/README.es.md',
+        'docs/README.fr.md',
+        'docs/README.pt-BR.md',
+        'docs/README.tr.md',
+        'docs/README.zh-CN.md',
+        'docs/README.zh-TW.md',
+        'docs/README.ja.md',
+        'docs/README.ko.md'
+    ];
+    assert.strictEqual(fs.existsSync(path.join(__dirname, 'README_EN.md')), false, 'README_EN.md should be superseded by root English README.md');
+    for (const rel of readmeFiles) {
+        const full = path.join(__dirname, rel);
+        assert.ok(fs.existsSync(full), `Missing README file: ${rel}`);
+        const content = fs.readFileSync(full, 'utf8');
+        assert.ok(content.includes('README Languages (12)'), `${rel} must include 12-language switcher bar`);
+        assert.ok(content.includes('Lasckuer/antigravity-multi-language'), `${rel} must reference new repo slug Lasckuer/antigravity-multi-language`);
+        assert.ok(content.includes('<code>antigravity-ru</code>'), `${rel} must note former name antigravity-ru`);
+        assert.strictEqual(/WiseYaroslav|SPIDIKSY|CHANPAJN|antigravity-features|antigravity-langpack/i.test(content), false, `${rel} must not mention excluded external repos`);
+        const expectedAssetPrefix = rel === 'README.md' ? './assets/logo.svg' : '../assets/logo.svg';
+        assert.ok(content.includes(expectedAssetPrefix), `${rel} must use valid relative asset path ${expectedAssetPrefix}`);
+    }
+});
+
 test('all CLI scripts have valid JS syntax', () => {
     for (const script of ['build.cjs', 'lint-dict.cjs', 'patcher.cjs', 'launch.cjs', 'update.cjs']) {
         const code = fs.readFileSync(path.join(__dirname, script), 'utf8');
@@ -1609,7 +1768,7 @@ async function runAsyncTests() {
         const { buildUpdaterIpcBlock } = require('./patcher.cjs');
         const ipcCode = buildUpdaterIpcBlock('1.6.0', __dirname, process.execPath);
         new vm.Script(ipcCode, { filename: 'updater-ipc.js' });
-        assert.ok(ipcCode.includes('https://api.github.com/repos/Lasckuer/antigravity-ru/releases/latest'));
+        assert.ok(ipcCode.includes('https://api.github.com/repos/Lasckuer/antigravity-multi-language/releases/latest'));
         assert.ok(ipcCode.includes('antigravity-ru:check-update'));
         assert.ok(ipcCode.includes('antigravity-ru:install-update'));
         assert.ok(ipcCode.includes('--allow-git'), 'updater IPC should support clean .git clones via --allow-git');
@@ -1623,13 +1782,6 @@ async function runAsyncTests() {
         assert.strictEqual(patcherSrc.includes("'/T', '/F'"), false, 'stopAntigravity must never pass /T to taskkill (would kill updater tree)');
 
         const s = createSandboxWindow();
-        const checkBtn = s.__elementsById.get('agy-ru-check-update');
-        const updBtn = s.__elementsById.get('agy-ru-update-btn');
-        const gearBtn = s.__elementsById.get('antigravity-ru-gear');
-        const autoToggle = s.__elementsById.get('agy-ru-opt-autoupdate');
-        assert.ok(checkBtn && updBtn && gearBtn && autoToggle, 'updater UI controls should be mounted');
-        assert.strictEqual(updBtn.style.display, 'none');
-
         let installedTag = null;
         let openedUrl = null;
         s.__antigravity_ru_updater = {
@@ -1655,9 +1807,7 @@ async function runAsyncTests() {
 
         const upRes = await s.__antigravity_ru_panel.checkUpdates(true);
         assert.strictEqual(upRes.hasUpdate, false);
-        assert.strictEqual(checkBtn.textContent, '✓');
-        assert.strictEqual(gearBtn.getAttribute('data-has-update'), '0');
-        assert.strictEqual(updBtn.style.display, 'none');
+        assert.strictEqual(s.__antigravity_ru_panel.getUpdateState().status, 'up-to-date');
 
         s.__antigravity_ru_updater.check = async () => ({
             ok: true,
@@ -1671,14 +1821,11 @@ async function runAsyncTests() {
         });
         const availRes = await s.__antigravity_ru_panel.checkUpdates(true);
         assert.strictEqual(availRes.hasUpdate, true);
-        assert.strictEqual(updBtn.style.display, 'inline-flex');
-        assert.strictEqual(updBtn.textContent, '↑ v1.7.0');
-        assert.strictEqual(checkBtn.style.display, 'none');
-        assert.strictEqual(gearBtn.getAttribute('data-has-update'), '1');
+        assert.strictEqual(s.__antigravity_ru_panel.getUpdateState().latestTag, 'v1.7.0');
 
         await s.__antigravity_ru_panel.installUpdate();
         assert.strictEqual(installedTag, 'v1.7.0');
-        assert.strictEqual(updBtn.textContent, 'Перезапуск…');
+        assert.strictEqual(s.__antigravity_ru_panel.getUpdateState().status, 'restarting');
 
         s.__antigravity_ru_updater.install = async () => ({
             ok: false,
@@ -1688,10 +1835,10 @@ async function runAsyncTests() {
         await s.__antigravity_ru_panel.installUpdate();
         assert.strictEqual(openedUrl, 'https://github.com/Lasckuer/antigravity-ru/releases/tag/v1.7.0');
 
-        autoToggle.click();
+        s.__antigravity_ru_settings.update({ autoCheckUpdates: false });
         assert.strictEqual(s.__antigravity_ru_settings.get().autoCheckUpdates, false);
         passed++;
-        console.log('  PASS  in-panel update button & Electron updater IPC block validate syntax, show ↑ vX.Y.Z badge, and invoke verified updater');
+        console.log('  PASS  updater runtime API & Electron updater IPC block validate syntax and invoke verified updater');
     }
 
     const asar = require('@electron/asar');

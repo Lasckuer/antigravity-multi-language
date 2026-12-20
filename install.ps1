@@ -1,9 +1,9 @@
 <#
 .SYNOPSIS
-    Safe Antigravity RU installer for Windows with SHA256SUMS.txt verification from GitHub Releases.
+    Safe Antigravity Multi-Language installer (formerly antigravity-ru) for Windows with SHA256SUMS.txt verification from GitHub Releases.
 
 .EXAMPLE
-    irm https://github.com/Lasckuer/antigravity-ru/releases/latest/download/install.ps1 | iex
+    irm https://github.com/Lasckuer/antigravity-multi-language/releases/latest/download/install.ps1 | iex
 
 .EXAMPLE
     .\install.ps1 -Tag v1.2.2 -InstallDir "$env:USERPROFILE\.antigravity-ru"
@@ -21,7 +21,7 @@ param(
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$Repo = "Lasckuer/antigravity-ru"
+$Repo = "Lasckuer/antigravity-multi-language"
 $Headers = @{ "User-Agent" = "antigravity-ru-installer" }
 
 function Write-Info([string]$Msg) { Write-Host "[antigravity-ru] $Msg" -ForegroundColor Cyan }
@@ -164,7 +164,7 @@ try {
         if ($NoShortcut) {
             $patchArgs += "--no-shortcut"
         }
-        Write-Info "Applying Russian localization patch..."
+        Write-Info "Applying Antigravity Multi-Language localization patch..."
         & node @patchArgs
         if ($LASTEXITCODE -eq 2) {
             $patchPendingRestart = $true
@@ -176,10 +176,10 @@ try {
     }
 
     if ($patchPendingRestart) {
-        Write-Warn "Files for Antigravity RU $ReleaseTag were installed, but app.asar was NOT patched because Antigravity is still running (check the system tray)."
+        Write-Warn "Files for Antigravity Multi-Language $ReleaseTag were installed, but app.asar was NOT patched because Antigravity is still running (check the system tray)."
         Write-Host "  Close Antigravity completely, then launch Antigravity or run: cd `"$InstallDir`"; npm run patch"
     } else {
-        Write-Ok "Antigravity RU $ReleaseTag installed and applied successfully!"
+        Write-Ok "Antigravity Multi-Language $ReleaseTag installed and applied successfully!"
     }
     Write-Host "  Install directory: $InstallDir"
     Write-Host "  Launch IDE:        use your normal Start Menu / Desktop 'Antigravity' shortcut (auto-checks updates)"

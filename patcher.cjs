@@ -38,9 +38,15 @@ const isWin = process.platform === 'win32';
 
 const ROOT = __dirname;
 const DIST_DIR = path.join(ROOT, 'dist');
+const LOCALES_DIR = path.join(ROOT, 'locales');
 const BUNDLE_FILE = path.join(DIST_DIR, 'ru-localization.js');
 const PATCHED_OUT = path.join(DIST_DIR, 'app.asar.patched');
 const PATCH_STATE_FILE = path.join(DIST_DIR, 'patch-state.json');
+
+const EXTRA_LOCALE_CODES = [
+    'uk', 'be', 'zh-CN', 'zh-TW', 'pt-BR', 'pl', 'tr', 'fr',
+    'es', 'de', 'it', 'ja', 'ko', 'id', 'vi', 'th', 'hi'
+];
 
 const BEGIN_INJECT_MARKER = '// BEGIN ANTIGRAVITY RU LOCALIZATION';
 const END_INJECT_MARKER = '// END ANTIGRAVITY RU LOCALIZATION';
@@ -66,8 +72,8 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
         const __AG_CURRENT_VER = ${JSON.stringify(safeVer)};
         const __AG_INSTALL_DIR = ${JSON.stringify(safeDir)};
         const __AG_NODE_BIN = ${JSON.stringify(safeNode)};
-        const __AG_RELEASES_API = 'https://api.github.com/repos/Lasckuer/antigravity-ru/releases/latest';
-        const __AG_RELEASES_PREFIX = 'https://github.com/Lasckuer/antigravity-ru/releases';
+        const __AG_RELEASES_API = 'https://api.github.com/repos/Lasckuer/antigravity-multi-language/releases/latest';
+        const __AG_RELEASES_PREFIX = 'https://github.com/Lasckuer/antigravity-multi-language/releases';
         const __AG_TAG_RE = /^v\\d+\\.\\d+\\.\\d+$/;
         const __AG_CACHE_TTL_MS = 30 * 60 * 1000;
         let __agCache = null;
@@ -276,7 +282,7 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
                         !parsedUrl.username &&
                         !parsedUrl.password &&
                         !decodedPath.includes('..') &&
-                        parsedUrl.pathname.startsWith('/Lasckuer/antigravity-ru/releases')
+                        (parsedUrl.pathname.startsWith('/Lasckuer/antigravity-multi-language/releases') || parsedUrl.pathname.startsWith('/Lasckuer/antigravity-ru/releases'))
                     ) {
                         safeUrl = parsedUrl.toString();
                     }
@@ -655,6 +661,31 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
                 return { ok: false, error: (err && err.message) || 'Heatmap error' };
             }
         });
+
+        // Strictly allowlisted synchronous local locale loader (reads packed dist/agy-locales/<lang>.json inside app.asar, 0 network)
+        const __AG_ALLOWED_LOCALES = new Set(${JSON.stringify(EXTRA_LOCALE_CODES)});
+        const __agLocaleMemCache = Object.create(null);
+        if (typeof __agElectron.ipcMain.on === 'function') {
+            __agElectron.ipcMain.on('antigravity-ru:load-locale-sync', (ev, rawLang) => {
+                const lang = typeof rawLang === 'string' ? rawLang.trim() : '';
+                if (!__AG_ALLOWED_LOCALES.has(lang)) {
+                    ev.returnValue = null;
+                    return;
+                }
+                if (Object.prototype.hasOwnProperty.call(__agLocaleMemCache, lang)) {
+                    ev.returnValue = __agLocaleMemCache[lang];
+                    return;
+                }
+                try {
+                    const fp = __agPath.join(__dirname, 'agy-locales', lang + '.json');
+                    const raw = __agFs.readFileSync(fp, 'utf8');
+                    __agLocaleMemCache[lang] = raw;
+                    ev.returnValue = raw;
+                } catch {
+                    ev.returnValue = null;
+                }
+            });
+        }
     } catch (err) {
         console.error('[antigravity-ru] Updater IPC init error:', err);
     }
@@ -1176,9 +1207,12 @@ function patchExtractedFiles(tempDir, bundleCode, bundleSha256) {
             if (c.label && typeof c.label === 'string') {
                 if (activeLang === 'en') {
                     c.__agNoRuFallback = true;
-                } else {
+                } else if (activeLang === 'ru') {
                     const k = c.label.trim().toLowerCase();
                     c.label = ctxMap[k] || (typeof window !== 'undefined' && typeof window.__antigravity_translate_string === 'function' ? window.__antigravity_translate_string(c.label) : c.label);
+                } else {
+                    c.__agNoRuFallback = true;
+                    c.label = (typeof window !== 'undefined' && typeof window.__antigravity_translate_string === 'function') ? window.__antigravity_translate_string(c.label) : c.label;
                 }
             }
             if (Array.isArray(c.submenu)) c.submenu = mapItems(c.submenu);
@@ -1208,6 +1242,7 @@ if (!window.__antigravity_ru_initialized) {
         // Strictly allowlisted persistent storage bridge (Electron app_storage.json — survives random localhost ports)
         const __AG_RU_STORAGE_KEYS = [
             'antigravity_ru_lang',
+            'antigravity_ru_last_lang',
             'antigravity_ru_settings_v1',
             'antigravity_ru_wallpaper_v1',
             'antigravity_ru_bookmarks_v1',
@@ -1246,6 +1281,15 @@ if (!window.__antigravity_ru_initialized) {
             read: (convId) => electron_1.ipcRenderer.invoke('antigravity-ru:session-stats', { convId: typeof convId === 'string' ? convId : '' }),
             heatmap: () => electron_1.ipcRenderer.invoke('antigravity-ru:activity-heatmap')
         };
+        // Strictly allowlisted on-demand locale loader (reads packed dist/agy-locales/<lang>.json inside app.asar, 0 network)
+        window.__antigravity_ru_locales = {
+            loadSync: (lang) => {
+                if (typeof lang !== 'string' || !/^[a-z]{2}(?:-[A-Z]{2})?$/.test(lang)) return null;
+                try {
+                    return electron_1.ipcRenderer.sendSync('antigravity-ru:load-locale-sync', lang);
+                } catch { return null; }
+            }
+        };
 ${bundleCode}
     } catch (e) {
         console.error('[antigravity-ru] Localization error:', e);
@@ -1255,6 +1299,18 @@ ${END_INJECT_MARKER}
 `;
         fs.writeFileSync(preloadPath, code + '\n' + injection, 'utf8');
         validatedFiles.push(preloadPath);
+    }
+
+    // 1b. Copy packed extra locale packs into dist/agy-locales/ inside app.asar (loaded on demand via IPC)
+    if (fs.existsSync(LOCALES_DIR)) {
+        const targetLocalesDir = path.join(tempDir, 'dist', 'agy-locales');
+        fs.mkdirSync(targetLocalesDir, { recursive: true });
+        for (const langCode of EXTRA_LOCALE_CODES) {
+            const srcLocale = path.join(LOCALES_DIR, `${langCode}.json`);
+            if (fs.existsSync(srcLocale)) {
+                fs.copyFileSync(srcLocale, path.join(targetLocalesDir, `${langCode}.json`));
+            }
+        }
     }
 
     // 2. dist/utils.js — inject the same Russian bundle into plugin:// subframes (reads from disk, no IPC backdoor)

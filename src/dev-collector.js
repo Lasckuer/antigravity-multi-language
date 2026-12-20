@@ -22,7 +22,7 @@ function recordUntranslatedCandidate(normalized, node) {
 
     const lower = normalized.toLowerCase();
     if (collectedUntranslated.has(lower)) return;
-    if (lookupDictValue(translationDictionary, lower)) return;
+    if (lookupDictValue(getActiveDictionary(), lower)) return;
     if (node && typeof shouldIgnore === 'function' && shouldIgnore(node)) return;
 
     collectedUntranslated.add(lower);

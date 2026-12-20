@@ -2,7 +2,7 @@
 'use strict';
 
 /**
- * Verified self-updater for Antigravity RU (zero external dependencies, zero eval).
+ * Verified self-updater for Antigravity Multi-Language (formerly antigravity-ru; zero external dependencies, zero eval).
  *
  * Security invariants:
  *   - Only fetches immutable GitHub Releases (never pulls mutable main branch)
@@ -27,7 +27,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const ROOT = __dirname;
-const REPO = 'Lasckuer/antigravity-ru';
+const REPO = 'Lasckuer/antigravity-multi-language';
 const TAG_RE = /^v\d+\.\d+\.\d+([.-][0-9A-Za-z.-]+)?$/;
 const ALLOWED_DOWNLOAD_HOSTS = new Set([
     'api.github.com',

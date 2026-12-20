@@ -25,6 +25,7 @@
         safeRun('zen-ui', () => { if (typeof applyZenUiStyles === 'function') applyZenUiStyles(); });
         safeRun('visual-fx', () => { if (typeof applyVisualSuite === 'function') applyVisualSuite(); });
         safeRun('ui-switcher', () => { if (typeof mountLangSwitcherUi === 'function') mountLangSwitcherUi(); });
+        safeRun('native-settings', () => { if (typeof mountNativeSettingsIntegration === 'function') mountNativeSettingsIntegration(); });
         safeRun('secret-guard', () => { if (typeof mountSecretGuard === 'function') mountSecretGuard(); });
         safeRun('neural-pulse', () => { if (typeof mountNeuralPulse === 'function') mountNeuralPulse(); });
         safeRun('prompt-meter', () => { if (typeof mountPromptMeter === 'function') mountPromptMeter(); });

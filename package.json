@@ -1,13 +1,16 @@
 {
-  "name": "antigravity-ru",
-  "version": "2.0.1",
-  "description": "Русификатор и UX-инструменты для Google Antigravity 2.0 (Win/macOS/Linux): Dev-русский, Секрет-щит, 0 телеметрии | Russian localization & Secret Guard",
+  "name": "antigravity-multi-language",
+  "version": "2.1.0",
+  "description": "Multi-language localization (19 languages), native Settings & UX suite for Google Antigravity 2.x (formerly antigravity-ru) | Мультиязычность и UX-набор для Google Antigravity",
   "keywords": [
     "antigravity",
     "antigravity-2",
     "google-antigravity",
     "antigravity-ide",
+    "antigravity-multi-language",
     "antigravity-ru",
+    "multi-language",
+    "multilingual",
     "russian",
     "russifier",
     "localization",
@@ -21,13 +24,13 @@
     "macos",
     "linux"
   ],
-  "homepage": "https://github.com/Lasckuer/antigravity-ru#readme",
+  "homepage": "https://github.com/Lasckuer/antigravity-multi-language#readme",
   "bugs": {
-    "url": "https://github.com/Lasckuer/antigravity-ru/issues"
+    "url": "https://github.com/Lasckuer/antigravity-multi-language/issues"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Lasckuer/antigravity-ru.git"
+    "url": "https://github.com/Lasckuer/antigravity-multi-language.git"
   },
   "author": "Lasckuer",
   "license": "MIT",

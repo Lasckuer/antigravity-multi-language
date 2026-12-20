@@ -1,328 +1,314 @@
 <div align="center">
 
-<img src="./assets/logo.svg" width="96" height="96" alt="Antigravity RU Logo" />
+<img src="./assets/logo.svg" width="96" height="96" alt="Antigravity Suite Logo" />
 
-# Antigravity RU
+# Antigravity Multi-Language
 
-**Оптический UI-набор, русификатор, 0-CDP телеметрия и Секрет-щит для Google Antigravity 2.0**
+<sub><i>Formerly <code>antigravity-ru</code> — expanded into a 19-language native suite for Google Antigravity</i></sub>
 
-**🇷🇺 Русский** · [**🇬🇧 English (Visual & Security Suite)**](./README_EN.md)
+**19-language localization, native Settings integration, optical themes, live wallpapers, 0-CDP telemetry & local security suite for Google Antigravity 2.0**
 
-7 светлых и тёмных тем · Живые фоны и Нейро-матрица · 30-дневная Heatmap (`0 CDP`) · Миникарта чата · Живое превью кода (`👁`) · Быстрые чипы и Черновик (`Alt+Shift+Q`) · Коды стиля (`AGY-STYLE`) · Секрет-щит и Шторка приватности (`Alt+Shift+H`)
+🌐 **README Languages (12):**  
+**English** · [Русский](./docs/README.ru.md) · [Українська](./docs/README.uk.md) · [Deutsch](./docs/README.de.md) · [Español](./docs/README.es.md) · [Français](./docs/README.fr.md) · [Português (BR)](./docs/README.pt-BR.md) · [Türkçe](./docs/README.tr.md) · [简体中文](./docs/README.zh-CN.md) · [繁體中文](./docs/README.zh-TW.md) · [日本語](./docs/README.ja.md) · [한국어](./docs/README.ko.md)
+
+<br />
+
+19 Interface Languages · Native Settings Integration (7 official tabs) · 7 Dark & Daylight Themes · Neural Matrix & Live Wallpapers · 30-Day Heatmap (`0 CDP`) · Turn Minimap · Live Code Preview (`👁`) · Quick Chips (`Alt+Shift+Q`) · `AGY-STYLE` · Secret Guard & Privacy Curtain (`Alt+Shift+H`)
 
 <p>
-  <a href="https://github.com/Lasckuer/antigravity-ru/releases"><img src="https://img.shields.io/github/v/release/Lasckuer/antigravity-ru?label=release&style=flat-square&color=38BDF8&labelColor=0F172A" alt="Release" /></a>
-  <a href="https://github.com/Lasckuer/antigravity-ru/stargazers"><img src="https://img.shields.io/github/stars/Lasckuer/antigravity-ru?style=flat-square&color=FACC15&labelColor=0F172A" alt="GitHub Stars" /></a>
-  <a href="https://github.com/Lasckuer/antigravity-ru/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Lasckuer/antigravity-ru/ci.yml?style=flat-square&label=tests&labelColor=0F172A" alt="CI Tests" /></a>
-  <a href="https://github.com/biTQ-m/awesome-antigravity-plugins#language-packs--rtl-layout"><img src="https://img.shields.io/badge/Awesome-Antigravity%20Plugins-818CF8?style=flat-square&labelColor=0F172A&logo=google&logoColor=white" alt="Mentioned in Awesome Antigravity Plugins" /></a>
+  <a href="https://github.com/Lasckuer/antigravity-multi-language/releases"><img src="https://img.shields.io/github/v/release/Lasckuer/antigravity-multi-language?label=release&style=flat-square&color=38BDF8&labelColor=0F172A" alt="Release" /></a>
+  <a href="https://github.com/Lasckuer/antigravity-multi-language/stargazers"><img src="https://img.shields.io/github/stars/Lasckuer/antigravity-multi-language?style=flat-square&color=FACC15&labelColor=0F172A" alt="GitHub Stars" /></a>
+  <a href="https://github.com/Lasckuer/antigravity-multi-language/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Lasckuer/antigravity-multi-language/ci.yml?style=flat-square&label=tests&labelColor=0F172A" alt="CI Tests" /></a>
+  <a href="https://github.com/biTQ-m/awesome-antigravity-plugins#language-packs--rtl-layout"><img src="https://img.shields.io/badge/Awesome-Antigravity%20Plugins-818CF8?style=flat-square&labelColor=0F172A&logo=google&logoColor=white" alt="Awesome Antigravity Plugins" /></a>
+  <img src="https://img.shields.io/badge/languages-19-38BDF8?style=flat-square&labelColor=0F172A" alt="19 Languages" />
   <img src="https://img.shields.io/badge/ports%20%7C%20telemetry-0%20%7C%200-22C55E?style=flat-square&labelColor=0F172A" alt="0 ports, 0 telemetry" />
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-64748B?style=flat-square&labelColor=0F172A" alt="Platforms" />
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-22C55E?style=flat-square&labelColor=0F172A" alt="MIT License" /></a>
 </p>
 
-[**Быстрый старт**](#-быстрый-старт-в-1-команду) · [**Обзор интерфейса**](#-визуальный-обзор-v200) · [**Темы**](#-7-тем-оформления) · [**Карта функций**](#-карта-возможностей) · [**Горячие клавиши**](#-горячие-клавиши) · [**Безопасность**](#-безопасность-и-сравнение-архитектуры) · [**Changelog**](./CHANGELOG.md) · [**Идеи и баги**](https://github.com/Lasckuer/antigravity-ru/issues)
+[**Changelog**](./CHANGELOG.md) · [**Issues**](https://github.com/Lasckuer/antigravity-multi-language/issues)
 
 <br />
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/hero-dark.webp" />
   <source media="(prefers-color-scheme: light)" srcset="./assets/hero-light.webp" />
-  <img src="./assets/hero-dark.webp" width="100%" alt="Демо Antigravity RU v2.0.0 — 3D-презентация (12 сек, Dark & Light): Эфир-горизонт, Warm Paper, Frost Light, Нейро-матрица, Жидкая призма, Шторка приватности, Секрет-щит и 30-дн. Heatmap" />
+  <img src="./assets/hero-dark.webp" width="100%" alt="Antigravity Suite Showcase — Dark & Light" />
 </picture>
 
-<sub><i><b>Эфир-горизонт (Dark &amp; Light)</b> · <b>Warm Paper</b> · <b>Frost Light</b> · <b>Нейро-матрица</b> · <b>Жидкая призма</b> · <b>Шторка приватности</b> · <b>Секрет-щит</b> · <b>30-дн. Heatmap (0 CDP)</b>.</i></sub>
+<sub><i><b>Aether Cipher (Dark &amp; Light)</b> · <b>Warm Paper</b> · <b>Frost Light</b> · <b>Neural Matrix</b> · <b>Liquid Prism</b> · <b>Privacy Curtain</b> · <b>Secret Guard</b> · <b>30-Day Heatmap (0 CDP)</b>.</i></sub>
 
 </div>
 
 <br />
 
-| Словарь и перевод | Визуальный движок | Приватность и порты | Надёжность и откат |
+| 19 Languages & Native UI | Visual Engine | Privacy & Attack Surface | Reliability & Rollback |
 | :---: | :---: | :---: | :---: |
-| **9 593 ключа**<br><sub>UI + плагины + `Dev-RU` + `Alt+Shift+Click`</sub> | **7 тем · 7 фонов · 5 FX**<br><sub>Включая `Эфир-горизонт`, `Warm Paper`, `Frost Light`</sub> | **0 портов · 0 сети**<br><sub>`0 CDP` · `0` демонов · `0 eval` в бандле</sub> | **Boot Fuse + SHA-256**<br><sub>Изоляция 24 модулей · откат к `app.asar.bak`</sub> |
+| **19 languages · 11,791+ keys**<br><sub>On-demand local packs · `Settings → General`</sub> | **7 Themes · 7 Backdrops · 5 FX**<br><sub>`Aether Cipher`, `Warm Paper`, `Frost Light`</sub> | **0 Ports · 0 Network**<br><sub>`0 CDP` · `0` daemons · `0 eval` in UI bundle</sub> | **Boot Fuse + SHA-256**<br><sub>25 isolated modules · 1-command factory rollback</sub> |
 
 ---
+
+> [!NOTE]
+> **Native Antigravity Settings & 19 Languages:** Every control lives inside the exact official Antigravity Settings tab where it belongs — **General** (language, chat productivity, plugin info & updates), **Appearance** (themes, backdrops, FX, fonts, CSS), **Voice** (hide mic), **Keyboard shortcuts**, **Notifications** (running beam & `(N)` badge), **Models & Usage** (telemetry, token meter, upgrade banner), and **Permissions** (Secret Guard, Command Shield, Privacy Curtain) — with zero foreign tabs or floating corner buttons. Press **`Alt+Shift+L`** anytime to toggle your active language ↔ English.
 
 > [!TIP]
-> **Понравился проект?** Поставьте ⭐ **Star** репозиторию в правом верхнем углу — это помогает другим разработчикам найти проект и мотивирует выпускать новые обновления!  
-> Есть вопрос, нашли баг или хотите предложить новую фичу? Напишите в [**GitHub Issues**](https://github.com/Lasckuer/antigravity-ru/issues) — с радостью отвечу и рассмотрю все идеи.
+> **Enjoying the project?** Drop a ⭐ **Star** at the top right — it helps others discover the project and fuels future releases! Found a bug or have an idea? Open a [**GitHub Issue**](https://github.com/Lasckuer/antigravity-multi-language/issues).
 
 ---
 
-## 🚀 Что нового в `v2.0.0` (Visual & Power Suite 2.0)
+## 🌍 19 Built-In Interface Languages
 
-- **🗺️ Миникарта длинного чата (Turn Minimap):** узкая вертикальная шкала справа с метками всех ходов (промпты, тяжёлые ответы, ошибки `⚠`, закладки `★`) и мгновенным прыжком по клику.
-- **📊 30-дневная Heatmap активности (`0 CDP`):** календарь активности по дням, серия (streak), объём сэкономленных KV-кэшем токенов и спарклайн `tok/s` из локальных read-only `transcript.jsonl`.
-- **👁️ Живое превью кода прямо в чате:** **SVG / HTML** в изолированном `<iframe sandbox="">` с CSP `default-src 'none'`, интерактивное дерево **JSON** и сортируемые таблицы **CSV**.
-- **⚡ Быстрые чипы + Промпт-сниппеты и Черновик (`Alt+Shift+Q`):** 1-клик команды над полем ввода (`Продолжай`, `Прогони тесты`, `Объясни проще`, `Сделай коммит` + свои шаблоны) и автосохраняемый черновик.
-- **☀️ Светлые темы (`Warm Paper`, `Frost Light`) + умная «Атмосфера по времени суток»:** светлый интерфейс днём, тёмный вечером и ночью с нативным `color-scheme`.
-- **🎨 Shareable Style Codes (`AGY-STYLE:...`), Live Custom CSS и локальные шрифты:** делитесь оформлением одной строкой, пишите свой CSS (с блокировкой сетевых URL), выбирайте `Inter`/`Geist`/`JetBrains Mono` и скрывайте кнопку микрофона.
-- **🛡️ Boot Fuse:** каждый из 24 модулей стартует в изолированном контуре — обновления Antigravity не сломают IDE.
+Switch the entire Antigravity UI live with zero restart from official **Settings → General → Display language** (or press `Alt+Shift+L` to toggle with English). Extra packs load locally on demand from `app.asar` with **0 network requests**.
+
+| Group | Languages |
+| :--- | :--- |
+| **Slavic & Eastern Europe** | 🇷🇺 Русский (`ru`, 11,791 keys) · 🇺🇦 Українська (`uk`) · 🇧🇾 Беларуская (`be`) · 🇵🇱 Polski (`pl`) |
+| **Europe & Americas** | 🇬🇧 English (`en`) · 🇧🇷 Português (`pt-BR`) · 🇫🇷 Français (`fr`) · 🇪🇸 Español (`es`) · 🇩🇪 Deutsch (`de`) · 🇮🇹 Italiano (`it`) · 🇹🇷 Türkçe (`tr`) |
+| **Asia** | 🇨🇳 简体中文 (`zh-CN`) · 🇹🇼 繁體中文 (`zh-TW`) · 🇯🇵 日本語 (`ja`) · 🇰🇷 한국어 (`ko`) · 🇮🇩 Bahasa Indonesia (`id`) · 🇻🇳 Tiếng Việt (`vi`) · 🇹🇭 ไทย (`th`) · 🇮🇳 हिन्दी (`hi`) |
 
 ---
 
-## ⚡ Быстрый старт в 1 команду
+## 🚀 Key Highlights (Visual, Multi-Language & Native Suite)
 
-> **Требования:** **Node.js 18+** и установленный **Google Antigravity**.  
-> Установщик скачивает **только иммутабельный GitHub Release** (никогда не тянет сырую ветку `main`), проверяет **`SHA256SUMS.txt`** до запуска любого скрипта и устанавливает `@electron/asar` с `--ignore-scripts`.
+- **⚙️ Official Multi-Tab Settings Integration:** pixel-matched native `.agy-card` sections distributed cleanly across **General**, **Appearance**, **Voice**, **Keyboard shortcuts**, **Notifications**, **Models & Usage**, and **Permissions** — zero foreign sidebar tabs or floating corner buttons.
+- **🌍 19 Languages On-Demand:** instant zero-restart switching across 18 localized packs + English, Developer Terminology mode (keeps Git/IDE terms in English), Reverse Localized Search (`→ EN`), and live inline translation editing (`Alt+Shift+Click`).
+- **🗺️ Interactive Turn Minimap:** slim right-edge vertical rail mapping prompts, code-heavy replies, errors (`⚠`), and bookmarks (`★`) with 1-click smooth jump.
+- **📊 30-Day Activity Heatmap & `tok/s` (`0 CDP`):** read-only local `transcript.jsonl` analytics — GitHub-style calendar, active streak, and total KV-cache tokens saved.
+- **👁️ Inline Live Code Preview:** renders **SVG / HTML** inside a locked `<iframe sandbox="">` with `default-src 'none'` CSP, collapsible **JSON** trees, and sortable **CSV** tables.
+- **⚡ Quick Chips + Prompt Snippets & Scratchpad (`Alt+Shift+Q`):** 1-click prompt actions above the composer and an auto-saved local scratchpad.
+- **☀️ Daylight Themes (`Warm Paper`, `Frost Light`) + Time-of-Day:** native `color-scheme: light` palettes with automatic morning/day/evening/night transitions.
+- **🎨 Shareable Style Codes (`AGY-STYLE:...`), Live Custom CSS & Local Fonts:** share setups in one string, inject sandboxed local CSS, choose local UI/code fonts, and hide the voice button.
+- **🛡️ Boot Fuse Isolation:** all 25 modules boot inside isolated fault-tolerant wrappers so upstream Antigravity updates never break the IDE.
+
+---
+
+## ⚡ Quick Start in 1 Command
+
+> **Requirements:** **Node.js 18+** and **Google Antigravity** installed. The installer downloads **only immutable GitHub Releases**, verifies **`SHA256SUMS.txt`** before running any script, and installs `@electron/asar` with `--ignore-scripts`.
 
 **Windows (PowerShell):**
 ```powershell
-irm https://github.com/Lasckuer/antigravity-ru/releases/latest/download/install.ps1 | iex
+irm https://github.com/Lasckuer/antigravity-multi-language/releases/latest/download/install.ps1 | iex
 ```
 
 **macOS / Linux:**
 ```bash
-curl -fsSL https://github.com/Lasckuer/antigravity-ru/releases/latest/download/install.sh | bash
+curl -fsSL https://github.com/Lasckuer/antigravity-multi-language/releases/latest/download/install.sh | bash
 ```
 
 > [!IMPORTANT]
-> **Запускайте установщик сами в своём терминале — не просите встроенного ИИ-агента Antigravity перезапускать сам себя.**  
-> Закрытие процесса `Antigravity.exe` из активного чата прервёт текущую сессию. Выполните команду в обычном PowerShell / Terminal, а дальнейшие обновления ставьте в 1 клик кнопкой **`↑ vX.Y.Z`** прямо в шапке панели настроек.
+> **Run the installer in your own terminal — do NOT ask Antigravity's built-in AI agent to restart itself.**  
+> Closing `Antigravity.exe` from an active chat interrupts the session. Run the command in PowerShell / Terminal; future updates install in 1 click from Settings.
 
 <details>
-<summary><b>📌 Установка конкретной версии · 🛟 Восстановление после обновления IDE · 🗑️ Чистое удаление</b></summary>
+<summary><b>📌 Pin a Version · 🛟 Post-Update Recovery · 🗑️ Clean Factory Rollback</b></summary>
 
-- **Закрепить конкретный релиз:** `install.ps1 -Tag v2.0.0` (Windows) или `install.sh --tag v2.0.0` (macOS/Linux).
-- **Обновление вручную в 1 команду:**
-  - Windows: `node "$env:USERPROFILE\.antigravity-ru\update.cjs"`
-  - macOS / Linux: `node ~/.antigravity-ru/update.cjs`
-- **🛟 Пропал патч после официального обновления Antigravity?**  
-  Ваши настройки, закладки, сниппеты, черновик, пользовательский словарь и коды стиля **никогда не удаляются** (они хранятся в нативном `app_storage.json`). На Windows патчер подключает тихий запуск к штатному ярлыку `Antigravity` в меню Пуск — достаточно перезапустить IDE через ярлык (или выполнить `node "$env:USERPROFILE\.antigravity-ru\patcher.cjs" --restart`).
-- **🗑️ Полный заводской откат (удаляет патч и возвращает `app.asar.bak` и оригинальные ярлыки):**
-  - Windows: `node "$env:USERPROFILE\.antigravity-ru\patcher.cjs" --unpatch`
-  - macOS / Linux: `node ~/.antigravity-ru/patcher.cjs --unpatch`
+- **Pin a specific release:** `install.ps1 -Tag v2.0.1` (Windows) or `install.sh --tag v2.0.1` (macOS/Linux).
+- **Manual update in 1 command:** `node "$env:USERPROFILE\.antigravity-ru\update.cjs"` (Win) / `node ~/.antigravity-ru/update.cjs` (macOS/Linux).
+- **🛟 Disappeared after an official Antigravity update?** Your language, themes, bookmarks, snippets, and custom CSS are **never erased** (stored in native `app_storage.json`). Just relaunch via your Start Menu shortcut on Windows or run `patcher.cjs --restart`.
+- **🗑️ Full factory rollback (restores clean `app.asar.bak` & original shortcuts):** `node "$env:USERPROFILE\.antigravity-ru\patcher.cjs" --unpatch` (Win) / `node ~/.antigravity-ru/patcher.cjs --unpatch` (macOS/Linux).
 
 </details>
 
 ---
 
-## 🖼️ Визуальный обзор `v2.0.0`
+## 🖼️ Visual Tour
 
-*Все превью ниже собраны на 3D-студийной сцене из реальных **`2560×1440`** кадров Google Antigravity 2.0. Нажмите на любое изображение, чтобы открыть в полном размере.*
+*Rendered from real native **`2560×1440`** Google Antigravity 2.0 captures. Click any preview to view full size.*
 
 <table>
   <tr>
-    <th width="50%">01 · Эфир-горизонт (Aether Cipher · Dark) — шифр и плазменное сияние</th>
-    <th width="50%">02 · Эфир-горизонт (Aether Cipher · Light) — светлый эфирный горизонт</th>
+    <th width="50%">01 · Aether Cipher (Dark)</th>
+    <th width="50%">02 · Aether Cipher (Light)</th>
   </tr>
   <tr>
     <td>
-      <img src="./assets/preview-aether-dark.png" width="100%" alt="Antigravity RU v2.0.0 2560x1440 — живой фон Эфир-горизонт (Aether Cipher) в тёмной теме с шифр-матрицей и 3D-волной сияния" />
-      <p><sub><b>Эфир-горизонт (Dark · <code>2560×1440</code>):</b> живой процедурный Canvas2D-фон с тонкой горизонтальной шифр-текстурой, чистой центральной зоной, объёмным неоновым горизонтом и 3D-сеткой микроточек.</sub></p>
+      <img src="./assets/preview-aether-dark.png" width="100%" alt="01 · Aether Cipher (Dark)" />
+      <p><sub>Live procedural Canvas2D cipher texture with clean center zone, cerulean horizon glow, and 3D micro-dot mesh.</sub></p>
     </td>
     <td>
-      <img src="./assets/preview-aether-light.png" width="100%" alt="Antigravity RU v2.0.0 2560x1440 — живой фон Эфир-горизонт (Aether Cipher) в светлой теме Frost Light" />
-      <p><sub><b>Эфир-горизонт (Light · <code>2560×1440</code>):</b> нативная светлая адаптация без инверсии — воздушный белый холст, едва заметный шифр по краям и мягкое небесно-лавандовое свечение снизу.</sub></p>
-    </td>
-  </tr>
-  <tr>
-    <th width="50%">03 · Нейро-матрица · 7 тем · 7 живых фонов · Prism-аура</th>
-    <th width="50%">04 · Реальная телеметрия + 30-дневная Heatmap (0 CDP)</th>
-  </tr>
-  <tr>
-    <td>
-      <img src="./assets/preview-ui-panel-3d.png" width="100%" alt="Antigravity RU v2.0.0 2560x1440 — Нейро-матрица, вкладка Фон, 7 тем оформления, 7 живых обоев и Prism-аура" />
-      <p><sub><b>Вкладка «Фон» (<code>2560×1440</code>):</b> Нейро-матрица, Эфир-горизонт, 7 тем оформления (включая <code>Warm Paper</code> и <code>Frost Light</code>), 6 акцентов и бегущая Prism-аура вокруг поля ввода.</sub></p>
-    </td>
-    <td>
-      <img src="./assets/preview-v2-dark-suite-3d.png" width="100%" alt="Antigravity RU v2.0.0 2560x1440 — реальная 30-дневная Heatmap активности и экономия KV-кэша без CDP-портов" />
-      <p><sub><b>Телеметрия и 30-дн. Heatmap (<code>0 CDP</code>):</b> read-only аналитика из локального <code>transcript.jsonl</code> — календарь активности, серия дней, объём сэкономленных KV-кэшем токенов и средний кэш-хит.</sub></p>
+      <img src="./assets/preview-aether-light.png" width="100%" alt="02 · Aether Cipher (Light)" />
+      <p><sub>Native daylight rendering with zero inversion artifacts — airy canvas, faint margin glyphs, and soft sky-lavender bloom.</sub></p>
     </td>
   </tr>
   <tr>
-    <th>05 · Светлая тема «Warm Paper» (весь интерфейс)</th>
-    <th>06 · Светлая тема «Frost Light» (весь интерфейс)</th>
+    <th width="50%">03 · Themes, Backdrops & Prism Aura</th>
+    <th width="50%">04 · Real Telemetry + 30-Day Heatmap (0 CDP)</th>
   </tr>
   <tr>
     <td>
-      <img src="./assets/preview-v2-warm-paper-3d.png" width="100%" alt="Antigravity RU v2.0.0 2560x1440 — полная светлая тема Warm Paper для всего интерфейса Antigravity" />
-      <p><sub><b>Warm Paper (<code>#f4efe4</code>):</b> тёплая бумажная дневная тема преобразует весь интерфейс Antigravity 2.0, сайдбар, поле ввода, виджеты и живые фоны (сохраняя настоящие цвета картинок и видео).</sub></p>
+      <img src="./assets/preview-ui-panel-3d.png" width="100%" alt="03 · Themes, Backdrops & Prism Aura" />
+      <p><sub>7 themes, 7 live backdrops (including Neural Matrix & Aether Cipher), 6 accents, and animated Prism Composer Aura.</sub></p>
     </td>
     <td>
-      <img src="./assets/preview-v2-frost-light.png" width="100%" alt="Antigravity RU v2.0.0 2560x1440 — полная светлая тема Frost Light для всего интерфейса Antigravity" />
-      <p><sub><b>Frost Light (<code>#edf2f8</code>):</b> прохладное матовое стекло для работы днём с нативным <code>color-scheme: light</code>, высоким контрастом (WCAG) и адаптацией эффектов.</sub></p>
-    </td>
-  </tr>
-  <tr>
-    <th>07 · Жидкая призма (Liquid Prism) — шёлковый неон</th>
-    <th>08 · Кибер-горизонт (Synth Grid) — неоновая сетка</th>
-  </tr>
-  <tr>
-    <td>
-      <img src="./assets/preview-liquid-prism.png" width="100%" alt="Antigravity RU v2.0.0 2560x1440 — живой процедурный фон Жидкая призма (Liquid Prism)" />
-      <p><sub><b>Жидкая призма:</b> плавные шёлковые световые волны с подстройкой под выбранный акцентный цвет и автоматической паузой при сворачивании окна (<code>0% CPU</code> в фоне).</sub></p>
-    </td>
-    <td>
-      <img src="./assets/preview-synth-grid.png" width="100%" alt="Antigravity RU v2.0.0 2560x1440 — живой процедурный фон Кибер-горизонт (Synth Grid)" />
-      <p><sub><b>Кибер-горизонт:</b> ретровейв-горизонт, звёздное небо и перспективная сетка — полностью процедурный рендер без единого внешнего файла и сетевого запроса.</sub></p>
+      <img src="./assets/preview-v2-dark-suite-3d.png" width="100%" alt="04 · Real Telemetry + 30-Day Heatmap (0 CDP)" />
+      <p><sub>Read-only `transcript.jsonl` analytics — 30-day calendar, streak, KV-cache token savings, and `tok/s` sparkline.</sub></p>
     </td>
   </tr>
   <tr>
-    <th>09 · Шторка приватности (<code>Alt+Shift+H</code>) · Щит опасных команд</th>
-    <th>10 · Секрет-щит + Токенометр и сжатие логов (−82%)</th>
+    <th width="50%">05 · Daylight Theme — Warm Paper (`#f4efe4`)</th>
+    <th width="50%">06 · Daylight Theme — Frost Light (`#edf2f8`)</th>
   </tr>
   <tr>
     <td>
-      <img src="./assets/preview-neural-matrix-3d.png" width="100%" alt="Antigravity RU v2.0.0 2560x1440 — Нейро-матрица, Шторка приватности Alt+Shift+H и Щит опасных команд ИИ" />
-      <p><sub><b>Шторка приватности &amp; Щит команд:</b> точечное размытие путей, IP и email через <code>CSS.highlights</code> (<code>127.0.0.1</code> остаётся видимым) + локальная подсветка опасных shell/Git-команд.</sub></p>
+      <img src="./assets/preview-v2-warm-paper-3d.png" width="100%" alt="05 · Daylight Theme — Warm Paper (`#f4efe4`)" />
+      <p><sub>Warm cream daylight theme across sidebar, composer, panels, and backdrops while preserving true media colors.</sub></p>
     </td>
     <td>
-      <img src="./assets/preview-secret-guard-3d.png" width="100%" alt="Antigravity RU v2.0.0 2560x1440 — Секрет-щит и Токенометр промпта с кнопкой сжатия логов Сжать −82%" />
-      <p><sub><b>Секрет-щит &amp; Токенометр:</b> перехват API-ключей, JWT и паролей БД до отправки с маскировкой в <code>[REDACTED]</code> в 1 клик + оценка токенов и сжатие шумных логов с ANSI.</sub></p>
+      <img src="./assets/preview-v2-frost-light.png" width="100%" alt="06 · Daylight Theme — Frost Light (`#edf2f8`)" />
+      <p><sub>Crisp frosted daylight glass with native `color-scheme: light` and high-contrast typography (WCAG).</sub></p>
     </td>
   </tr>
   <tr>
-    <th>11 · Вкладка «Вид»: шрифты · <code>AGY-STYLE</code> · Live CSS</th>
-    <th>12 · Мгновенный английский режим (<code>Alt+Shift+L</code>)</th>
+    <th width="50%">07 · Liquid Prism — Silk Neon Backdrop</th>
+    <th width="50%">08 · Synth Grid — Procedural Retrowave</th>
   </tr>
   <tr>
     <td>
-      <img src="./assets/preview-v2-view.png" width="100%" alt="Antigravity RU v2.0.0 2560x1440 — вкладка Вид: ширина чата, локальные шрифты UI/кода, скрытие микрофона, AGY-STYLE и Свой CSS" />
-      <p><sub><b>Вкладка «Вид»:</b> ширина и масштаб чата, выбор локальных шрифтов (<code>Inter</code>, <code>JetBrains Mono</code>), скрытие микрофона, экспорт/импорт оформления строкой <b><code>AGY-STYLE:...</code></b> и <b>Live Custom CSS</b>.</sub></p>
+      <img src="./assets/preview-liquid-prism.png" width="100%" alt="07 · Liquid Prism — Silk Neon Backdrop" />
+      <p><sub>Smooth light waves dynamically tinted to your accent color with automatic idle pause (`0% CPU` when hidden).</sub></p>
     </td>
     <td>
-      <img src="./assets/preview-ui-panel-en-3d.png" width="100%" alt="Antigravity RU v2.0.0 2560x1440 — мгновенное переключение всего интерфейса и панели настроек на английский язык" />
-      <p><sub><b>100% двуязычный интерфейс:</b> одно нажатие <code>Alt+Shift+L</code> переключает всю IDE и все 5 вкладок панели настроек между русским и английским без перезагрузки.</sub></p>
+      <img src="./assets/preview-synth-grid.png" width="100%" alt="08 · Synth Grid — Procedural Retrowave" />
+      <p><sub>Procedural neon horizon and starfield rendered locally with zero external assets or network requests.</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <th width="50%">09 · Privacy Curtain (`Alt+Shift+H`) & Command Shield</th>
+    <th width="50%">10 · Secret Guard & Prompt Token Meter (−82%)</th>
+  </tr>
+  <tr>
+    <td>
+      <img src="./assets/preview-neural-matrix-3d.png" width="100%" alt="09 · Privacy Curtain (`Alt+Shift+H`) & Command Shield" />
+      <p><sub>Zero-DOM `CSS.highlights` blur for paths, IPs & emails + local warnings on destructive shell/Git commands.</sub></p>
+    </td>
+    <td>
+      <img src="./assets/preview-secret-guard-3d.png" width="100%" alt="10 · Secret Guard & Prompt Token Meter (−82%)" />
+      <p><sub>Catches API keys, JWTs & DB passwords before sending with 1-click `[REDACTED]` masking + noisy log compression.</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <th width="50%">11 · Fonts, `AGY-STYLE` & Live Custom CSS</th>
+    <th width="50%">12 · 19 Languages + Native Settings (`Alt+Shift+L`)</th>
+  </tr>
+  <tr>
+    <td>
+      <img src="./assets/preview-v2-view-en-3d.png" width="100%" alt="11 · Fonts, `AGY-STYLE` & Live Custom CSS" />
+      <p><sub>Chat width, scale, local UI/code fonts (`Inter`, `JetBrains Mono`), hide mic button, `AGY-STYLE:...` codes & custom CSS.</sub></p>
+    </td>
+    <td>
+      <img src="./assets/preview-ui-panel-en-3d.png" width="100%" alt="12 · 19 Languages + Native Settings (`Alt+Shift+L`)" />
+      <p><sub>Instant switching across 19 built-in languages right inside official Settings → Appearance or via `Alt+Shift+L`.</sub></p>
     </td>
   </tr>
 </table>
 
 ---
 
-## 🎨 7 тем оформления
+## 🎨 7 Curated Themes
 
-| Тема | Ключ | Тип | Основной фон | Поверхности | Для чего подходит |
+| Theme | Key | Mode | Background | Surfaces | Best For |
 | :--- | :--- | :---: | :---: | :---: | :--- |
-| **Стандарт** | `default` | Тёмная | `#0c0d10` | Родной UI | Оригинальная палитра Google Antigravity |
-| **Obsidian Glass** | `obsidian-glass` | Тёмная | `#08090d` | `#11131b` | Строгое матовое стекло с высокой читаемостью |
-| **Midnight Nebula** | `midnight-nebula` | Тёмная | `#070a15` | `#0f1426` | Глубокий ночной космос с неоновыми акцентами |
-| **Emerald Dark** | `emerald-terminal` | Тёмная | `#060f0c` | `#0b1814` | Изумрудный терминальный стиль без бликов |
-| **Warm Night** | `warm-night` | Тёмная | `#120f0c` | `#1c1713` | Тёплый янтарный вечерний режим (минимум синего) |
-| **Warm Paper** ✨ | `warm-paper` | **Светлая** | `#f4efe4` | `#ebe3d4` | Полная тёплая «бумажная» дневная тема (`color-scheme: light`) |
-| **Frost Light** ✨ | `frost-light` | **Светлая** | `#edf2f8` | `#e3ebf5` | Полная тема светлого стекла для работы при дневном свете |
+| **Default** | `default` | Dark | `#0c0d10` | Native UI | Stock Google Antigravity palette |
+| **Obsidian Glass** | `obsidian-glass` | Dark | `#08090d` | `#11131b` | Minimal frosted slate with crisp code contrast |
+| **Midnight Nebula** | `midnight-nebula` | Dark | `#070a15` | `#0f1426` | Deep night space paired with neon accents |
+| **Emerald Dark** | `emerald-terminal` | Dark | `#060f0c` | `#0b1814` | Low-glare emerald terminal aesthetic |
+| **Warm Night** | `warm-night` | Dark | `#120f0c` | `#1c1713` | Warm amber evening mode (low blue light) |
+| **Warm Paper ✨** | `warm-paper` | **Light** | `#f4efe4` | `#ebe3d4` | Warm cream paper daylight theme (`color-scheme: light`) |
+| **Frost Light ✨** | `frost-light` | **Light** | `#edf2f8` | `#e3ebf5` | Crisp frosted glass daylight theme (`color-scheme: light`) |
 
-> Включите **«Атмосфера по времени суток»** во вкладке **Фон**, чтобы тема сама менялась по часам: *Утро (`Frost Light` + Циан) → День (`Warm Paper` + Синий) → Вечер (`Warm Night` + Янтарь) → Ночь (`Midnight Nebula` + Фиолетовый)*.
+> Enable **Time-of-Day Atmosphere** in **Settings → Appearance** to auto-shift palettes: *Morning (`Frost Light`) → Day (`Warm Paper`) → Evening (`Warm Night`) → Night (`Midnight Nebula`)*.
 
 ---
 
-## 🧭 Карта возможностей
+## 🧭 Feature & Data Boundary Map
 
-| Задача | Где включить / открыть | Хоткей / Граница данных |
+| Capability | Location | Shortcut / Data Boundary |
 | :--- | :--- | :--- |
-| **Перевод интерфейса и Dev-русский** | Вкладка **Язык** · капсула `RU / EN` | `Alt+Shift+L` · 9 593 ключа, `0` сети, circuit breaker |
-| **Точечный перевод любой фразы UI** | Вкладка **Язык** → *Перевод по клику* | `Alt+Shift+Click` · сохраняется между обновлениями |
-| **Обратный `RU → EN` поиск в Настройках** | Вкладка **Язык** → *Обратный поиск* | `Tab` или 1 клик по чипу в поиске / Command Palette |
-| **Темы, живые обои (PNG/GIF/MP4), Нейро-матрица** | Вкладка **Фон** | 6 процедурных сцен + локальные файлы, `0%` CPU при выкл. |
-| **Атмосфера FX, Луч сайдбара, Призма ввода** | Вкладка **Эффекты** | Автопауза в фоне, `prefers-reduced-motion`, бейдж `(N)` |
-| **Шрифты, ширина чата, `AGY-STYLE`, Custom CSS** | Вкладка **Вид** | Локальные шрифты, скрытие микрофона, блок сетевых `@import` |
-| **Телеметрия (`tok/s`) + 30-дн. Heatmap** | Вкладка **Чат** → капсула снизу справа | Read-only IPC по `transcript.jsonl`, **`0` CDP-портов** |
-| **Миникарта чата + Навигация по промптам** | Вкладка **Чат** → правый край чата | `Alt+↑` / `Alt+↓` · клик по меткам ходов, ошибок и закладок |
-| **Живое превью кода (SVG / HTML / JSON / CSV)** | Вкладка **Чат** → кнопка `👁 Превью` | `<iframe sandbox="">` с `default-src 'none'` (`0` скриптов) |
-| **Быстрые чипы + Сниппеты и Черновик** | Вкладка **Чат** → полоска над вводом | `Alt+Shift+Q` · автосохранение в `app_storage.json` |
-| **Закладки (`🔖`) и Экспорт чата в `.md`** | Вкладка **Чат** · наведение на сообщение | `Alt+Shift+B` (закладки) · `Alt+Shift+M` (скачать `.md`) |
-| **Секрет-щит · Щит команд · Шторка приватности** | Вкладка **Чат** | `Alt+Shift+H` (шторка `CSS.highlights`, `0` мутаций DOM) |
+| **19-Language Localization & Dev Mode** | Settings → **General** | `Alt+Shift+L` · 11,791+ RU keys + 17 local packs, `0` network |
+| **Inline Translation Editor & Reverse Search** | Settings → **General** | `Alt+Shift+Click` · `Tab` / 1-click English chips (`→ EN`) |
+| **Plugin Info, Auto-Updates & Backup** | Settings → **General** | GitHub Releases (SHA-256), JSON Export/Import & Reset |
+| **7 Themes, Live Wallpapers & Neural Matrix** | Settings → **Appearance** | 6 procedural scenes + local PNG/GIF/MP4, `0%` CPU when off |
+| **Ambient FX, Prism Aura, Fonts & Live CSS** | Settings → **Appearance** | Local fonts, `AGY-STYLE`, auto-pause FX, blocks external `@import` |
+| **Hide Voice Microphone Button** | Settings → **Voice** | Cleanly removes the voice button from the prompt composer |
+| **Sidebar Running Beam & `(N)` Unread Badge** | Settings → **Notifications** | Highlights active chats & shows finished background count |
+| **Real Telemetry (`tok/s`), Heatmap & Token Meter** | Settings → **Models & Usage** | Read-only `transcript.jsonl` (**`0` CDP**), log trim, hide upgrade banner |
+| **Turn Minimap, Code Preview & Prompt Nav** | Settings → **General** | `Alt+↑` / `Alt+↓` · `<iframe sandbox="">` + `default-src 'none'` CSP |
+| **Quick Chips, Scratchpad, Bookmarks & `.md` Export** | Settings → **General** | `Alt+Shift+Q` · `Alt+Shift+B` · `Alt+Shift+M` (stored locally) |
+| **Secret Guard · Command Shield · Privacy Curtain** | Settings → **Permissions** | `Alt+Shift+H` (`CSS.highlights` blur, `0` React DOM mutations) |
+| **Suite Shortcuts Reference** | Settings → **Keyboard shortcuts** | Built-in native overview of all 7 keyboard shortcuts |
 
 ---
 
-## ⌨️ Горячие клавиши
+## ⌨️ Keyboard Shortcuts
 
-| Действие | Сочетание клавиш |
+| Action | Shortcut |
 | :--- | :--- |
-| Переключить язык **`RU` ↔ `EN`** (вся IDE + панель) | **`Alt+Shift+L`** или ЛКМ по капсуле `RU` |
-| Открыть панель настроек | Клик по **`⚙`** или ПКМ по капсуле (`Esc` — закрыть) |
-| Включить / выключить **Шторку приватности** | **`Alt+Shift+H`** |
-| Открыть **Промпт-сниппеты и Черновик** | **`Alt+Shift+Q`** |
-| Открыть **Закладки диалога (`🔖`)** | **`Alt+Shift+B`** |
-| Экспортировать диалог в **Markdown (`.md`)** | **`Alt+Shift+M`** |
-| Точечный перевод любой фразы UI «на лету» | **`Alt+Shift+Click`** |
-| Переход к предыдущему / следующему промпту | **`Alt+↑`** / **`Alt+↓`** |
-| Включить / выключить dev-сборщик непереведённых строк | **`Alt+Shift+U`** |
+| Toggle **Active Language ↔ `EN`** (entire IDE) | **`Alt+Shift+L`** |
+| Open settings | Official **Settings** (**General**, **Appearance**, **Voice**, **Notifications**, **Models & Usage**, **Permissions**) |
+| Toggle **Smart Privacy Curtain** | **`Alt+Shift+H`** |
+| Open **Prompt Snippets & Scratchpad** | **`Alt+Shift+Q`** |
+| Open **Chat Bookmarks (`🔖`)** | **`Alt+Shift+B`** |
+| Export conversation to **Markdown (`.md`)** | **`Alt+Shift+M`** |
+| Inline live translation editor | **`Alt+Shift+Click`** |
+| Jump to previous / next prompt | **`Alt+↑`** / **`Alt+↓`** |
 
 ---
 
-## 🖥️ Совместимость платформ
+## 🖥️ Platform Compatibility
 
-| Платформа / Цель | Статус | Подробности |
+| Platform / Target | Status | Details |
 | :--- | :---: | :--- |
-| **Windows 10 / 11** | ✅ **Проверено** | Полный цикл: 1-клик установка, тихая синхронизация ярлыка Пуск, обновление кнопкой `↑ vX.Y.Z` с автоперезапуском, чистый `--unpatch`. |
-| **macOS (Apple Silicon & Intel)** | ✅ **Поддерживается** | Автопоиск `.app`, атомарная пересборка `app.asar`, ad-hoc `codesign`, `install.sh` с проверкой `SHA256SUMS.txt`. |
-| **Linux** | ✅ **CI-проверено** | Автопоиск `/usr/share`, `/opt`, `~/.local`, `install.sh` + CI-прогон на `ubuntu-latest`. |
-| **Google Antigravity `2.34–2.40+`** | ✅ **Актуально** | Словарь на 9 593 ключа, `plugin://`-фреймы, read-only `transcript.jsonl`, Boot Fuse защита от изменений DOM. |
+| **Windows 10 / 11** | ✅ **Verified** | 1-line install, Start Menu shortcut sync, 1-click updates with relaunch, clean `--unpatch`. |
+| **macOS (Apple Silicon & Intel)** | ✅ **Supported** | Auto-detects `.app`, atomic `app.asar` rebuild, ad-hoc `codesign`, `SHA256SUMS.txt` verification. |
+| **Linux** | ✅ **CI-Tested** | Auto-detects `/usr/share`, `/opt`, `~/.local`, `install.sh` + CI test suite on `ubuntu-latest`. |
+| **Google Antigravity `2.34–2.42+`** | ✅ **Current** | 19 languages, native Settings integration, `plugin://` frame sync, read-only `transcript.jsonl`, Boot Fuse. |
 
 ---
 
-## 🔒 Безопасность и сравнение архитектуры
+## 🔒 Security & Architecture Comparison
 
-Почему **Antigravity RU** принципиально отличается от большинства модов и расширений:
-
-| Критерий безопасности | Обычные моды / CDP-тулкиты | **Antigravity RU (`v2.0.0`)** |
+| Security Invariant | Typical CDP / Daemon Mods | **Antigravity Suite** |
 | :--- | :---: | :---: |
-| **Открытые локальные порты (HTTP / CDP `9222`)** | ⚠️ Часто открывают локальный порт | ✅ **0 открытых портов** |
-| **Фоновые демоны / резидентные процессы** | ⚠️ Постоянный фоновый сервер | ✅ **0 демонов** (работает только внутри окна IDE) |
-| **Сетевые запросы из UI (`fetch` / `WebSocket`)** | ⚠️ Возможны | ✅ **0 сетевых вызовов** в `dist/ru-localization.js` (гейт в CI) |
-| **Выполнение произвольного кода (`eval` / `Function`)** | ⚠️ Иногда встречается | ✅ **Запрещено** (проверяется автотестом + CSP `default-src 'none'` в превью) |
-| **Внешние зависимости (`node_modules`)** | ⚠️ Десятки пакетов | ✅ **Ровно 1 пакет** — `@electron/asar` (`--ignore-scripts`) |
-| **Проверка целостности и откат** | ⚠️ Не всегда | ✅ **`SHA256SUMS.txt`**, валидация V8 `vm.Script`, **Boot Fuse**, заводской `app.asar.bak` |
+| **Open local ports (HTTP / CDP `9222`)** | ⚠️ Often open local ports | ✅ **0 open ports** |
+| **Background daemons / resident servers** | ⚠️ Persistent background process | ✅ **0 daemons** (runs strictly inside Electron UI) |
+| **Network calls in UI (`fetch` / `WebSocket`)** | ⚠️ Often present | ✅ **0 network calls** in bundle (CI-enforced) |
+| **Dynamic code execution (`eval` / `Function`)** | ⚠️ Sometimes used | ✅ **Forbidden** (CI gate + sandboxed CSP previews) |
+| **Third-party npm dependencies** | ⚠️ Dozens of packages | ✅ **Exactly 1** — `@electron/asar` (`--ignore-scripts`) |
+| **Integrity & rollback** | ⚠️ Not always verified | ✅ **`SHA256SUMS.txt`**, V8 `vm.Script`, **Boot Fuse**, `app.asar.bak` |
 
-*(Единственный опциональный сетевой запрос — проверка номера последнего релиза на `api.github.com` из main-процесса Electron, полностью отключается тумблером в настройках.)*
+*(The only optional network request checks the latest release tag on `api.github.com` in Electron's main process and can be disabled in Settings.)*
 
 ---
 
 <details>
-<summary><b>🛠️ Ручная установка из исходников, все CLI-команды и структура проекта (24 модуля)</b></summary>
+<summary><b>🛠️ Manual Installation & CLI Commands (25 Modules)</b></summary>
 
-### Ручная установка
 ```bash
-git clone https://github.com/Lasckuer/antigravity-ru.git
-cd antigravity-ru
+git clone https://github.com/Lasckuer/antigravity-multi-language.git
+cd antigravity-multi-language
 npm install
 npm test
 npm run patch:restart
 ```
-> Для нестандартного пути установки укажите `AG_APP_DIR` (Windows/Linux) или `AG_APP_BUNDLE` (macOS).
 
-### CLI-команды
-
-| Команда | Описание |
+| Command | Description |
 | :--- | :--- |
-| `npm run build` | Собрать `dist/ru-localization.js` из 24 модулей `src/*.js` (+ `src/custom-dict.json`) |
-| `npm run lint` | Проверить словари и regex на дубли, пересечения и пустые значения |
-| `npm test` | Полный прогон линтера, сборки, гейтов безопасности и всех 35 автотестов |
-| `npm run status` | Показать путь к Antigravity, версию, статус бэкапа и актуальность патча |
-| `npm run doctor` | Офлайн-диагностика установки, прав записи, бэкапа и бандла |
-| `npm run patch:restart` | Закрыть Antigravity, применить патч и сразу перезапустить IDE |
-| `npm run update` | Скачать проверенный GitHub Release (`SHA256SUMS.txt`), пропатчить и перезапустить |
-| `npm run unpatch` | Полностью восстановить заводской `app.asar.bak` и оригинальные ярлыки |
+| `npm run build` | Assemble `dist/ru-localization.js` from 25 modules in `src/*.js` |
+| `npm run lint` | Validate built-in dicts, regexes, and all 17 `locales/*.json` packs |
+| `npm test` | Run linter, build, security gates, and full unit test suite |
+| `npm run status` | Show detected Antigravity path, version, backup & patch sync status |
+| `npm run doctor` | Offline diagnostics for permissions, backup & bundle integrity |
+| `npm run patch:restart` | Gracefully close Antigravity, apply patch, and relaunch |
+| `npm run update` | Download verified GitHub Release (`SHA256SUMS.txt`), patch & restart |
+| `npm run unpatch` | Restore factory `app.asar.bak` and original Windows shortcuts |
 
-### Архитектура модулей (`src/`)
 ```text
-antigravity-ru/
-├── assets/               # Логотип, демо-ролик, Retina-скриншоты v2.0.0 и Social Preview
-├── src/
-│   ├── settings.js       # 3-уровневое хранилище, Dev-русский, AGY-STYLE коды и Custom CSS
-│   ├── core.js           # Ядро перевода, Object.create(null), кэш regex
-│   ├── dict-ui.js        # Словарь интерфейса Antigravity (5 570 ключей)
-│   ├── dict-plugins.js   # Словарь плагинов и навыков (4 023 ключа)
-│   ├── step-engine.js    # Русские склонения, расписания и грамматика шагов агента
-│   ├── regex-rules.js    # Динамические regex-правила перевода
-│   ├── dom-engine.js     # DOM-движок, MutationObserver, ping-pong circuit breaker
-│   ├── zen-ui.js         # Ширина/шрифт чата, локальные шрифты, скрытие микрофона, фолдинг кода
-│   ├── visual-fx.js      # 7 тем (вкл. светлые), Wallpaper Mode, Ambient FX, Custom CSS
-│   ├── secret-guard.js   # Секрет-щит: детектор и 1-клик маскировка ключей/паролей
-│   ├── neural-pulse.js   # Живой фон «Нейро-матрица» и нативный детектор активности ИИ
-│   ├── prompt-meter.js   # Токенометр промпта и локальное сжатие шумных логов/ANSI
-│   ├── privacy-shield.js # Шторка приватности (CSS.highlights) и Щит опасных команд ИИ
-│   ├── sidebar-pulse.js  # Луч активных чатов в сайдбаре и счётчик (N) в панели задач
-│   ├── chat-tools.js     # Локальные закладки (🔖) и экспорт диалога в Markdown (.md)
-│   ├── ru-search.js      # Обратный RU → EN поиск в Настройках и Command Palette
-│   ├── live-translate.js # Точечный редактор перевода по Alt+Shift+Click
-│   ├── session-stats.js  # Реальная телеметрия (tok/s, спарклайн) + 30-дн. Heatmap (0 CDP)
-│   ├── turn-minimap.js   # Интерактивная вертикальная миникарта длинного чата
-│   ├── code-preview.js   # Живое превью кода: SVG/HTML (sandbox CSP), JSON-дерево, CSV-таблица
-│   ├── quick-chips.js    # Быстрые чипы над вводом + Промпт-сниппеты и Черновик (Alt+Shift+Q)
-│   ├── ui-switcher.js    # 5-вкладочная стеклянная панель (RU ↔ EN) и апдейтер в 1 клик
-│   ├── dev-collector.js  # Опциональный dev-сборщик непереведённых фраз (выкл. по умолчанию)
-│   └── boot.js           # Boot Fuse — изолированный отказоустойчивый запуск всех модулей
+antigravity-multi-language/
+├── docs/                 # 11 localized README files (ru, uk, de, es, fr, pt-BR, tr, zh-CN, zh-TW, ja, ko)
+├── locales/              # 17 on-demand locale packs (uk, be, zh-CN/TW, pt-BR, pl, tr, fr, es, de, it, ja, ko, id, vi, th, hi)
+├── assets/               # Logo, showcase animation, and 2560x1440 screenshots
+├── src/                  # 25 isolated Boot Fuse modules (core, native-settings, visual-fx, security, telemetry...)
 ├── build.cjs · lint-dict.cjs · patcher.cjs · launch.cjs · update.cjs · test.cjs
 └── install.ps1 · install.sh · launch.vbs
 ```
@@ -331,11 +317,10 @@ antigravity-ru/
 
 ---
 
-## 💬 Поддержка, вопросы и благодарности
+## 💬 Support & License
 
-- ⭐ **Если Antigravity RU сделал вашу работу приятнее — поставьте звёздочку проекту!**
-- 💡 **Есть идея новой фичи, темы или нашли баг?** Открывайте [GitHub Issue](https://github.com/Lasckuer/antigravity-ru/issues/new) — все предложения читаются и попадают в релизы.
-- 🌟 Проект включён в каталог сообщества [**Awesome Antigravity Plugins**](https://github.com/biTQ-m/awesome-antigravity-plugins#language-packs--rtl-layout).
-- 🙏 Базовая основа словаря переводов первоначально адаптирована из [**antigravity-features-v2**](https://github.com/WiseYaroslav28/antigravity-features-v2) автора [**WiseYaroslav28**](https://github.com/WiseYaroslav28) (MIT); патчер, визуальный движок, 0-CDP телеметрия и набор безопасности написаны с нуля.
-- ⚖️ *Независимый open-source проект (MIT), не аффилирован с Google LLC. Упоминания Google и Antigravity используются исключительно для обозначения совместимости.*
-- 📄 История релизов: [**CHANGELOG.md**](./CHANGELOG.md) · Лицензия: [**MIT**](./LICENSE)
+- ⭐ **If Antigravity Suite upgraded your workspace — please leave a Star!**
+- 💡 **Ideas or bug reports?** Open a [GitHub Issue](https://github.com/Lasckuer/antigravity-multi-language/issues/new).
+- 🌟 Featured in [**Awesome Antigravity Plugins**](https://github.com/biTQ-m/awesome-antigravity-plugins#language-packs--rtl-layout).
+- ⚖️ *Independent open-source project (MIT), not affiliated with Google LLC. References to Google and Antigravity are strictly for compatibility.*
+- 📄 Release history: [**CHANGELOG.md**](./CHANGELOG.md) · License: [**MIT**](./LICENSE)

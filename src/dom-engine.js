@@ -5,7 +5,8 @@ window.__antigravity_translate_string = function(str) {
     if (!norm) return str;
     const lower = norm.toLowerCase();
     if (typeof isDevRussianKeptTerm === 'function' && isDevRussianKeptTerm(lower)) return str;
-    const dictHit = lookupDictValue(translationDictionary, lower);
+    const activeDict = getActiveDictionary();
+    const dictHit = lookupDictValue(activeDict, lower);
     if (dictHit) return dictHit;
     const regHit = matchRegexTranslation(norm);
     if (regHit) return regHit;
@@ -269,7 +270,7 @@ function shouldIgnore(node) {
     const isSpecialUiText = isMatchSpecial(textVal) || isMatchSpecial(ariaVal) || isMatchSpecial(titleVal) || isMatchSpecial(tooltipVal) || isMatchSpecial(placeholderVal);
 
     if (checkEl && typeof checkEl.closest === 'function') {
-        if (checkEl.closest('#antigravity-ru-switcher-wrap, #antigravity-ru-switcher, #antigravity-ru-panel, #antigravity-ru-collector, #antigravity-ru-secret-banner, script, style, [contenteditable="true"], code, pre, .code-block, .code-line, .line-content, .notebook-code-input, .notebook-code-outputs, [data-testid="background-task-command"], span.token, .view-lines, .view-line, .margin-view-overlays, .minimap, .xterm, .terminal-container')) {
+        if (checkEl.closest('#antigravity-ru-switcher-wrap, #antigravity-ru-switcher, #antigravity-ru-panel, #antigravity-ru-collector, #antigravity-ru-secret-banner, [data-agy-no-translate="1"], [data-agy-native-settings="1"], script, style, [contenteditable="true"], code, pre, .code-block, .code-line, .line-content, .notebook-code-input, .notebook-code-outputs, [data-testid="background-task-command"], span.token, .view-lines, .view-line, .margin-view-overlays, .minimap, .xterm, .terminal-container')) {
             return true;
         }
         // Защита терминальных команд внутри карточек run-command / terminal-card (не затрагивая кнопки и тултипы)
@@ -745,16 +746,17 @@ function translateTextNode(node) {
             );
         };
 
-        // Context-aware translation for native Antigravity Context Window popup
+        // Context-aware translation for native Antigravity Context Window popup (Russian mode)
         // (avoids translating "Free" [available tokens] as "Бесплатно" [free of charge] and handles split text nodes)
-        if (!translated && (lowerText === 'free' || lowerText === '% used' || lowerText === 'of' || lowerText === 'tokens') && pEl && typeof pEl.closest === 'function' && pEl.closest('[data-testid="context-usage-panel"]')) {
+        const isRuLang = isRussianMode();
+        if (isRuLang && !translated && (lowerText === 'free' || lowerText === '% used' || lowerText === 'of' || lowerText === 'tokens') && pEl && typeof pEl.closest === 'function' && pEl.closest('[data-testid="context-usage-panel"]')) {
             if (lowerText === 'free') translated = 'Свободно';
             else if (lowerText === '% used') translated = '% использовано';
             else if (lowerText === 'of') translated = 'из';
             else if (lowerText === 'tokens') translated = 'токенов';
         }
 
-        if (!translated && (lowerText === 'see our' || lowerText === 'see our:' || lowerText === 'troubleshooting_guide' || lowerText === 'troubleshooting guide' || lowerText.startsWith('for more help')) && isTroubleshootingSentence()) {
+        if (isRuLang && !translated && (lowerText === 'see our' || lowerText === 'see our:' || lowerText === 'troubleshooting_guide' || lowerText === 'troubleshooting guide' || lowerText.startsWith('for more help')) && isTroubleshootingSentence()) {
             if (lowerText === 'see our' || lowerText === 'see our:') {
                 translated = 'Подробнее см. в';
             } else if (lowerText === 'troubleshooting_guide' || lowerText === 'troubleshooting guide') {
@@ -765,22 +767,33 @@ function translateTextNode(node) {
         }
         
         const isBrowserSubagentStepRow = !!(pEl && typeof pEl.closest === 'function' && pEl.closest('[data-testid="browser-subagent-step"]'));
-        if (!translated && isBrowserSubagentStepRow) {
+        if (isRuLang && !translated && isBrowserSubagentStepRow) {
             const brStep = translateBrowserStepIntent(normalized);
             if (brStep && brStep !== normalized) {
                 translated = brStep;
             }
         }
-        if (!translated && (lowerText === 'выполнено' || lowerText === 'выполняется' || lowerText === 'запущено' || lowerText === 'задача остановлена')) {
+        if (isRuLang && !translated && (lowerText === 'выполнено' || lowerText === 'выполняется' || lowerText === 'запущено' || lowerText === 'задача остановлена')) {
             if (hasFollowingStepTarget(node, normalized)) {
                 translated = normalized + ':';
             }
         }
 
         if (!translated) {
-            const dictHit = lookupDictValue(translationDictionary, lowerText);
+            const activeDict = getActiveDictionary();
+            const dictHit = lookupDictValue(activeDict, lowerText);
             if (dictHit) {
                 translated = dictHit;
+                if (lowerText === 'name' && (getParentText().includes(': string') || getFullContext().includes('const greet') || getFullContext().includes('hello, ${name}'))) {
+                    return;
+                }
+                if (lowerText === 'card' && !/(?:^|\s)(?:card|карточка)\s*\d+\s+(?:of|из)\s+\d+/i.test(getFullContext())) {
+                    return;
+                }
+                if (lowerText === 'select' && normalized === 'SELECT') {
+                    return;
+                }
+                if (isRuLang) {
                 if (lowerText === 'new') {
                     const pTestId = (node.parentElement && node.parentElement.getAttribute) ? (node.parentElement.getAttribute('data-testid') || '') : '';
                     const pClass = (node.parentElement && typeof node.parentElement.className === 'string') ? node.parentElement.className.toLowerCase() : '';
@@ -870,22 +883,23 @@ function translateTextNode(node) {
                 } else if (!STEP_PREFIX_EXACT_RE.test(normalized) && !/^[·•・]/.test(normalized) && getPrecedingStepPrefix(node, normalized)) {
                     translated = lowercaseFirstCyrillic(translated);
                 }
+                }
             } else {
-                const stepPrefixBefore = getPrecedingStepPrefix(node, normalized);
+                const stepPrefixBefore = isRuLang ? getPrecedingStepPrefix(node, normalized) : null;
                 translated = matchRegexTranslation(normalized);
-                if (!translated && stepPrefixBefore) {
+                if (isRuLang && !translated && stepPrefixBefore) {
                     const loc = localizeActionTarget(normalized, true);
                     if (loc && loc !== normalized) {
                         translated = loc;
                     }
                 }
-                if (translated && stepPrefixBefore) {
+                if (isRuLang && translated && stepPrefixBefore) {
                     translated = lowercaseFirstCyrillic(translated);
                 }
             }
         }
         
-        if (!translated) {
+        if (isRuLang && !translated) {
             if (/\bin this conversation\b/i.test(normalized) || /files modified by the agent/i.test(normalized)) {
                 translated = normalized
                     .replace(/files modified by the agent/gi, 'Файлы, измененные агентом')
@@ -1239,7 +1253,7 @@ function translatePlaceholder(element) {
         const normalized = normalizeText(placeholder);
         const lowerPlaceholder = normalized.toLowerCase();
         
-        let translatedValue = lookupDictValue(translationDictionary, lowerPlaceholder);
+        let translatedValue = lookupDictValue(getActiveDictionary(), lowerPlaceholder);
         if (!translatedValue) {
             translatedValue = matchRegexTranslation(normalized);
         }
@@ -1274,18 +1288,19 @@ function translateTitle(element) {
                 const lowerTitle = normalized.toLowerCase();
                 
                 let translated = null;
-                if (typeof element.closest === 'function' && element.closest('[data-testid="browser-subagent-step"]')) {
+                const isRuTitle = isRussianMode();
+                if (isRuTitle && typeof element.closest === 'function' && element.closest('[data-testid="browser-subagent-step"]')) {
                     const brStep = translateBrowserStepIntent(normalized);
                     if (brStep && brStep !== normalized) {
                         translated = brStep;
                     }
                 }
                 if (!translated) {
-                    translated = lookupDictValue(translationDictionary, lowerTitle);
+                    translated = lookupDictValue(getActiveDictionary(), lowerTitle);
                 }
                 if (!translated) {
                     translated = matchRegexTranslation(normalized);
-                    if (!translated && element.previousElementSibling) {
+                    if (isRuTitle && !translated && element.previousElementSibling) {
                         const prevEl = element.previousElementSibling;
                         const prevOrig = (prevEl.getAttribute && prevEl.getAttribute('data-original-text') || '').trim();
                         const prevTxt = (prevEl.textContent || '').trim();
@@ -1296,7 +1311,7 @@ function translateTitle(element) {
                             }
                         }
                     }
-                    if (!translated && typeof element.className === 'string' && element.className.includes('agy-hover-label') && element.className.includes('font-mono')) {
+                    if (isRuTitle && !translated && typeof element.className === 'string' && element.className.includes('agy-hover-label') && element.className.includes('font-mono')) {
                         const cmdSum = translateEnglishCommandSummary(normalized, true);
                         if (cmdSum && cmdSum !== normalized) {
                             translated = uppercaseFirstCyrillic(cmdSum);
@@ -1322,7 +1337,7 @@ function translateTitle(element) {
                 const normalized = normalizeText(tooltip);
                 const lowerTooltip = normalized.toLowerCase();
                 
-                let translated = lookupDictValue(translationDictionary, lowerTooltip);
+                let translated = lookupDictValue(getActiveDictionary(), lowerTooltip);
                 if (!translated) {
                     translated = matchRegexTranslation(normalized);
                 }
@@ -1356,7 +1371,7 @@ function translateAriaLabel(element) {
         const normalized = normalizeText(ariaLabel);
         const lower = normalized.toLowerCase();
         
-        let translated = lookupDictValue(translationDictionary, lower);
+        let translated = lookupDictValue(getActiveDictionary(), lower);
         if (!translated) {
             translated = matchRegexTranslation(normalized);
         }

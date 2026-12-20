@@ -62,53 +62,62 @@ const RU_SEARCH_CURATED = Object.freeze([
     ['подтверждение', ['approval', 'confirm', 'ask']]
 ]);
 
-const CYRILLIC_CHECK_RE = /[а-яёА-ЯЁ]{2,}/;
+const CYRILLIC_CHECK_RE = /[а-яёА-ЯЁіїєґІЇЄҐўЎ]{2,}/;
+const NON_ASCII_QUERY_RE = /(?:[а-яёА-ЯЁіїєґІЇЄҐўЎ]{2,}|[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\u0e00-\u0e7f\u0900-\u097f]{1,})/;
 const SEARCH_INPUT_HINT_RE = /search|find|filter|command|setting|palette|type\s+to|поиск|найти|фильтр|команд|настро|введите/i;
 
 let ruReverseEntries = null; // Lazy-built Array<{ ru: string, en: string }>
+let ruReverseBuiltLang = '';
 
 function buildReverseSearchIndex() {
-    if (ruReverseEntries) return ruReverseEntries;
+    const curLang = typeof getSavedLanguage === 'function' ? getSavedLanguage() : 'ru';
+    if (ruReverseEntries && ruReverseBuiltLang === curLang) return ruReverseEntries;
     const out = [];
     const seen = new Set();
 
-    // 1. High-priority curated IDE terms first
-    for (let i = 0; i < RU_SEARCH_CURATED.length; i++) {
-        const [ruKey, enList] = RU_SEARCH_CURATED[i];
-        for (let j = 0; j < enList.length; j++) {
-            const pair = `${ruKey}\0${enList[j]}`;
-            if (!seen.has(pair)) {
-                seen.add(pair);
-                out.push({ ru: ruKey, en: enList[j], curated: true });
+    // 1. High-priority curated IDE terms first (Russian mode)
+    if (curLang === 'ru') {
+        for (let i = 0; i < RU_SEARCH_CURATED.length; i++) {
+            const [ruKey, enList] = RU_SEARCH_CURATED[i];
+            for (let j = 0; j < enList.length; j++) {
+                const pair = `${ruKey}\0${enList[j]}`;
+                if (!seen.has(pair)) {
+                    seen.add(pair);
+                    out.push({ ru: ruKey, en: enList[j], curated: true });
+                }
             }
         }
     }
 
-    // 2. Full reverse index from loaded localization dictionary (8,950+ entries)
-    if (typeof translationDictionary === 'object' && translationDictionary) {
-        const keys = Object.keys(translationDictionary);
+    // 2. Full reverse index from active localization dictionary (or Russian default when in EN)
+    const activeDict = (typeof getActiveDictionary === 'function' && getActiveDictionary())
+        || (typeof translationDictionary === 'object' ? translationDictionary : null);
+    if (activeDict) {
+        const keys = Object.keys(activeDict);
         for (let i = 0; i < keys.length; i++) {
             const en = keys[i];
             if (!en || en.length < 2 || en.length > 42) continue;
             if (/[\r\n{}<>]/.test(en)) continue;
-            const ruRaw = translationDictionary[en];
-            if (typeof ruRaw !== 'string' || ruRaw.length < 2 || ruRaw.length > 64) continue;
-            const ru = ruRaw.trim().toLowerCase();
-            if (!CYRILLIC_CHECK_RE.test(ru)) continue;
-            const pair = `${ru}\0${en}`;
+            const locRaw = activeDict[en];
+            if (typeof locRaw !== 'string' || locRaw.length < 1 || locRaw.length > 64) continue;
+            const loc = locRaw.trim().toLowerCase();
+            if (!NON_ASCII_QUERY_RE.test(loc)) continue;
+            const pair = `${loc}\0${en}`;
             if (seen.has(pair)) continue;
             seen.add(pair);
-            out.push({ ru, en, curated: false });
+            out.push({ ru: loc, en, curated: false });
         }
     }
 
     ruReverseEntries = out;
+    ruReverseBuiltLang = curLang;
     return out;
 }
 
 function queryReverseRuSearch(rawQuery, maxResults) {
     const q = String(rawQuery || '').trim().toLowerCase();
-    if (q.length < 2 || !CYRILLIC_CHECK_RE.test(q)) return [];
+    if (!q || !NON_ASCII_QUERY_RE.test(q)) return [];
+    if (CYRILLIC_CHECK_RE.test(q) && q.length < 2) return [];
 
     const limit = maxResults || 5;
     const index = buildReverseSearchIndex();
@@ -281,7 +290,8 @@ function renderRuSearchSuggestions(inputEl, results) {
 
     const tag = document.createElement('span');
     tag.className = 'agy-rs-tag';
-    tag.textContent = 'RU→EN';
+    const meta = typeof getLanguageMeta === 'function' ? getLanguageMeta(typeof getSavedLanguage === 'function' ? getSavedLanguage() : 'ru') : { short: 'RU' };
+    tag.textContent = `${meta.short === 'EN' ? 'RU' : meta.short}→EN`;
     bar.appendChild(tag);
 
     for (let i = 0; i < results.length; i++) {
@@ -336,7 +346,7 @@ function inspectRuSearchInput(target) {
         return;
     }
     const val = (target.value || '').trim();
-    if (val.length < 2 || !CYRILLIC_CHECK_RE.test(val)) {
+    if (!val || !NON_ASCII_QUERY_RE.test(val)) {
         hideRuSearchBar();
         return;
     }
