@@ -30,11 +30,7 @@
 
 <br />
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../assets/hero-dark.webp" />
-  <source media="(prefers-color-scheme: light)" srcset="../assets/hero-light.webp" />
-  <img src="../assets/hero-dark.webp" width="100%" alt="Antigravity Suite 쇼케이스 — 다크 & 라이트" />
-</picture>
+<img src="../assets/antigravity-signature.webp" width="100%" alt="Antigravity Suite 쇼케이스 — 다크 & 라이트" />
 
 <sub><i><b>Aether Cipher (다크 &amp; 라이트)</b> · <b>Warm Paper</b> · <b>Frost Light</b> · <b>Neural Matrix</b> · <b>Liquid Prism</b> · <b>Privacy Curtain</b> · <b>Secret Guard</b> · <b>30일 히트맵 (0 CDP)</b>.</i></sub>
 
@@ -114,7 +110,7 @@ curl -fsSL https://github.com/Lasckuer/antigravity-multi-language/releases/lates
 
 ## 🖼️ 비주얼 투어
 
-*실제 네이티브 **`2560×1440`** Google Antigravity 2.0 화면 캡처로 렌더링되었습니다. 전체 크기로 보려면 각 미리보기를 클릭하세요.*
+*실제 네이티브 **`1920×1080`** Google Antigravity 2.0 화면 캡처로 렌더링되었습니다. 전체 크기로 보려면 각 미리보기를 클릭하세요.*
 
 <table>
   <tr>
@@ -133,21 +129,21 @@ curl -fsSL https://github.com/Lasckuer/antigravity-multi-language/releases/lates
   </tr>
   <tr>
     <th width="50%">03 · 테마, 배경화면 & Prism Aura</th>
-    <th width="50%">04 · 실제 텔레메트리 + 30일 히트맵 (0 CDP)</th>
+    <th width="50%">04 · 상단 바 컨텍스트 콕핏 & 30일 히트맵 (0 CDP)</th>
   </tr>
   <tr>
     <td>
       <img src="../assets/preview-ui-panel-3d.png" width="100%" alt="03 · 테마, 배경화면 & Prism Aura" />
-      <p><sub>7개 테마, 7개 라이브 배경화면(Neural Matrix & Aether Cipher 포함), 6개 강조 색상, 애니메이션 Prism Composer Aura.</sub></p>
+      <p><sub>네이티브 <b>설정 → 모양</b>: 7가지 테마, 6가지 강조색, 라이브 배경(Neural Matrix, Aether Cipher) 및 Prism 오라.</sub></p>
     </td>
     <td>
-      <img src="../assets/preview-v2-dark-suite-3d.png" width="100%" alt="04 · 실제 텔레메트리 + 30일 히트맵 (0 CDP)" />
-      <p><sub>읽기 전용 `transcript.jsonl` 분석 — 30일 캘린더, 연속 기록, KV-cache 토큰 절약량 및 `tok/s` 스파크라인.</sub></p>
+      <img src="../assets/preview-v2-dark-suite-3d.png" width="100%" alt="04 · 상단 바 컨텍스트 콕핏 & 30일 히트맵 (0 CDP)" />
+      <p><sub>4개 탭(<b>Context X-Ray</b>, <b>Turns</b>, <b>Models</b>, <b>30 Days</b>): <code>tok/s</code>, 5분 KV 캐시 타이머, <code>/compact</code>, 최근 세션 및 <code>CSV/JSON</code> 내보내기.</sub></p>
     </td>
   </tr>
   <tr>
-    <th width="50%">05 · 데이라이트 테마 — Warm Paper (`#f4efe4`)</th>
-    <th width="50%">06 · 데이라이트 테마 — Frost Light (`#edf2f8`)</th>
+    <th width="50%">05 · 데이라이트 테마 — Warm Paper (<code>#f4efe4</code>)</th>
+    <th width="50%">06 · 데이라이트 테마 — Frost Light (<code>#edf2f8</code>)</th>
   </tr>
   <tr>
     <td>
@@ -156,7 +152,7 @@ curl -fsSL https://github.com/Lasckuer/antigravity-multi-language/releases/lates
     </td>
     <td>
       <img src="../assets/preview-v2-frost-light.png" width="100%" alt="06 · 데이라이트 테마 — Frost Light (#edf2f8)" />
-      <p><sub>네이티브 `color-scheme: light`와 고대비 타이포그래피(WCAG)를 갖춘 산뜻한 프로스트 데이라이트 글래스.</sub></p>
+      <p><sub>네이티브 <code>color-scheme: light</code>와 고대비 타이포그래피(WCAG)를 갖춘 산뜻한 프로스트 데이라이트 글래스.</sub></p>
     </td>
   </tr>
   <tr>
@@ -166,7 +162,7 @@ curl -fsSL https://github.com/Lasckuer/antigravity-multi-language/releases/lates
   <tr>
     <td>
       <img src="../assets/preview-liquid-prism.png" width="100%" alt="07 · Liquid Prism — 실크 네온 배경화면" />
-      <p><sub>강조 색상에 맞춰 동적으로 물드는 부드러운 빛의 파동과 창이 숨겨질 때 자동 유휴 일시 정지(`0% CPU`).</sub></p>
+      <p><sub>강조 색상에 맞춰 동적으로 물드는 부드러운 빛의 파동과 창이 숨겨질 때 자동 유휴 일시 정지(<code>0% CPU</code>).</sub></p>
     </td>
     <td>
       <img src="../assets/preview-synth-grid.png" width="100%" alt="08 · Synth Grid — 절차적 레트로웨이브" />
@@ -174,31 +170,31 @@ curl -fsSL https://github.com/Lasckuer/antigravity-multi-language/releases/lates
     </td>
   </tr>
   <tr>
-    <th width="50%">09 · 프라이버시 커튼(`Alt+Shift+H`) & 명령 쉴드</th>
-    <th width="50%">10 · Secret Guard & 프롬프트 토큰 미터 (−82%)</th>
+    <th width="50%">09 · 프라이버시 커튼(<code>Alt+Shift+H</code>) & 명령 쉴드</th>
+    <th width="50%">10 · 시크릿 가드, 모델 설정 & KV 캐시 절감</th>
   </tr>
   <tr>
     <td>
       <img src="../assets/preview-neural-matrix-3d.png" width="100%" alt="09 · 프라이버시 커튼(Alt+Shift+H) & 명령 쉴드" />
-      <p><sub>경로, IP, 이메일에 대한 제로 DOM `CSS.highlights` 블러 처리 + 파괴적인 셸/Git 명령에 대한 로컬 경고.</sub></p>
+      <p><sub>네이티브 <b>설정 → 권한</b>: <code>CSS.highlights</code> 프라이버시 블러(<code>Alt+Shift+H</code>), 위험 명령 실드 및 시크릿 가드.</sub></p>
     </td>
     <td>
-      <img src="../assets/preview-secret-guard-3d.png" width="100%" alt="10 · Secret Guard & 프롬프트 토큰 미터 (-82%)" />
-      <p><sub>전송 전 API 키, JWT, DB 비밀번호를 포착해 원클릭 `[REDACTED]` 마스킹 + 시끄러운 로그 압축을 제공합니다.</sub></p>
+      <img src="../assets/preview-secret-guard-3d.png" width="100%" alt="10 · 시크릿 가드, 모델 설정 & KV 캐시 절감" />
+      <p><sub>API 키·JWT 사전 차단(<code>[REDACTED]</code>), 모델 설정 및 콕핏 <b>Models</b> 탭의 모델별 KV 캐시 절감 통계.</sub></p>
     </td>
   </tr>
   <tr>
-    <th width="50%">11 · 글꼴, `AGY-STYLE` & 실시간 사용자 지정 CSS</th>
-    <th width="50%">12 · 19개 언어 + 네이티브 설정(`Alt+Shift+L`)</th>
+    <th width="50%">11 · 글꼴, <code>AGY-STYLE</code>, 음성 & 알림</th>
+    <th width="50%">12 · 19개 언어, 설정 → 일반 & 단축키</th>
   </tr>
   <tr>
     <td>
-      <img src="../assets/preview-v2-view-en-3d.png" width="100%" alt="11 · 글꼴, AGY-STYLE & 실시간 사용자 지정 CSS" />
-      <p><sub>채팅 너비, 배율, 로컬 UI/코드 글꼴(`Inter`, `JetBrains Mono`), 마이크 버튼 숨기기, `AGY-STYLE:...` 코드 & 사용자 지정 CSS.</sub></p>
+      <img src="../assets/preview-v2-view-en-3d.png" width="100%" alt="11 · 글꼴, AGY-STYLE, 음성 & 알림" />
+      <p><sub>네이티브 <b>모양</b>(채팅 너비, 로컬 글꼴, <code>AGY-STYLE</code>, Live CSS), <b>음성</b>(마이크 숨기기) 및 <b>알림</b> 탭.</sub></p>
     </td>
     <td>
-      <img src="../assets/preview-ui-panel-en-3d.png" width="100%" alt="12 · 19개 언어 + 네이티브 설정(Alt+Shift+L)" />
-      <p><sub>공식 설정 → 모양 내부 또는 `Alt+Shift+L`로 19개 내장 언어 간 즉시 전환.</sub></p>
+      <img src="../assets/preview-ui-panel-en-3d.png" width="100%" alt="12 · 19개 언어, 설정 → 일반 & 단축키" />
+      <p><sub><b>설정 → 일반</b>(19개 언어, Dev 모드, 미니맵, 코드 미리보기, 칩, 북마크) 및 <b>키보드 단축키</b>의 7가지 단축키.</sub></p>
     </td>
   </tr>
 </table>
@@ -307,7 +303,7 @@ npm run patch:restart
 antigravity-multi-language/
 ├── docs/                 # 11개 언어별 로컬라이즈 README 파일 (en, uk, de, es, fr, pt-BR, tr, zh-CN, zh-TW, ja, ko)
 ├── locales/              # 17개 온디맨드 언어 팩 (uk, be, zh-CN/TW, pt-BR, pl, tr, fr, es, de, it, ja, ko, id, vi, th, hi)
-├── assets/               # 로고, 쇼케이스 애니메이션 및 2560x1440 스크린샷
+├── assets/               # 로고, 쇼케이스 애니메이션 및 1920x1080 스크린샷
 ├── src/                  # 25개 격리된 Boot Fuse 모듈 (core, native-settings, visual-fx, security, telemetry...)
 ├── build.cjs · lint-dict.cjs · patcher.cjs · launch.cjs · update.cjs · test.cjs
 └── install.ps1 · install.sh · launch.vbs

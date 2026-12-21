@@ -30,13 +30,9 @@
 
 <br />
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./assets/hero-dark.webp" />
-  <source media="(prefers-color-scheme: light)" srcset="./assets/hero-light.webp" />
-  <img src="./assets/hero-dark.webp" width="100%" alt="Antigravity Suite Showcase — Dark & Light" />
-</picture>
+<img src="./assets/antigravity-signature.webp" width="100%" alt="Antigravity Suite Showcase — Dark & Light" />
 
-<sub><i><b>Эфир-горизонт (Dark &amp; Light)</b> · <b>Warm Paper</b> · <b>Frost Light</b> · <b>Нейро-матрица</b> · <b>Жидкая призма</b> · <b>Шторка приватности</b> · <b>Секрет-щит</b> · <b>30-дн. Heatmap (0 CDP)</b>.</i></sub>
+<sub><i><b>19 языков и Нативные Настройки</b> · <b>Топбар-кокпит контекста (0 CDP · X-Ray · 30-дн. Heatmap)</b> · <b>Эфир-горизонт</b> · <b>Warm Paper</b> · <b>Frost Light</b> · <b>Жидкая призма</b> · <b>Шторка приватности</b> · <b>Секрет-щит</b>.</i></sub>
 
 </div>
 
@@ -73,7 +69,7 @@
 - **⚙️ Нативная интеграция по официальным вкладкам:** родные карточки `.agy-card` с пилл-выпадающими списками распределены по вкладкам **Общие**, **Внешний вид**, **Голос**, **Горячие клавиши**, **Уведомления**, **Модели и использование** и **Разрешения** — без чужих вкладок и угловых капсул.
 - **🌍 19 языков по требованию:** мгновенное переключение без перезапуска (18 локализаций + English), Dev-режим терминов (Commit/Push/Branch на EN), обратный поиск в Настройках (`→ EN`) и точечный перевод по `Alt+Shift+Click`.
 - **🗺️ Миникарта длинного чата (Turn Minimap):** вертикальная шкала справа с метками ходов, тяжёлых ответов, ошибок `⚠` и закладок `★` с прыжком по клику.
-- **📊 30-дневная Heatmap и `tok/s` (`0 CDP`):** read-only аналитика из локального `transcript.jsonl` — календарь активности, серия дней и экономия KV-кэша.
+- **📊 Топбар-кокпит контекста и 30-дн. Heatmap (`0 CDP`):** 4 вкладки (**Контекст X-Ray**, **Шаги**, **Модели**, **30 дней**) — синхронизация с окном контекста IDE, 5-мин. таймер KV-кэша, `tok/s`, вставка `/compact`, недавние сессии и офлайн-экспорт `CSV/JSON`.
 - **👁️ Живое превью кода в чате:** **SVG / HTML** в `<iframe sandbox="">` с CSP `default-src 'none'`, дерево **JSON** и сортируемые таблицы **CSV**.
 - **⚡ Быстрые чипы + Сниппеты и Черновик (`Alt+Shift+Q`):** 1-клик команды над вводом и автосохраняемый черновик.
 - **☀️ Светлые темы (`Warm Paper`, `Frost Light`) + Атмосфера по времени суток:** нативный `color-scheme: light` с автосменой по часам.
@@ -114,91 +110,91 @@ curl -fsSL https://github.com/Lasckuer/antigravity-multi-language/releases/lates
 
 ## 🖼️ Визуальный обзор
 
-*Все превью собраны из реальных **`2560×1440`** кадров Google Antigravity 2.0. Нажмите на любое изображение, чтобы открыть в полном размере.*
+*Все превью собраны из реальных **`1920×1080`** кадров Google Antigravity 2.0. Нажмите на любое изображение, чтобы открыть в полном размере.*
 
 <table>
   <tr>
-    <th width="50%">01 · Эфир-горизонт (Dark)</th>
-    <th width="50%">02 · Эфир-горизонт (Light)</th>
+    <th width="50%">01 · Эфир-горизонт · Dark</th>
+    <th width="50%">02 · Эфир-горизонт · Light</th>
   </tr>
   <tr>
     <td>
-      <img src="./assets/preview-aether-dark.png" width="100%" alt="01 · Эфир-горизонт (Dark)" />
-      <p><sub>Процедурный Canvas2D-фон с тонкой шифр-текстурой, чистой центральной зоной и неоновым горизонтом.</sub></p>
+      <img src="./assets/preview-aether-dark.png" width="100%" alt="01 · Эфир-горизонт · Dark" />
+      <p><sub>Процедурный Canvas2D-фон с шифр-текстурой, Prism-аурой ввода и компактным топбар-кокпитом контекста (<code>0%</code> сети).</sub></p>
     </td>
     <td>
-      <img src="./assets/preview-aether-light.png" width="100%" alt="02 · Эфир-горизонт (Light)" />
-      <p><sub>Нативная светлая адаптация без инверсии — воздушный холст и мягкое небесно-лавандовое свечение.</sub></p>
+      <img src="./assets/preview-aether-light.png" width="100%" alt="02 · Эфир-горизонт · Light" />
+      <p><sub>Нативная светлая адаптация без инверсии — воздушный холст и светлый индикатор контекста и KV-кэша в шапке.</sub></p>
     </td>
   </tr>
   <tr>
     <th width="50%">03 · Темы, живые фоны и Prism-аура</th>
-    <th width="50%">04 · Телеметрия + 30-дн. Heatmap (0 CDP)</th>
+    <th width="50%">04 · Топбар-кокпит контекста и 30-дн. Heatmap (0 CDP)</th>
   </tr>
   <tr>
     <td>
       <img src="./assets/preview-ui-panel-3d.png" width="100%" alt="03 · Темы, живые фоны и Prism-аура" />
-      <p><sub>7 тем, 7 живых фонов (Нейро-матрица, Эфир-горизонт), 6 акцентов и бегущая Prism-аура ввода.</sub></p>
+      <p><sub>Нативные <b>Настройки → Внешний вид</b>: 7 палитр тем, 6 акцентов, живые фоны (Нейро-матрица, Эфир-горизонт), атмосфера и эффекты.</sub></p>
     </td>
     <td>
-      <img src="./assets/preview-v2-dark-suite-3d.png" width="100%" alt="04 · Телеметрия + 30-дн. Heatmap (0 CDP)" />
-      <p><sub>Read-only аналитика из `transcript.jsonl` — календарь активности, серия дней, экономия кэша и `tok/s`.</sub></p>
-    </td>
-  </tr>
-  <tr>
-    <th width="50%">05 · Светлая тема «Warm Paper» (`#f4efe4`)</th>
-    <th width="50%">06 · Светлая тема «Frost Light» (`#edf2f8`)</th>
-  </tr>
-  <tr>
-    <td>
-      <img src="./assets/preview-v2-warm-paper-3d.png" width="100%" alt="05 · Светлая тема «Warm Paper» (`#f4efe4`)" />
-      <p><sub>Тёплая бумажная дневная тема для всего интерфейса Antigravity с сохранением настоящих цветов медиа.</sub></p>
-    </td>
-    <td>
-      <img src="./assets/preview-v2-frost-light.png" width="100%" alt="06 · Светлая тема «Frost Light» (`#edf2f8`)" />
-      <p><sub>Прохладное матовое стекло для работы днём с нативным `color-scheme: light` и высоким контрастом.</sub></p>
+      <img src="./assets/preview-v2-dark-suite-3d.png" width="100%" alt="04 · Топбар-кокпит контекста и 30-дн. Heatmap (0 CDP)" />
+      <p><sub>4 вкладки (<b>Контекст X-Ray</b>, <b>Шаги</b>, <b>Модели</b>, <b>30 дней</b>): <code>tok/s</code>, 5-мин. KV-кэш, <code>/compact</code>, календарь, недавние сессии и экспорт <code>CSV/JSON</code>.</sub></p>
     </td>
   </tr>
   <tr>
-    <th width="50%">07 · Жидкая призма (Liquid Prism)</th>
-    <th width="50%">08 · Кибер-горизонт (Synth Grid)</th>
+    <th width="50%">05 · Светлая тема «Warm Paper» (<code>#f4efe4</code>)</th>
+    <th width="50%">06 · Светлая тема «Frost Light» (<code>#edf2f8</code>)</th>
   </tr>
   <tr>
     <td>
-      <img src="./assets/preview-liquid-prism.png" width="100%" alt="07 · Жидкая призма (Liquid Prism)" />
-      <p><sub>Плавные шёлковые волны под выбранный акцент и автопауза при сворачивании (`0% CPU` в фоне).</sub></p>
+      <img src="./assets/preview-v2-warm-paper-3d.png" width="100%" alt="05 · Светлая тема «Warm Paper» (#f4efe4)" />
+      <p><sub>Тёплая бумажная дневная тема для всего интерфейса и нативных Настроек с сохранением настоящих цветов медиа.</sub></p>
     </td>
     <td>
-      <img src="./assets/preview-synth-grid.png" width="100%" alt="08 · Кибер-горизонт (Synth Grid)" />
+      <img src="./assets/preview-v2-frost-light.png" width="100%" alt="06 · Светлая тема «Frost Light» (#edf2f8)" />
+      <p><sub>Прохладное матовое стекло для работы днём с нативным <code>color-scheme: light</code> и высоким контрастом.</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <th width="50%">07 · Жидкая призма · Liquid Prism</th>
+    <th width="50%">08 · Кибер-горизонт · Synth Grid</th>
+  </tr>
+  <tr>
+    <td>
+      <img src="./assets/preview-liquid-prism.png" width="100%" alt="07 · Жидкая призма · Liquid Prism" />
+      <p><sub>Плавные шёлковые волны 60 FPS под выбранный акцент и автопауза при сворачивании (<code>0% CPU</code> в фоне).</sub></p>
+    </td>
+    <td>
+      <img src="./assets/preview-synth-grid.png" width="100%" alt="08 · Кибер-горизонт · Synth Grid" />
       <p><sub>Ретровейв-горизонт и звёздное небо — процедурный рендер без внешних файлов и сетевых запросов.</sub></p>
     </td>
   </tr>
   <tr>
-    <th width="50%">09 · Шторка приватности (`Alt+Shift+H`) и Щит команд</th>
-    <th width="50%">10 · Секрет-щит и Токенометр (−82%)</th>
+    <th width="50%">09 · Шторка приватности и Щит команд</th>
+    <th width="50%">10 · Секрет-щит, Модели и экономия KV-кэша</th>
   </tr>
   <tr>
     <td>
-      <img src="./assets/preview-neural-matrix-3d.png" width="100%" alt="09 · Шторка приватности (`Alt+Shift+H`) и Щит команд" />
-      <p><sub>Точечное размытие путей, IP и email через `CSS.highlights` + подсветка опасных shell/Git-команд.</sub></p>
+      <img src="./assets/preview-neural-matrix-3d.png" width="100%" alt="09 · Шторка приватности и Щит команд" />
+      <p><sub>Нативные <b>Настройки → Разрешения</b>: точечное размытие секретов (<code>Alt+Shift+H</code>, <code>CSS.highlights</code>), Щит опасных команд и Секрет-щит.</sub></p>
     </td>
     <td>
-      <img src="./assets/preview-secret-guard-3d.png" width="100%" alt="10 · Секрет-щит и Токенометр (−82%)" />
-      <p><sub>Перехват API-ключей, JWT и паролей до отправки в 1 клик (`[REDACTED]`) + сжатие шумных логов.</sub></p>
+      <img src="./assets/preview-secret-guard-3d.png" width="100%" alt="10 · Секрет-щит, Модели и экономия KV-кэша" />
+      <p><sub>Перехват API-ключей и JWT (<code>[REDACTED]</code>), настройки моделей и вкладка «Модели» в кокпите с расчётом экономии KV-кэша.</sub></p>
     </td>
   </tr>
   <tr>
-    <th width="50%">11 · Шрифты, `AGY-STYLE` и Live Custom CSS</th>
-    <th width="50%">12 · 19 языков и Нативные Настройки (`Alt+Shift+L`)</th>
+    <th width="50%">11 · Шрифты, <code>AGY-STYLE</code>, Голос и Уведомления</th>
+    <th width="50%">12 · 19 языков, Настройки → Общие и Горячие клавиши</th>
   </tr>
   <tr>
     <td>
-      <img src="./assets/preview-v2-view-en-3d.png" width="100%" alt="11 · Шрифты, `AGY-STYLE` и Live Custom CSS" />
-      <p><sub>Ширина чата, локальные шрифты (`Inter`, `JetBrains Mono`), скрытие микрофона, `AGY-STYLE:...` и свой CSS.</sub></p>
+      <img src="./assets/preview-v2-view-en-3d.png" width="100%" alt="11 · Шрифты, AGY-STYLE, Голос и Уведомления" />
+      <p><sub>Нативные вкладки <b>Внешний вид</b> (ширина чата, локальные шрифты, <code>AGY-STYLE</code>, Live CSS), <b>Голос</b> (скрытие микрофона) и <b>Уведомления</b>.</sub></p>
     </td>
     <td>
-      <img src="./assets/preview-ui-panel-en-3d.png" width="100%" alt="12 · 19 языков и Нативные Настройки (`Alt+Shift+L`)" />
-      <p><sub>Мгновенное переключение 19 языков прямо в официальных Настройках → Внешний вид или по `Alt+Shift+L`.</sub></p>
+      <img src="./assets/preview-ui-panel-en-3d.png" width="100%" alt="12 · 19 языков, Настройки → Общие и Горячие клавиши" />
+      <p><sub>Вкладка <b>Общие</b> (19 языков, Dev-режим, Миникарта, Превью кода, Чипы, Закладки) и карточка всех 7 сочетаний в <b>Горячих клавишах</b>.</sub></p>
     </td>
   </tr>
 </table>
@@ -307,7 +303,7 @@ npm run patch:restart
 antigravity-multi-language/
 ├── docs/                 # 11 localized README files (en, uk, de, es, fr, pt-BR, tr, zh-CN, zh-TW, ja, ko)
 ├── locales/              # 17 on-demand locale packs (uk, be, zh-CN/TW, pt-BR, pl, tr, fr, es, de, it, ja, ko, id, vi, th, hi)
-├── assets/               # Logo, showcase animation, and 2560x1440 screenshots
+├── assets/               # Logo, showcase animation, and 1920x1080 screenshots
 ├── src/                  # 25 isolated Boot Fuse modules (core, native-settings, visual-fx, security, telemetry...)
 ├── build.cjs · lint-dict.cjs · patcher.cjs · launch.cjs · update.cjs · test.cjs
 └── install.ps1 · install.sh · launch.vbs

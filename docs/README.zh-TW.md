@@ -30,11 +30,7 @@
 
 <br />
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../assets/hero-dark.webp" />
-  <source media="(prefers-color-scheme: light)" srcset="../assets/hero-light.webp" />
-  <img src="../assets/hero-dark.webp" width="100%" alt="Antigravity Suite 效果展示 — 深色與淺色" />
-</picture>
+<img src="../assets/antigravity-signature.webp" width="100%" alt="Antigravity Suite 效果展示 — 深色與淺色" />
 
 <sub><i><b>Aether Cipher（深色 &amp; 淺色）</b> · <b>Warm Paper</b> · <b>Frost Light</b> · <b>Neural Matrix</b> · <b>Liquid Prism</b> · <b>Privacy Curtain</b> · <b>Secret Guard</b> · <b>30 天熱力圖（0 CDP）</b>。</i></sub>
 
@@ -114,7 +110,7 @@ curl -fsSL https://github.com/Lasckuer/antigravity-multi-language/releases/lates
 
 ## 🖼️ 視覺導覽
 
-*算繪自真實原生 **`2560×1440`** Google Antigravity 2.0 畫面擷取。點擊任一預覽圖即可檢視完整尺寸。*
+*算繪自真實原生 **`1920×1080`** Google Antigravity 2.0 畫面擷取。點擊任一預覽圖即可檢視完整尺寸。*
 
 <table>
   <tr>
@@ -133,21 +129,21 @@ curl -fsSL https://github.com/Lasckuer/antigravity-multi-language/releases/lates
   </tr>
   <tr>
     <th width="50%">03 · 主題、動態背景與 Prism Aura</th>
-    <th width="50%">04 · 真實遙測與 30 天熱力圖（0 CDP）</th>
+    <th width="50%">04 · 頂欄上下文駕駛艙與 30 天熱力圖 (0 CDP)</th>
   </tr>
   <tr>
     <td>
       <img src="../assets/preview-ui-panel-3d.png" width="100%" alt="03 · 主題、動態背景與 Prism Aura" />
-      <p><sub>7 款主題、7 款動態背景（含 Neural Matrix 與 Aether Cipher）、6 種強調色與動態 Prism Composer Aura。</sub></p>
+      <p><sub>原生<b>設定 → 外觀</b>：7 套主題、6 種強調色、動態背景（神經矩陣、乙太密文）與 Prism 輸入框光暈。</sub></p>
     </td>
     <td>
-      <img src="../assets/preview-v2-dark-suite-3d.png" width="100%" alt="04 · 真實遙測與 30 天熱力圖（0 CDP）" />
-      <p><sub>唯讀 `transcript.jsonl` 統計分析——30 天日曆、連續天數、KV-cache token 節省量與 `tok/s` 走勢圖。</sub></p>
+      <img src="../assets/preview-v2-dark-suite-3d.png" width="100%" alt="04 · 頂欄上下文駕駛艙與 30 天熱力圖 (0 CDP)" />
+      <p><sub>4 個分頁（<b>Context X-Ray</b>、<b>Turns</b>、<b>Models</b>、<b>30 Days</b>）：<code>tok/s</code>、5 分鐘 KV 快取計時、<code>/compact</code>、最近工作階段與離線 <code>CSV/JSON</code> 匯出。</sub></p>
     </td>
   </tr>
   <tr>
-    <th width="50%">05 · 日間主題 — Warm Paper（`#f4efe4`）</th>
-    <th width="50%">06 · 日間主題 — Frost Light（`#edf2f8`）</th>
+    <th width="50%">05 · 日間主題 — Warm Paper（<code>#f4efe4</code>）</th>
+    <th width="50%">06 · 日間主題 — Frost Light（<code>#edf2f8</code>）</th>
   </tr>
   <tr>
     <td>
@@ -156,7 +152,7 @@ curl -fsSL https://github.com/Lasckuer/antigravity-multi-language/releases/lates
     </td>
     <td>
       <img src="../assets/preview-v2-frost-light.png" width="100%" alt="06 · 日間主題 — Frost Light（#edf2f8）" />
-      <p><sub>採用原生 `color-scheme: light` 與高對比排版（WCAG）的清冽霧面日光玻璃質感。</sub></p>
+      <p><sub>採用原生 <code>color-scheme: light</code> 與高對比排版（WCAG）的清冽霧面日光玻璃質感。</sub></p>
     </td>
   </tr>
   <tr>
@@ -166,7 +162,7 @@ curl -fsSL https://github.com/Lasckuer/antigravity-multi-language/releases/lates
   <tr>
     <td>
       <img src="../assets/preview-liquid-prism.png" width="100%" alt="07 · Liquid Prism — 絲綢霓虹背景" />
-      <p><sub>依據您的強調色動態著色的滑順光波，隱藏時自動進入閒置暫停（`0% CPU`）。</sub></p>
+      <p><sub>依據您的強調色動態著色的滑順光波，隱藏時自動進入閒置暫停（<code>0% CPU</code>）。</sub></p>
     </td>
     <td>
       <img src="../assets/preview-synth-grid.png" width="100%" alt="08 · Synth Grid — 程式化合成波" />
@@ -174,31 +170,31 @@ curl -fsSL https://github.com/Lasckuer/antigravity-multi-language/releases/lates
     </td>
   </tr>
   <tr>
-    <th width="50%">09 · 隱私遮幕（`Alt+Shift+H`）與指令護盾</th>
-    <th width="50%">10 · Secret Guard 與提示詞 Token 計（−82%）</th>
+    <th width="50%">09 · 隱私遮幕（<code>Alt+Shift+H</code>）與指令護盾</th>
+    <th width="50%">10 · 密鑰護盾、模型設定與 KV 快取節省</th>
   </tr>
   <tr>
     <td>
       <img src="../assets/preview-neural-matrix-3d.png" width="100%" alt="09 · 隱私遮幕（Alt+Shift+H）與指令護盾" />
-      <p><sub>零 DOM 改動的 `CSS.highlights` 模糊遮蔽路徑、IP 與電子郵件，並對破壞性 Shell/Git 指令提供本機警示。</sub></p>
+      <p><sub>原生<b>設定 → 權限</b>：<code>CSS.highlights</code> 隱私遮罩（<code>Alt+Shift+H</code>）、危險指令護盾與密鑰護盾。</sub></p>
     </td>
     <td>
-      <img src="../assets/preview-secret-guard-3d.png" width="100%" alt="10 · Secret Guard 與提示詞 Token 計（-82%）" />
-      <p><sub>在送出前攔截 API 金鑰、JWT 與資料庫密碼，支援一鍵 `[REDACTED]` 遮罩及雜訊日誌壓縮。</sub></p>
+      <img src="../assets/preview-secret-guard-3d.png" width="100%" alt="10 · 密鑰護盾、模型設定與 KV 快取節省" />
+      <p><sub>發送前攔截 API 金鑰與 JWT（<code>[REDACTED]</code>）、模型與用量設定，以及駕駛艙 <b>Models</b> 分模型快取節省統計。</sub></p>
     </td>
   </tr>
   <tr>
-    <th width="50%">11 · 字型、`AGY-STYLE` 與即時自訂 CSS</th>
-    <th width="50%">12 · 19 種語言 + 原生設定（`Alt+Shift+L`）</th>
+    <th width="50%">11 · 字體、<code>AGY-STYLE</code>、語音與通知</th>
+    <th width="50%">12 · 19 種語言、設定 → 一般與快捷鍵</th>
   </tr>
   <tr>
     <td>
-      <img src="../assets/preview-v2-view-en-3d.png" width="100%" alt="11 · 字型、AGY-STYLE 與即時自訂 CSS" />
-      <p><sub>聊天寬度、縮放比例、本機介面/程式碼字型（`Inter`、`JetBrains Mono`）、隱藏麥克風按鈕、`AGY-STYLE:...` 代碼與自訂 CSS。</sub></p>
+      <img src="../assets/preview-v2-view-en-3d.png" width="100%" alt="11 · 字體、AGY-STYLE、語音與通知" />
+      <p><sub>原生<b>外觀</b>（聊天寬度、本機字體、<code>AGY-STYLE</code>、即時 CSS）、<b>語音</b>（隱藏麥克風）與<b>通知</b>分頁。</sub></p>
     </td>
     <td>
-      <img src="../assets/preview-ui-panel-en-3d.png" width="100%" alt="12 · 19 種語言 + 原生設定（Alt+Shift+L）" />
-      <p><sub>直接在官方 設定 → 外觀 中或透過 `Alt+Shift+L` 於 19 種內建語言間即時切換。</sub></p>
+      <img src="../assets/preview-ui-panel-en-3d.png" width="100%" alt="12 · 19 種語言、設定 → 一般與快捷鍵" />
+      <p><sub><b>設定 → 一般</b>（19 種語言、開發者術語模式、迷你地圖、程式碼預覽、快捷晶片、書籤）與<b>鍵盤快捷鍵</b>中的全部 7 組快捷鍵。</sub></p>
     </td>
   </tr>
 </table>
@@ -307,7 +303,7 @@ npm run patch:restart
 antigravity-multi-language/
 ├── docs/                 # 11 份在地化 README 檔案 (en, uk, de, es, fr, pt-BR, tr, zh-CN, zh-TW, ja, ko)
 ├── locales/              # 17 個按需載入語言包 (uk, be, zh-CN/TW, pt-BR, pl, tr, fr, es, de, it, ja, ko, id, vi, th, hi)
-├── assets/               # Logo、展示動畫與 2560x1440 螢幕擷取畫面
+├── assets/               # Logo、展示動畫與 1920x1080 螢幕擷取畫面
 ├── src/                  # 25 個隔離的 Boot Fuse 模組 (core, native-settings, visual-fx, security, telemetry...)
 ├── build.cjs · lint-dict.cjs · patcher.cjs · launch.cjs · update.cjs · test.cjs
 └── install.ps1 · install.sh · launch.vbs

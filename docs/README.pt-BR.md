@@ -30,11 +30,7 @@
 
 <br />
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../assets/hero-dark.webp" />
-  <source media="(prefers-color-scheme: light)" srcset="../assets/hero-light.webp" />
-  <img src="../assets/hero-dark.webp" width="100%" alt="Demonstração do Antigravity Suite — Escuro e Claro" />
-</picture>
+<img src="../assets/antigravity-signature.webp" width="100%" alt="Demonstração do Antigravity Suite — Escuro e Claro" />
 
 <sub><i><b>Aether Cipher (Dark &amp; Light)</b> · <b>Warm Paper</b> · <b>Frost Light</b> · <b>Neural Matrix</b> · <b>Liquid Prism</b> · <b>Cortina de Privacidade (Privacy Curtain)</b> · <b>Secret Guard</b> · <b>Mapa de calor 30 dias (0 CDP)</b>.</i></sub>
 
@@ -114,7 +110,7 @@ curl -fsSL https://github.com/Lasckuer/antigravity-multi-language/releases/lates
 
 ## 🖼️ Tour visual
 
-*Capturado diretamente de telas nativas reais do Google Antigravity 2.0 em **`2560×1440`**. Clique em qualquer prévia para ver em tamanho completo.*
+*Capturado diretamente de telas nativas reais do Google Antigravity 2.0 em **`1920×1080`**. Clique em qualquer prévia para ver em tamanho completo.*
 
 <table>
   <tr>
@@ -133,30 +129,30 @@ curl -fsSL https://github.com/Lasckuer/antigravity-multi-language/releases/lates
   </tr>
   <tr>
     <th width="50%">03 · Temas, fundos e Prism Aura</th>
-    <th width="50%">04 · Telemetria real + Mapa de calor 30 dias (0 CDP)</th>
+    <th width="50%">04 · Cockpit de Contexto e Heatmap de 30 dias (0 CDP)</th>
   </tr>
   <tr>
     <td>
       <img src="../assets/preview-ui-panel-3d.png" width="100%" alt="03 · Themes, Backdrops & Prism Aura" />
-      <p><sub>7 temas, 7 papéis de parede animados (incluindo Neural Matrix e Aether Cipher), 6 destaques e aura animada Prism Composer Aura.</sub></p>
+      <p><sub><b>Configurações → Aparência</b> nativa: 7 temas, 6 destaques, fundos vivos (Neural Matrix, Aether Cipher) e Aura Prism.</sub></p>
     </td>
     <td>
-      <img src="../assets/preview-v2-dark-suite-3d.png" width="100%" alt="04 · Real Telemetry + 30-Day Heatmap (0 CDP)" />
-      <p><sub>Análise somente leitura de `transcript.jsonl` — calendário de 30 dias, sequência, economia de tokens em KV-cache e minigráfico `tok/s`.</sub></p>
+      <img src="../assets/preview-v2-dark-suite-3d.png" width="100%" alt="04 · Cockpit de Contexto e Heatmap de 30 dias (0 CDP)" />
+      <p><sub>4 abas (<b>Context X-Ray</b>, <b>Turns</b>, <b>Models</b>, <b>30 Days</b>): <code>tok/s</code>, timer KV-cache 5 min, <code>/compact</code>, sessões recentes e exportação <code>CSV/JSON</code>.</sub></p>
     </td>
   </tr>
   <tr>
-    <th width="50%">05 · Tema diurno — Warm Paper (`#f4efe4`)</th>
-    <th width="50%">06 · Tema diurno — Frost Light (`#edf2f8`)</th>
+    <th width="50%">05 · Tema diurno — Warm Paper (<code>#f4efe4</code>)</th>
+    <th width="50%">06 · Tema diurno — Frost Light (<code>#edf2f8</code>)</th>
   </tr>
   <tr>
     <td>
-      <img src="../assets/preview-v2-warm-paper-3d.png" width="100%" alt="05 · Daylight Theme — Warm Paper (`#f4efe4`)" />
+      <img src="../assets/preview-v2-warm-paper-3d.png" width="100%" alt="05 · Daylight Theme — Warm Paper (<code>#f4efe4</code>)" />
       <p><sub>Tema diurno creme aconchegante na barra lateral, caixa de entrada, painéis e fundos, preservando as cores reais de mídia.</sub></p>
     </td>
     <td>
-      <img src="../assets/preview-v2-frost-light.png" width="100%" alt="06 · Daylight Theme — Frost Light (`#edf2f8`)" />
-      <p><sub>Vidro fosco diurno nítido com `color-scheme: light` nativo e tipografia de alto contraste (WCAG).</sub></p>
+      <img src="../assets/preview-v2-frost-light.png" width="100%" alt="06 · Daylight Theme — Frost Light (<code>#edf2f8</code>)" />
+      <p><sub>Vidro fosco diurno nítido com <code>color-scheme: light</code> nativo e tipografia de alto contraste (WCAG).</sub></p>
     </td>
   </tr>
   <tr>
@@ -166,7 +162,7 @@ curl -fsSL https://github.com/Lasckuer/antigravity-multi-language/releases/lates
   <tr>
     <td>
       <img src="../assets/preview-liquid-prism.png" width="100%" alt="07 · Liquid Prism — Silk Neon Backdrop" />
-      <p><sub>Ondas de luz fluidas tingidas dinamicamente na sua cor de destaque, com pausa automática em inatividade (`0% CPU` quando oculto).</sub></p>
+      <p><sub>Ondas de luz fluidas tingidas dinamicamente na sua cor de destaque, com pausa automática em inatividade (<code>0% CPU</code> quando oculto).</sub></p>
     </td>
     <td>
       <img src="../assets/preview-synth-grid.png" width="100%" alt="08 · Synth Grid — Procedural Retrowave" />
@@ -174,31 +170,31 @@ curl -fsSL https://github.com/Lasckuer/antigravity-multi-language/releases/lates
     </td>
   </tr>
   <tr>
-    <th width="50%">09 · Cortina de Privacidade (`Alt+Shift+H`) & Escudo de Comandos</th>
-    <th width="50%">10 · Secret Guard & Medidor de tokens do prompt (−82%)</th>
+    <th width="50%">09 · Cortina de Privacidade (<code>Alt+Shift+H</code>) & Escudo de Comandos</th>
+    <th width="50%">10 · Secret Guard, Modelos e Economia de KV-Cache</th>
   </tr>
   <tr>
     <td>
-      <img src="../assets/preview-neural-matrix-3d.png" width="100%" alt="09 · Privacy Curtain (`Alt+Shift+H`) & Command Shield" />
-      <p><sub>Desfoque `CSS.highlights` sem alterar o DOM para caminhos, IPs e e-mails + avisos locais em comandos destrutivos de shell/Git.</sub></p>
+      <img src="../assets/preview-neural-matrix-3d.png" width="100%" alt="09 · Privacy Curtain (<code>Alt+Shift+H</code>) & Command Shield" />
+      <p><sub><b>Configurações → Permissões</b> nativa: desfoque <code>CSS.highlights</code> (<code>Alt+Shift+H</code>), Escudo de Comandos e Secret Guard.</sub></p>
     </td>
     <td>
-      <img src="../assets/preview-secret-guard-3d.png" width="100%" alt="10 · Secret Guard & Prompt Token Meter (−82%)" />
-      <p><sub>Detecta chaves de API, JWTs e senhas de banco antes do envio com máscara `[REDACTED]` em 1 clique + compactação de logs extensos.</sub></p>
+      <img src="../assets/preview-secret-guard-3d.png" width="100%" alt="10 · Secret Guard, Modelos e Economia de KV-Cache" />
+      <p><sub>Intercepta chaves API e JWT (<code>[REDACTED]</code>), ajustes de modelos e aba <b>Models</b> com economia de KV-cache.</sub></p>
     </td>
   </tr>
   <tr>
-    <th width="50%">11 · Fontes, `AGY-STYLE` & CSS personalizado ao vivo</th>
-    <th width="50%">12 · 19 idiomas + Configurações nativas (`Alt+Shift+L`)</th>
+    <th width="50%">11 · Fontes, <code>AGY-STYLE</code>, Voz e Notificações</th>
+    <th width="50%">12 · 19 Idiomas, Configurações → Geral e Atalhos</th>
   </tr>
   <tr>
     <td>
-      <img src="../assets/preview-v2-view-en-3d.png" width="100%" alt="11 · Fonts, `AGY-STYLE` & Live Custom CSS" />
-      <p><sub>Largura do chat, escala, fontes locais de UI/código (`Inter`, `JetBrains Mono`), ocultar microfone, códigos `AGY-STYLE:...` e CSS personalizado.</sub></p>
+      <img src="../assets/preview-v2-view-en-3d.png" width="100%" alt="11 · Fontes, AGY-STYLE, Voz e Notificações" />
+      <p><sub>Abas nativas <b>Aparência</b> (fontes locais, <code>AGY-STYLE</code>, Live CSS), <b>Voz</b> (ocultar microfone) e <b>Notificações</b>.</sub></p>
     </td>
     <td>
-      <img src="../assets/preview-ui-panel-en-3d.png" width="100%" alt="12 · 19 Languages + Native Settings (`Alt+Shift+L`)" />
-      <p><sub>Alternância instantânea entre 19 idiomas integrados direto em Settings → Appearance ou via `Alt+Shift+L`.</sub></p>
+      <img src="../assets/preview-ui-panel-en-3d.png" width="100%" alt="12 · 19 Idiomas, Configurações → Geral e Atalhos" />
+      <p><sub><b>Geral</b> (19 idiomas, modo Dev, Minimapa, Prévia, Chips, Favoritos) + todos os 7 atalhos em <b>Atalhos de teclado</b>.</sub></p>
     </td>
   </tr>
 </table>
@@ -307,7 +303,7 @@ npm run patch:restart
 antigravity-multi-language/
 ├── docs/                 # 11 arquivos README localizados (en, uk, de, es, fr, pt-BR, tr, zh-CN, zh-TW, ja, ko)
 ├── locales/              # 17 pacotes de idioma sob demanda (uk, be, zh-CN/TW, pt-BR, pl, tr, fr, es, de, it, ja, ko, id, vi, th, hi)
-├── assets/               # Logotipo, animação de vitrine e capturas de tela 2560x1440
+├── assets/               # Logotipo, animação de vitrine e capturas de tela 1920x1080
 ├── src/                  # 25 módulos isolados Boot Fuse (core, native-settings, visual-fx, security, telemetry...)
 ├── build.cjs · lint-dict.cjs · patcher.cjs · launch.cjs · update.cjs · test.cjs
 └── install.ps1 · install.sh · launch.vbs

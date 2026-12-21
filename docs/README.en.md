@@ -30,13 +30,9 @@
 
 <br />
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../assets/hero-dark.webp" />
-  <source media="(prefers-color-scheme: light)" srcset="../assets/hero-light.webp" />
-  <img src="../assets/hero-dark.webp" width="100%" alt="Antigravity Suite Showcase — Dark & Light" />
-</picture>
+<img src="../assets/antigravity-signature.webp" width="100%" alt="Antigravity Suite Showcase — Dark & Light" />
 
-<sub><i><b>Aether Cipher (Dark &amp; Light)</b> · <b>Warm Paper</b> · <b>Frost Light</b> · <b>Neural Matrix</b> · <b>Liquid Prism</b> · <b>Privacy Curtain</b> · <b>Secret Guard</b> · <b>30-Day Heatmap (0 CDP)</b>.</i></sub>
+<sub><i><b>19 Languages &amp; Native Settings</b> · <b>Topbar Context Cockpit (0 CDP · X-Ray · 30-Day Heatmap)</b> · <b>Aether Cipher</b> · <b>Warm Paper</b> · <b>Frost Light</b> · <b>Liquid Prism</b> · <b>Privacy Curtain</b> · <b>Secret Guard</b>.</i></sub>
 
 </div>
 
@@ -73,7 +69,7 @@ Switch the entire Antigravity UI live with zero restart from official **Settings
 - **⚙️ Official Multi-Tab Settings Integration:** pixel-matched native `.agy-card` sections distributed cleanly across **General**, **Appearance**, **Voice**, **Keyboard shortcuts**, **Notifications**, **Models & Usage**, and **Permissions** — zero foreign sidebar tabs or floating corner buttons.
 - **🌍 19 Languages On-Demand:** instant zero-restart switching across 18 localized packs + English, Developer Terminology mode (keeps Git/IDE terms in English), Reverse Localized Search (`→ EN`), and live inline translation editing (`Alt+Shift+Click`).
 - **🗺️ Interactive Turn Minimap:** slim right-edge vertical rail mapping prompts, code-heavy replies, errors (`⚠`), and bookmarks (`★`) with 1-click smooth jump.
-- **📊 30-Day Activity Heatmap & `tok/s` (`0 CDP`):** read-only local `transcript.jsonl` analytics — GitHub-style calendar, active streak, and total KV-cache tokens saved.
+- **📊 Topbar Context & Token Cockpit + 30-Day Heatmap (`0 CDP`):** 4 tabs (**Context X-Ray**, **Turns**, **Models**, **30 Days**) — 1:1 sync with Antigravity’s context window, 5-min KV-cache timer, `tok/s`, `/compact` action, recent sessions & offline `CSV/JSON` export.
 - **👁️ Inline Live Code Preview:** renders **SVG / HTML** inside a locked `<iframe sandbox="">` with `default-src 'none'` CSP, collapsible **JSON** trees, and sortable **CSV** tables.
 - **⚡ Quick Chips + Prompt Snippets & Scratchpad (`Alt+Shift+Q`):** 1-click prompt actions above the composer and an auto-saved local scratchpad.
 - **☀️ Daylight Themes (`Warm Paper`, `Frost Light`) + Time-of-Day:** native `color-scheme: light` palettes with automatic morning/day/evening/night transitions.
@@ -114,49 +110,49 @@ curl -fsSL https://github.com/Lasckuer/antigravity-multi-language/releases/lates
 
 ## 🖼️ Visual Tour
 
-*Rendered from real native **`2560×1440`** Google Antigravity 2.0 captures. Click any preview to view full size.*
+*Rendered from real native **`1920×1080`** Google Antigravity 2.0 captures. Click any preview to view full size.*
 
 <table>
   <tr>
-    <th width="50%">01 · Aether Cipher (Dark)</th>
-    <th width="50%">02 · Aether Cipher (Light)</th>
+    <th width="50%">01 · Aether Cipher · Dark</th>
+    <th width="50%">02 · Aether Cipher · Light</th>
   </tr>
   <tr>
     <td>
-      <img src="../assets/preview-aether-dark.png" width="100%" alt="01 · Aether Cipher (Dark)" />
-      <p><sub>Live procedural Canvas2D cipher texture with clean center zone, cerulean horizon glow, and 3D micro-dot mesh.</sub></p>
+      <img src="../assets/preview-aether-dark.png" width="100%" alt="01 · Aether Cipher · Dark" />
+      <p><sub>Live procedural Canvas2D cipher backdrop, animated Prism Composer Aura, and compact topbar Context Cockpit (<code>0%</code> network).</sub></p>
     </td>
     <td>
-      <img src="../assets/preview-aether-light.png" width="100%" alt="02 · Aether Cipher (Light)" />
-      <p><sub>Native daylight rendering with zero inversion artifacts — airy canvas, faint margin glyphs, and soft sky-lavender bloom.</sub></p>
-    </td>
-  </tr>
-  <tr>
-    <th width="50%">03 · Themes, Backdrops & Prism Aura</th>
-    <th width="50%">04 · Real Telemetry + 30-Day Heatmap (0 CDP)</th>
-  </tr>
-  <tr>
-    <td>
-      <img src="../assets/preview-ui-panel-3d.png" width="100%" alt="03 · Themes, Backdrops & Prism Aura" />
-      <p><sub>7 themes, 7 live backdrops (including Neural Matrix & Aether Cipher), 6 accents, and animated Prism Composer Aura.</sub></p>
-    </td>
-    <td>
-      <img src="../assets/preview-v2-dark-suite-3d.png" width="100%" alt="04 · Real Telemetry + 30-Day Heatmap (0 CDP)" />
-      <p><sub>Read-only `transcript.jsonl` analytics — 30-day calendar, streak, KV-cache token savings, and `tok/s` sparkline.</sub></p>
+      <img src="../assets/preview-aether-light.png" width="100%" alt="02 · Aether Cipher · Light" />
+      <p><sub>Native daylight rendering with zero inversion artifacts — airy canvas and light-adapted topbar context & KV-cache pill.</sub></p>
     </td>
   </tr>
   <tr>
-    <th width="50%">05 · Daylight Theme — Warm Paper (`#f4efe4`)</th>
-    <th width="50%">06 · Daylight Theme — Frost Light (`#edf2f8`)</th>
+    <th width="50%">03 · Themes, Live Backdrops & Prism Aura</th>
+    <th width="50%">04 · Topbar Context Cockpit & 30-Day Heatmap (0 CDP)</th>
   </tr>
   <tr>
     <td>
-      <img src="../assets/preview-v2-warm-paper-3d.png" width="100%" alt="05 · Daylight Theme — Warm Paper (`#f4efe4`)" />
-      <p><sub>Warm cream daylight theme across sidebar, composer, panels, and backdrops while preserving true media colors.</sub></p>
+      <img src="../assets/preview-ui-panel-3d.png" width="100%" alt="03 · Themes, Live Backdrops & Prism Aura" />
+      <p><sub>Native <b>Settings → Appearance</b>: 7 theme palettes, 6 accents, live backdrops (Neural Matrix, Aether Cipher), Time-of-Day & visual FX.</sub></p>
     </td>
     <td>
-      <img src="../assets/preview-v2-frost-light.png" width="100%" alt="06 · Daylight Theme — Frost Light (`#edf2f8`)" />
-      <p><sub>Crisp frosted daylight glass with native `color-scheme: light` and high-contrast typography (WCAG).</sub></p>
+      <img src="../assets/preview-v2-dark-suite-3d.png" width="100%" alt="04 · Topbar Context Cockpit & 30-Day Heatmap (0 CDP)" />
+      <p><sub>4 tabs (<b>Context X-Ray</b>, <b>Turns</b>, <b>Models</b>, <b>30 Days</b>): <code>tok/s</code>, 5m KV-cache timer, <code>/compact</code>, activity calendar, recent sessions & <code>CSV/JSON</code> export.</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <th width="50%">05 · Daylight Theme — Warm Paper (<code>#f4efe4</code>)</th>
+    <th width="50%">06 · Daylight Theme — Frost Light (<code>#edf2f8</code>)</th>
+  </tr>
+  <tr>
+    <td>
+      <img src="../assets/preview-v2-warm-paper-3d.png" width="100%" alt="05 · Daylight Theme — Warm Paper (#f4efe4)" />
+      <p><sub>Warm cream daylight theme across the entire IDE and native Settings while preserving true media colors.</sub></p>
+    </td>
+    <td>
+      <img src="../assets/preview-v2-frost-light.png" width="100%" alt="06 · Daylight Theme — Frost Light (#edf2f8)" />
+      <p><sub>Crisp frosted daylight glass with native <code>color-scheme: light</code> and high-contrast typography.</sub></p>
     </td>
   </tr>
   <tr>
@@ -166,39 +162,39 @@ curl -fsSL https://github.com/Lasckuer/antigravity-multi-language/releases/lates
   <tr>
     <td>
       <img src="../assets/preview-liquid-prism.png" width="100%" alt="07 · Liquid Prism — Silk Neon Backdrop" />
-      <p><sub>Smooth light waves dynamically tinted to your accent color with automatic idle pause (`0% CPU` when hidden).</sub></p>
+      <p><sub>Smooth 60 FPS light waves tinted to your accent color with automatic idle pause (<code>0% CPU</code> when minimized).</sub></p>
     </td>
     <td>
       <img src="../assets/preview-synth-grid.png" width="100%" alt="08 · Synth Grid — Procedural Retrowave" />
-      <p><sub>Procedural neon horizon and starfield rendered locally with zero external assets or network requests.</sub></p>
+      <p><sub>Procedural neon horizon and starfield rendered locally with zero external files or network requests.</sub></p>
     </td>
   </tr>
   <tr>
-    <th width="50%">09 · Privacy Curtain (`Alt+Shift+H`) & Command Shield</th>
-    <th width="50%">10 · Secret Guard & Prompt Token Meter (−82%)</th>
+    <th width="50%">09 · Privacy Curtain (<code>Alt+Shift+H</code>) & Command Shield</th>
+    <th width="50%">10 · Secret Guard, Models & KV-Cache Savings</th>
   </tr>
   <tr>
     <td>
-      <img src="../assets/preview-neural-matrix-3d.png" width="100%" alt="09 · Privacy Curtain (`Alt+Shift+H`) & Command Shield" />
-      <p><sub>Zero-DOM `CSS.highlights` blur for paths, IPs & emails + local warnings on destructive shell/Git commands.</sub></p>
+      <img src="../assets/preview-neural-matrix-3d.png" width="100%" alt="09 · Privacy Curtain (Alt+Shift+H) & Command Shield" />
+      <p><sub>Native <b>Settings → Permissions</b>: zero-DOM <code>CSS.highlights</code> secret blur, AI Command Shield, and Secret Guard.</sub></p>
     </td>
     <td>
-      <img src="../assets/preview-secret-guard-3d.png" width="100%" alt="10 · Secret Guard & Prompt Token Meter (−82%)" />
-      <p><sub>Catches API keys, JWTs & DB passwords before sending with 1-click `[REDACTED]` masking + noisy log compression.</sub></p>
+      <img src="../assets/preview-secret-guard-3d.png" width="100%" alt="10 · Secret Guard, Models & KV-Cache Savings" />
+      <p><sub>API key & JWT interception (<code>[REDACTED]</code>), Models & Usage settings, and the Cockpit <b>Models</b> tab tracking KV-cache savings.</sub></p>
     </td>
   </tr>
   <tr>
-    <th width="50%">11 · Fonts, `AGY-STYLE` & Live Custom CSS</th>
-    <th width="50%">12 · 19 Languages + Native Settings (`Alt+Shift+L`)</th>
+    <th width="50%">11 · Fonts, <code>AGY-STYLE</code>, Voice & Notifications</th>
+    <th width="50%">12 · 19 Languages, Settings → General & Shortcuts</th>
   </tr>
   <tr>
     <td>
-      <img src="../assets/preview-v2-view-en-3d.png" width="100%" alt="11 · Fonts, `AGY-STYLE` & Live Custom CSS" />
-      <p><sub>Chat width, scale, local UI/code fonts (`Inter`, `JetBrains Mono`), hide mic button, `AGY-STYLE:...` codes & custom CSS.</sub></p>
+      <img src="../assets/preview-v2-view-en-3d.png" width="100%" alt="11 · Fonts, AGY-STYLE, Voice & Notifications" />
+      <p><sub>Native <b>Appearance</b> (chat width, local fonts, <code>AGY-STYLE</code>, Live CSS), <b>Voice</b> (hide mic button), and <b>Notifications</b> (running beam & <code>(N)</code> badge).</sub></p>
     </td>
     <td>
-      <img src="../assets/preview-ui-panel-en-3d.png" width="100%" alt="12 · 19 Languages + Native Settings (`Alt+Shift+L`)" />
-      <p><sub>Instant switching across 19 built-in languages right inside official Settings → Appearance or via `Alt+Shift+L`.</sub></p>
+      <img src="../assets/preview-ui-panel-en-3d.png" width="100%" alt="12 · 19 Languages, Settings → General & Shortcuts" />
+      <p><sub><b>Settings → General</b> (19 languages, Dev-mode, Minimap, Live Preview, Chips, Bookmarks) + all 7 suite shortcuts in <b>Keyboard Shortcuts</b>.</sub></p>
     </td>
   </tr>
 </table>
@@ -307,7 +303,7 @@ npm run patch:restart
 antigravity-multi-language/
 ├── docs/                 # 11 localized README files (en, uk, de, es, fr, pt-BR, tr, zh-CN, zh-TW, ja, ko)
 ├── locales/              # 17 on-demand locale packs (uk, be, zh-CN/TW, pt-BR, pl, tr, fr, es, de, it, ja, ko, id, vi, th, hi)
-├── assets/               # Logo, showcase animation, and 2560x1440 screenshots
+├── assets/               # Logo, showcase animation, and 1920x1080 screenshots
 ├── src/                  # 25 isolated Boot Fuse modules (core, native-settings, visual-fx, security, telemetry...)
 ├── build.cjs · lint-dict.cjs · patcher.cjs · launch.cjs · update.cjs · test.cjs
 └── install.ps1 · install.sh · launch.vbs

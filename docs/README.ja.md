@@ -30,11 +30,7 @@
 
 <br />
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../assets/hero-dark.webp" />
-  <source media="(prefers-color-scheme: light)" srcset="../assets/hero-light.webp" />
-  <img src="../assets/hero-dark.webp" width="100%" alt="Antigravity Suite ショーケース — ダーク＆ライト" />
-</picture>
+<img src="../assets/antigravity-signature.webp" width="100%" alt="Antigravity Suite ショーケース — ダーク＆ライト" />
 
 <sub><i><b>Aether Cipher（ダーク &amp; ライト）</b> · <b>Warm Paper</b> · <b>Frost Light</b> · <b>Neural Matrix</b> · <b>Liquid Prism</b> · <b>Privacy Curtain</b> · <b>Secret Guard</b> · <b>30 日間ヒートマップ（0 CDP）</b>。</i></sub>
 
@@ -114,7 +110,7 @@ curl -fsSL https://github.com/Lasckuer/antigravity-multi-language/releases/lates
 
 ## 🖼️ ビジュアルツアー
 
-*実機のネイティブ **`2560×1440`** Google Antigravity 2.0 キャプチャから生成しています。各プレビューをクリックするとフルサイズで表示されます。*
+*実機のネイティブ **`1920×1080`** Google Antigravity 2.0 キャプチャから生成しています。各プレビューをクリックするとフルサイズで表示されます。*
 
 <table>
   <tr>
@@ -133,21 +129,21 @@ curl -fsSL https://github.com/Lasckuer/antigravity-multi-language/releases/lates
   </tr>
   <tr>
     <th width="50%">03 · テーマ、背景＆Prism Aura</th>
-    <th width="50%">04 · 実測テレメトリ + 30 日間ヒートマップ（0 CDP）</th>
+    <th width="50%">04 · トップバー Context Cockpit & 30日ヒートマップ (0 CDP)</th>
   </tr>
   <tr>
     <td>
       <img src="../assets/preview-ui-panel-3d.png" width="100%" alt="03 · テーマ、背景＆Prism Aura" />
-      <p><sub>7 種類のテーマ、7 種類のライブ背景（Neural Matrix と Aether Cipher を含む）、6 つのアクセントカラー、アニメーション付き Prism Composer Aura。</sub></p>
+      <p><sub>ネイティブ<b>設定 → 外観</b>：7 テーマ、6 アクセント、ライブ背景（Neural Matrix・Aether Cipher）、Prism オーラ。</sub></p>
     </td>
     <td>
-      <img src="../assets/preview-v2-dark-suite-3d.png" width="100%" alt="04 · 実測テレメトリ + 30 日間ヒートマップ（0 CDP）" />
-      <p><sub>読み取り専用 `transcript.jsonl` 解析 — 30 日間カレンダー、連続日数、KV-cache トークン節約量、`tok/s` スパークライン。</sub></p>
+      <img src="../assets/preview-v2-dark-suite-3d.png" width="100%" alt="04 · トップバー Context Cockpit & 30日ヒートマップ (0 CDP)" />
+      <p><sub>4タブ（<b>Context X-Ray</b>・<b>Turns</b>・<b>Models</b>・<b>30 Days</b>）：<code>tok/s</code>、5分KVキャッシュタイマー、<code>/compact</code>、最近のセッション、<code>CSV/JSON</code> 出力。</sub></p>
     </td>
   </tr>
   <tr>
-    <th width="50%">05 · デイライトテーマ — Warm Paper（`#f4efe4`）</th>
-    <th width="50%">06 · デイライトテーマ — Frost Light（`#edf2f8`）</th>
+    <th width="50%">05 · デイライトテーマ — Warm Paper（<code>#f4efe4</code>）</th>
+    <th width="50%">06 · デイライトテーマ — Frost Light（<code>#edf2f8</code>）</th>
   </tr>
   <tr>
     <td>
@@ -156,7 +152,7 @@ curl -fsSL https://github.com/Lasckuer/antigravity-multi-language/releases/lates
     </td>
     <td>
       <img src="../assets/preview-v2-frost-light.png" width="100%" alt="06 · デイライトテーマ — Frost Light（#edf2f8）" />
-      <p><sub>ネイティブ `color-scheme: light` と高コントラストなタイポグラフィ（WCAG）を備えた爽やかなフロストグラス調デイライトテーマ。</sub></p>
+      <p><sub>ネイティブ <code>color-scheme: light</code> と高コントラストなタイポグラフィ（WCAG）を備えた爽やかなフロストグラス調デイライトテーマ。</sub></p>
     </td>
   </tr>
   <tr>
@@ -166,7 +162,7 @@ curl -fsSL https://github.com/Lasckuer/antigravity-multi-language/releases/lates
   <tr>
     <td>
       <img src="../assets/preview-liquid-prism.png" width="100%" alt="07 · Liquid Prism — シルクネオン背景" />
-      <p><sub>アクセントカラーに合わせて動的に色づく滑らかな光の波。非表示時は自動でアイドル一時停止（`0% CPU`）。</sub></p>
+      <p><sub>アクセントカラーに合わせて動的に色づく滑らかな光の波。非表示時は自動でアイドル一時停止（<code>0% CPU</code>）。</sub></p>
     </td>
     <td>
       <img src="../assets/preview-synth-grid.png" width="100%" alt="08 · Synth Grid — プロシージャル・レトロウェーブ" />
@@ -174,31 +170,31 @@ curl -fsSL https://github.com/Lasckuer/antigravity-multi-language/releases/lates
     </td>
   </tr>
   <tr>
-    <th width="50%">09 · プライバシーカーテン（`Alt+Shift+H`）＆コマンドシールド</th>
-    <th width="50%">10 · Secret Guard＆プロンプトトークンメーター（−82%）</th>
+    <th width="50%">09 · プライバシーカーテン（<code>Alt+Shift+H</code>）＆コマンドシールド</th>
+    <th width="50%">10 · Secret Guard・モデル設定・KVキャッシュ節約</th>
   </tr>
   <tr>
     <td>
       <img src="../assets/preview-neural-matrix-3d.png" width="100%" alt="09 · プライバシーカーテン（Alt+Shift+H）＆コマンドシールド" />
-      <p><sub>パス、IP、メールアドレスを DOM 改変なしでぼかす `CSS.highlights` ブラー＋破壊的なシェル／Git コマンドへのローカル警告。</sub></p>
+      <p><sub>ネイティブ<b>設定 → 権限</b>：<code>CSS.highlights</code> プライバシーぼかし（<code>Alt+Shift+H</code>）、危険コマンドシールド、Secret Guard。</sub></p>
     </td>
     <td>
-      <img src="../assets/preview-secret-guard-3d.png" width="100%" alt="10 · Secret Guard＆プロンプトトークンメーター（-82%）" />
-      <p><sub>送信前に API キー、JWT、DB パスワードを検知してワンクリックで `[REDACTED]` マスク＋冗長なログの圧縮を実行。</sub></p>
+      <img src="../assets/preview-secret-guard-3d.png" width="100%" alt="10 · Secret Guard・モデル設定・KVキャッシュ節約" />
+      <p><sub>APIキーやJWTの送信前検知（<code>[REDACTED]</code>）、モデル設定、コックピット <b>Models</b> タブのKVキャッシュ節約表示。</sub></p>
     </td>
   </tr>
   <tr>
-    <th width="50%">11 · フォント、`AGY-STYLE`＆ライブカスタム CSS</th>
-    <th width="50%">12 · 19 言語 + ネイティブ設定（`Alt+Shift+L`）</th>
+    <th width="50%">11 · フォント・<code>AGY-STYLE</code>・音声・通知</th>
+    <th width="50%">12 · 19言語・設定 → 一般・ショートカット</th>
   </tr>
   <tr>
     <td>
-      <img src="../assets/preview-v2-view-en-3d.png" width="100%" alt="11 · フォント、AGY-STYLE＆ライブカスタム CSS" />
-      <p><sub>チャット幅、拡大率、ローカル UI/コードフォント（`Inter`、`JetBrains Mono`）、マイクボタン非表示、`AGY-STYLE:...` コード、カスタム CSS。</sub></p>
+      <img src="../assets/preview-v2-view-en-3d.png" width="100%" alt="11 · フォント・AGY-STYLE・音声・通知" />
+      <p><sub>ネイティブ<b>外観</b>（チャット幅・ローカルフォント・<code>AGY-STYLE</code>・Live CSS）、<b>音声</b>（マイク非表示）、<b>通知</b>タブ。</sub></p>
     </td>
     <td>
-      <img src="../assets/preview-ui-panel-en-3d.png" width="100%" alt="12 · 19 言語 + ネイティブ設定（Alt+Shift+L）" />
-      <p><sub>公式の 設定 → 外観 内、または `Alt+Shift+L` で 19 の内蔵言語を瞬時に切り替え。</sub></p>
+      <img src="../assets/preview-ui-panel-en-3d.png" width="100%" alt="12 · 19言語・設定 → 一般・ショートカット" />
+      <p><sub><b>設定 → 一般</b>（19言語・Devモード・ミニマップ・ライブプレビュー・チップ・ブックマーク）と<b>キーボードショートカット</b>の全7種。</sub></p>
     </td>
   </tr>
 </table>
@@ -307,7 +303,7 @@ npm run patch:restart
 antigravity-multi-language/
 ├── docs/                 # 11 言語のローカライズ済み README (en, uk, de, es, fr, pt-BR, tr, zh-CN, zh-TW, ja, ko)
 ├── locales/              # 17 のオンデマンド言語パック (uk, be, zh-CN/TW, pt-BR, pl, tr, fr, es, de, it, ja, ko, id, vi, th, hi)
-├── assets/               # ロゴ、ショーケースアニメーション、2560x1440 スクリーンショット
+├── assets/               # ロゴ、ショーケースアニメーション、1920x1080 スクリーンショット
 ├── src/                  # 25 の分離された Boot Fuse モジュール (core, native-settings, visual-fx, security, telemetry...)
 ├── build.cjs · lint-dict.cjs · patcher.cjs · launch.cjs · update.cjs · test.cjs
 └── install.ps1 · install.sh · launch.vbs

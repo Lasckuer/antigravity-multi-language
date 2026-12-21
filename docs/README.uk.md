@@ -30,11 +30,7 @@
 
 <br />
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../assets/hero-dark.webp" />
-  <source media="(prefers-color-scheme: light)" srcset="../assets/hero-light.webp" />
-  <img src="../assets/hero-dark.webp" width="100%" alt="Демонстрація Antigravity Suite — Dark & Light" />
-</picture>
+<img src="../assets/antigravity-signature.webp" width="100%" alt="Демонстрація Antigravity Suite — Dark & Light" />
 
 <sub><i><b>Aether Cipher (Dark &amp; Light)</b> · <b>Warm Paper</b> · <b>Frost Light</b> · <b>Neural Matrix</b> · <b>Liquid Prism</b> · <b>Шторка приватності (Privacy Curtain)</b> · <b>Secret Guard</b> · <b>30-денний Heatmap (0 CDP)</b>.</i></sub>
 
@@ -114,7 +110,7 @@ curl -fsSL https://github.com/Lasckuer/antigravity-multi-language/releases/lates
 
 ## 🖼️ Візуальний огляд
 
-*Знято з реальних нативних знімків Google Antigravity 2.0 у роздільній здатності **`2560×1440`**. Натисніть на будь-яке прев’ю, щоб відкрити у повному розмірі.*
+*Знято з реальних нативних знімків Google Antigravity 2.0 у роздільній здатності **`1920×1080`**. Натисніть на будь-яке прев’ю, щоб відкрити у повному розмірі.*
 
 <table>
   <tr>
@@ -133,30 +129,30 @@ curl -fsSL https://github.com/Lasckuer/antigravity-multi-language/releases/lates
   </tr>
   <tr>
     <th width="50%">03 · Теми, фони та Prism Aura</th>
-    <th width="50%">04 · Реальна телеметрія + 30-денний Heatmap (0 CDP)</th>
+    <th width="50%">04 · Топбар-кокпіт контексту і 30-дн. Heatmap (0 CDP)</th>
   </tr>
   <tr>
     <td>
       <img src="../assets/preview-ui-panel-3d.png" width="100%" alt="03 · Themes, Backdrops & Prism Aura" />
-      <p><sub>7 тем, 7 живих фонів (зокрема Neural Matrix та Aether Cipher), 6 акцентів і анімована аура поля введення Prism Composer Aura.</sub></p>
+      <p><sub>Нативні <b>Налаштування → Зовнішній вигляд</b>: 7 палітр тем, 6 акцентів, живі фони (Нейро-матриця, Ефір-горизонт) і Prism-аура.</sub></p>
     </td>
     <td>
-      <img src="../assets/preview-v2-dark-suite-3d.png" width="100%" alt="04 · Real Telemetry + 30-Day Heatmap (0 CDP)" />
-      <p><sub>Аналітика `transcript.jsonl` лише для читання — 30-денний календар, серія днів, економія токенів KV-кешу та графік `tok/s`.</sub></p>
+      <img src="../assets/preview-v2-dark-suite-3d.png" width="100%" alt="04 · Топбар-кокпіт контексту і 30-дн. Heatmap (0 CDP)" />
+      <p><sub>4 вкладки (<b>Контекст X-Ray</b>, <b>Кроки</b>, <b>Моделі</b>, <b>30 днів</b>): <code>tok/s</code>, 5-хв. KV-кеш, <code>/compact</code>, календар, останні сесії та експорт <code>CSV/JSON</code>.</sub></p>
     </td>
   </tr>
   <tr>
-    <th width="50%">05 · Денна тема — Warm Paper (`#f4efe4`)</th>
-    <th width="50%">06 · Денна тема — Frost Light (`#edf2f8`)</th>
+    <th width="50%">05 · Денна тема — Warm Paper (<code>#f4efe4</code>)</th>
+    <th width="50%">06 · Денна тема — Frost Light (<code>#edf2f8</code>)</th>
   </tr>
   <tr>
     <td>
-      <img src="../assets/preview-v2-warm-paper-3d.png" width="100%" alt="05 · Daylight Theme — Warm Paper (`#f4efe4`)" />
+      <img src="../assets/preview-v2-warm-paper-3d.png" width="100%" alt="05 · Daylight Theme — Warm Paper (<code>#f4efe4</code>)" />
       <p><sub>Тепла кремова денна тема для бічної панелі, поля введення, панелей і фонів із збереженням природних кольорів медіа.</sub></p>
     </td>
     <td>
-      <img src="../assets/preview-v2-frost-light.png" width="100%" alt="06 · Daylight Theme — Frost Light (`#edf2f8`)" />
-      <p><sub>Чітке морозне денне скло з нативним `color-scheme: light` і висококонтрастною типографікою (WCAG).</sub></p>
+      <img src="../assets/preview-v2-frost-light.png" width="100%" alt="06 · Daylight Theme — Frost Light (<code>#edf2f8</code>)" />
+      <p><sub>Чітке морозне денне скло з нативним <code>color-scheme: light</code> і висококонтрастною типографікою (WCAG).</sub></p>
     </td>
   </tr>
   <tr>
@@ -166,7 +162,7 @@ curl -fsSL https://github.com/Lasckuer/antigravity-multi-language/releases/lates
   <tr>
     <td>
       <img src="../assets/preview-liquid-prism.png" width="100%" alt="07 · Liquid Prism — Silk Neon Backdrop" />
-      <p><sub>Плавні світлові хвилі, динамічно тоновані під ваш акцентний колір, з автопаузою у простої (`0% CPU`, коли згорнуто).</sub></p>
+      <p><sub>Плавні світлові хвилі, динамічно тоновані під ваш акцентний колір, з автопаузою у простої (<code>0% CPU</code>, коли згорнуто).</sub></p>
     </td>
     <td>
       <img src="../assets/preview-synth-grid.png" width="100%" alt="08 · Synth Grid — Procedural Retrowave" />
@@ -174,31 +170,31 @@ curl -fsSL https://github.com/Lasckuer/antigravity-multi-language/releases/lates
     </td>
   </tr>
   <tr>
-    <th width="50%">09 · Шторка приватності (`Alt+Shift+H`) і Щит команд</th>
-    <th width="50%">10 · Secret Guard і Лічильник токенів промпту (−82%)</th>
+    <th width="50%">09 · Шторка приватності (<code>Alt+Shift+H</code>) і Щит команд</th>
+    <th width="50%">10 · Секрет-щит, Моделі та економія KV-кешу</th>
   </tr>
   <tr>
     <td>
-      <img src="../assets/preview-neural-matrix-3d.png" width="100%" alt="09 · Privacy Curtain (`Alt+Shift+H`) & Command Shield" />
-      <p><sub>Розмиття шляхів, IP та email через `CSS.highlights` без змін DOM + локальні попередження для небезпечних shell/Git-команд.</sub></p>
+      <img src="../assets/preview-neural-matrix-3d.png" width="100%" alt="09 · Privacy Curtain (<code>Alt+Shift+H</code>) & Command Shield" />
+      <p><sub>Нативні <b>Налаштування → Дозволи</b>: розмиття секретів (<code>Alt+Shift+H</code>, <code>CSS.highlights</code>), Щит команд і Секрет-щит.</sub></p>
     </td>
     <td>
-      <img src="../assets/preview-secret-guard-3d.png" width="100%" alt="10 · Secret Guard & Prompt Token Meter (−82%)" />
-      <p><sub>Перехоплює API-ключі, JWT та паролі БД до відправки з маскуванням `[REDACTED]` в 1 клік + стиснення шумних логів.</sub></p>
+      <img src="../assets/preview-secret-guard-3d.png" width="100%" alt="10 · Секрет-щит, Моделі та економія KV-кешу" />
+      <p><sub>Перехоплення API-ключів і JWT (<code>[REDACTED]</code>), налаштування моделей і вкладка «Моделі» з економією KV-кешу.</sub></p>
     </td>
   </tr>
   <tr>
-    <th width="50%">11 · Шрифти, `AGY-STYLE` і Live Custom CSS</th>
-    <th width="50%">12 · 19 мов + Нативні налаштування (`Alt+Shift+L`)</th>
+    <th width="50%">11 · Шрифти, <code>AGY-STYLE</code>, Голос і Сповіщення</th>
+    <th width="50%">12 · 19 мов, Налаштування → Загальні та Гарячі клавіші</th>
   </tr>
   <tr>
     <td>
-      <img src="../assets/preview-v2-view-en-3d.png" width="100%" alt="11 · Fonts, `AGY-STYLE` & Live Custom CSS" />
-      <p><sub>Ширина чату, масштаб, локальні шрифти UI/коду (`Inter`, `JetBrains Mono`), приховування мікрофона, коди `AGY-STYLE:...` і власний CSS.</sub></p>
+      <img src="../assets/preview-v2-view-en-3d.png" width="100%" alt="11 · Шрифти, AGY-STYLE, Голос і Сповіщення" />
+      <p><sub>Нативні вкладки <b>Зовнішній вигляд</b> (шрифти, <code>AGY-STYLE</code>, Live CSS), <b>Голос</b> (приховування мікрофона) та <b>Сповіщення</b>.</sub></p>
     </td>
     <td>
-      <img src="../assets/preview-ui-panel-en-3d.png" width="100%" alt="12 · 19 Languages + Native Settings (`Alt+Shift+L`)" />
-      <p><sub>Миттєве перемикання між 19 вбудованими мовами прямо в офіційних Settings → Appearance або за допомогою `Alt+Shift+L`.</sub></p>
+      <img src="../assets/preview-ui-panel-en-3d.png" width="100%" alt="12 · 19 мов, Налаштування → Загальні та Гарячі клавіші" />
+      <p><sub>Вкладка <b>Загальні</b> (19 мов, Dev-режим, Мінімапа, Прев’ю коду, Чіпи, Закладки) та всі 7 сполучень у <b>Гарячих клавішах</b>.</sub></p>
     </td>
   </tr>
 </table>
@@ -307,7 +303,7 @@ npm run patch:restart
 antigravity-multi-language/
 ├── docs/                 # 11 локалізованих файлів README (en, uk, de, es, fr, pt-BR, tr, zh-CN, zh-TW, ja, ko)
 ├── locales/              # 17 мовних пакетів на вимогу (uk, be, zh-CN/TW, pt-BR, pl, tr, fr, es, de, it, ja, ko, id, vi, th, hi)
-├── assets/               # Логотип, анімація демонстрації та скріншоти 2560x1440
+├── assets/               # Логотип, анімація демонстрації та скріншоти 1920x1080
 ├── src/                  # 25 ізольованих модулів Boot Fuse (core, native-settings, visual-fx, security, telemetry...)
 ├── build.cjs · lint-dict.cjs · patcher.cjs · launch.cjs · update.cjs · test.cjs
 └── install.ps1 · install.sh · launch.vbs

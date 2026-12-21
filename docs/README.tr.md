@@ -30,11 +30,7 @@
 
 <br />
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../assets/hero-dark.webp" />
-  <source media="(prefers-color-scheme: light)" srcset="../assets/hero-light.webp" />
-  <img src="../assets/hero-dark.webp" width="100%" alt="Antigravity Suite Vitrini — Koyu ve Açık" />
-</picture>
+<img src="../assets/antigravity-signature.webp" width="100%" alt="Antigravity Suite Vitrini — Koyu ve Açık" />
 
 <sub><i><b>Aether Cipher (Koyu &amp; Açık)</b> · <b>Warm Paper</b> · <b>Frost Light</b> · <b>Neural Matrix</b> · <b>Liquid Prism</b> · <b>Privacy Curtain</b> · <b>Secret Guard</b> · <b>30 Günlük Isı Haritası (0 CDP)</b>.</i></sub>
 
@@ -114,7 +110,7 @@ curl -fsSL https://github.com/Lasckuer/antigravity-multi-language/releases/lates
 
 ## 🖼️ Görsel Tur
 
-*Gerçek yerel **`2560×1440`** Google Antigravity 2.0 ekran görüntülerinden oluşturulmuştur. Tam boyutta görmek için herhangi bir önizlemeye tıklayın.*
+*Gerçek yerel **`1920×1080`** Google Antigravity 2.0 ekran görüntülerinden oluşturulmuştur. Tam boyutta görmek için herhangi bir önizlemeye tıklayın.*
 
 <table>
   <tr>
@@ -133,21 +129,21 @@ curl -fsSL https://github.com/Lasckuer/antigravity-multi-language/releases/lates
   </tr>
   <tr>
     <th width="50%">03 · Temalar, Arka Planlar ve Prism Aura</th>
-    <th width="50%">04 · Gerçek Telemetri + 30 Günlük Isı Haritası (0 CDP)</th>
+    <th width="50%">04 · Üst Çubuk Bağlam Kokpiti & 30 Günlük Heatmap (0 CDP)</th>
   </tr>
   <tr>
     <td>
       <img src="../assets/preview-ui-panel-3d.png" width="100%" alt="03 · Temalar, Arka Planlar ve Prism Aura" />
-      <p><sub>7 tema, 7 canlı arka plan (Neural Matrix ve Aether Cipher dahil), 6 vurgu rengi ve animasyonlu Prism Composer Aura.</sub></p>
+      <p><sub>Yerel <b>Ayarlar → Görünüm</b>: 7 tema, 6 vurgu rengi, canlı arka planlar (Neural Matrix, Aether Cipher) ve Prism Aura.</sub></p>
     </td>
     <td>
-      <img src="../assets/preview-v2-dark-suite-3d.png" width="100%" alt="04 · Gerçek Telemetri + 30 Günlük Isı Haritası (0 CDP)" />
-      <p><sub>Salt okunur `transcript.jsonl` analitiği — 30 günlük takvim, seri, KV-cache token tasarrufu ve `tok/s` kıvılcım çizgisi.</sub></p>
+      <img src="../assets/preview-v2-dark-suite-3d.png" width="100%" alt="04 · Üst Çubuk Bağlam Kokpiti & 30 Günlük Heatmap (0 CDP)" />
+      <p><sub>4 sekme (<b>Context X-Ray</b>, <b>Turns</b>, <b>Models</b>, <b>30 Days</b>): <code>tok/s</code>, 5 dk KV-önbellek sayacı, <code>/compact</code>, oturumlar ve <code>CSV/JSON</code> dışa aktarma.</sub></p>
     </td>
   </tr>
   <tr>
-    <th width="50%">05 · Gündüz Teması — Warm Paper (`#f4efe4`)</th>
-    <th width="50%">06 · Gündüz Teması — Frost Light (`#edf2f8`)</th>
+    <th width="50%">05 · Gündüz Teması — Warm Paper (<code>#f4efe4</code>)</th>
+    <th width="50%">06 · Gündüz Teması — Frost Light (<code>#edf2f8</code>)</th>
   </tr>
   <tr>
     <td>
@@ -156,7 +152,7 @@ curl -fsSL https://github.com/Lasckuer/antigravity-multi-language/releases/lates
     </td>
     <td>
       <img src="../assets/preview-v2-frost-light.png" width="100%" alt="06 · Gündüz Teması — Frost Light (#edf2f8)" />
-      <p><sub>Yerel `color-scheme: light` ve yüksek kontrastlı tipografi (WCAG) ile net buzlu gündüz camı görünümü.</sub></p>
+      <p><sub>Yerel <code>color-scheme: light</code> ve yüksek kontrastlı tipografi (WCAG) ile net buzlu gündüz camı görünümü.</sub></p>
     </td>
   </tr>
   <tr>
@@ -166,7 +162,7 @@ curl -fsSL https://github.com/Lasckuer/antigravity-multi-language/releases/lates
   <tr>
     <td>
       <img src="../assets/preview-liquid-prism.png" width="100%" alt="07 · Liquid Prism — İpeksi Neon Arka Plan" />
-      <p><sub>Vurgu renginize göre dinamik olarak tonlanan yumuşak ışık dalgaları ve gizlendiğinde otomatik boşta duraklatma (`0% CPU`).</sub></p>
+      <p><sub>Vurgu renginize göre dinamik olarak tonlanan yumuşak ışık dalgaları ve gizlendiğinde otomatik boşta duraklatma (<code>0% CPU</code>).</sub></p>
     </td>
     <td>
       <img src="../assets/preview-synth-grid.png" width="100%" alt="08 · Synth Grid — Prosedürel Retrowave" />
@@ -174,31 +170,31 @@ curl -fsSL https://github.com/Lasckuer/antigravity-multi-language/releases/lates
     </td>
   </tr>
   <tr>
-    <th width="50%">09 · Gizlilik Perdesi (`Alt+Shift+H`) ve Komut Kalkanı</th>
-    <th width="50%">10 · Secret Guard ve İstem Token Ölçer (−82%)</th>
+    <th width="50%">09 · Gizlilik Perdesi (<code>Alt+Shift+H</code>) ve Komut Kalkanı</th>
+    <th width="50%">10 · Secret Guard, Modeller ve KV-Önbellek Tasarrufu</th>
   </tr>
   <tr>
     <td>
       <img src="../assets/preview-neural-matrix-3d.png" width="100%" alt="09 · Gizlilik Perdesi (Alt+Shift+H) ve Komut Kalkanı" />
-      <p><sub>Dosya yolları, IP'ler ve e-postalar için sıfır DOM müdahaleli `CSS.highlights` bulanıklaştırması + yıkıcı kabuk/Git komutlarında yerel uyarılar.</sub></p>
+      <p><sub>Yerel <b>Ayarlar → İzinler</b>: <code>CSS.highlights</code> gizlilik perdesi (<code>Alt+Shift+H</code>), Komut Kalkanı ve Secret Guard.</sub></p>
     </td>
     <td>
-      <img src="../assets/preview-secret-guard-3d.png" width="100%" alt="10 · Secret Guard ve İstem Token Ölçer (-82%)" />
-      <p><sub>API anahtarlarını, JWT'leri ve veritabanı parolalarını göndermeden önce yakalar; tek tıkla `[REDACTED]` maskelemesi + gürültülü günlük sıkıştırması sunar.</sub></p>
+      <img src="../assets/preview-secret-guard-3d.png" width="100%" alt="10 · Secret Guard, Modeller ve KV-Önbellek Tasarrufu" />
+      <p><sub>API anahtarı ve JWT yakalama (<code>[REDACTED]</code>), model ayarları ve KV-önbellek tasarrufunu gösteren <b>Models</b> sekmesi.</sub></p>
     </td>
   </tr>
   <tr>
-    <th width="50%">11 · Yazı Tipleri, `AGY-STYLE` ve Canlı Özel CSS</th>
-    <th width="50%">12 · 19 Dil + Yerel Ayarlar (`Alt+Shift+L`)</th>
+    <th width="50%">11 · Yazı Tipleri, <code>AGY-STYLE</code>, Ses ve Bildirimler</th>
+    <th width="50%">12 · 19 Dil, Ayarlar → Genel ve Klavye Kısayolları</th>
   </tr>
   <tr>
     <td>
-      <img src="../assets/preview-v2-view-en-3d.png" width="100%" alt="11 · Yazı Tipleri, AGY-STYLE ve Canlı Özel CSS" />
-      <p><sub>Sohbet genişliği, ölçek, yerel arayüz/kod yazı tipleri (`Inter`, `JetBrains Mono`), mikrofon düğmesini gizleme, `AGY-STYLE:...` kodları ve özel CSS.</sub></p>
+      <img src="../assets/preview-v2-view-en-3d.png" width="100%" alt="11 · Yazı Tipleri, AGY-STYLE, Ses ve Bildirimler" />
+      <p><sub>Yerel <b>Görünüm</b> (yazı tipleri, <code>AGY-STYLE</code>, Canlı CSS), <b>Ses</b> (mikrofonu gizle) ve <b>Bildirimler</b> sekmeleri.</sub></p>
     </td>
     <td>
-      <img src="../assets/preview-ui-panel-en-3d.png" width="100%" alt="12 · 19 Dil + Yerel Ayarlar (Alt+Shift+L)" />
-      <p><sub>Doğrudan resmi Ayarlar → Görünüm içinden veya `Alt+Shift+L` ile 19 dahili dil arasında anlık geçiş.</sub></p>
+      <img src="../assets/preview-ui-panel-en-3d.png" width="100%" alt="12 · 19 Dil, Ayarlar → Genel ve Klavye Kısayolları" />
+      <p><sub><b>Genel</b> (19 dil, Dev modu, Mini Harita, Canlı Önizleme, Çipler, Yer İmleri) + <b>Klavye Kısayolları</b>ndaki 7 kısayol.</sub></p>
     </td>
   </tr>
 </table>
@@ -307,7 +303,7 @@ npm run patch:restart
 antigravity-multi-language/
 ├── docs/                 # 11 yerelleştirilmiş README dosyası (en, uk, de, es, fr, pt-BR, tr, zh-CN, zh-TW, ja, ko)
 ├── locales/              # 17 isteğe bağlı dil paketi (uk, be, zh-CN/TW, pt-BR, pl, tr, fr, es, de, it, ja, ko, id, vi, th, hi)
-├── assets/               # Logo, vitrin animasyonu ve 2560x1440 ekran görüntüleri
+├── assets/               # Logo, vitrin animasyonu ve 1920x1080 ekran görüntüleri
 ├── src/                  # 25 izole Boot Fuse modülü (core, native-settings, visual-fx, security, telemetry...)
 ├── build.cjs · lint-dict.cjs · patcher.cjs · launch.cjs · update.cjs · test.cjs
 └── install.ps1 · install.sh · launch.vbs
