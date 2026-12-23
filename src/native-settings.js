@@ -1157,21 +1157,38 @@ function buildGeneralTabSections(cfg, isRu) {
     const checkBtn = document.createElement('button');
     checkBtn.type = 'button';
     checkBtn.className = 'agy-ns-btn';
+    const updBusy = typeof agyUpdateState !== 'undefined' && (agyUpdateState.status === 'checking' || agyUpdateState.status === 'installing' || agyUpdateState.status === 'restarting');
     const hasUpd = typeof agyUpdateState !== 'undefined' && agyUpdateState.hasUpdate && agyUpdateState.latestTag;
-    checkBtn.textContent = hasUpd
-        ? `↑ ${agyUpdateState.latestTag}`
-        : (isRu ? 'Проверить' : 'Check updates');
+    checkBtn.disabled = Boolean(updBusy);
+    checkBtn.textContent = typeof getAgyUpdateButtonLabel === 'function'
+        ? getAgyUpdateButtonLabel(isRu)
+        : (hasUpd ? `↑ ${agyUpdateState.latestTag}` : (isRu ? 'Проверить' : 'Check updates'));
+    if (typeof agyUpdateState !== 'undefined' && agyUpdateState.error) {
+        checkBtn.title = agyUpdateState.error;
+    }
     checkBtn.addEventListener('click', (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
+        if (typeof agyUpdateState !== 'undefined' && (agyUpdateState.status === 'installing' || agyUpdateState.status === 'restarting' || agyUpdateState.status === 'checking')) {
+            return;
+        }
         if (typeof agyUpdateState !== 'undefined' && agyUpdateState.hasUpdate && typeof triggerAgyUpdateInstall === 'function') {
+            checkBtn.disabled = true;
             checkBtn.textContent = isRu ? 'Обновление…' : 'Updating…';
-            triggerAgyUpdateInstall();
+            triggerAgyUpdateInstall().then((res) => {
+                if (!res || !res.ok) {
+                    checkBtn.disabled = false;
+                    checkBtn.textContent = isRu ? 'Ошибка (повторить)' : 'Update failed (retry)';
+                    if (res && res.error) checkBtn.title = res.error;
+                }
+            });
             return;
         }
         if (typeof checkForAgyUpdates === 'function') {
+            checkBtn.disabled = true;
             checkBtn.textContent = isRu ? 'Проверка…' : 'Checking…';
             checkForAgyUpdates({ force: true, manual: true }).then((res) => {
+                checkBtn.disabled = false;
                 checkBtn.textContent = res && res.hasUpdate
                     ? `↑ ${res.latestTag}`
                     : (isRu ? 'Актуально ✓' : 'Up to date ✓');

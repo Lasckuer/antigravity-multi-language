@@ -1886,13 +1886,18 @@ async function runAsyncTests() {
         assert.ok(ipcCode.includes('antigravity-ru:install-update'));
         assert.ok(ipcCode.includes('--allow-git'), 'updater IPC should support clean .git clones via --allow-git');
         assert.ok(ipcCode.includes('--relaunch'), 'updater IPC should request guaranteed IDE relaunch');
-        assert.ok(ipcCode.includes('Start-Process'), 'Windows updater IPC should break out of Antigravity process tree');
+        assert.ok(ipcCode.includes('wscript.exe'), 'Windows updater IPC should prefer fast detached wscript.exe launcher');
+        assert.ok(ipcCode.includes('Start-Process'), 'Windows updater IPC should keep Start-Process fallback');
         assert.ok(ipcCode.includes('-PassThru'), 'Windows updater IPC should verify spawned updater PID via Start-Process -PassThru');
         assert.ok(ipcCode.includes("execFile('powershell.exe'"), 'Windows updater IPC must use execFile (never detached:true on powershell.exe)');
+        assert.ok(ipcCode.includes('antigravity-ru:update-status'), 'IPC block should expose read-only update-status handler');
         assert.ok(ipcCode.includes('antigravity-ru:session-stats'), 'IPC block should expose read-only transcript session-stats handler');
         assert.ok(ipcCode.includes('antigravity-ru:activity-heatmap'), 'IPC block should expose read-only 30-day activity-heatmap handler');
         const patcherSrc = fs.readFileSync(path.join(__dirname, 'patcher.cjs'), 'utf8');
         assert.strictEqual(patcherSrc.includes("'/T', '/F'"), false, 'stopAntigravity must never pass /T to taskkill (would kill updater tree)');
+        assert.ok(patcherSrc.includes("resolveWinSysBin('tasklist.exe')") && patcherSrc.includes("resolveWinSysBin('taskkill.exe')"), 'patcher must resolve full System32 paths for tasklist/taskkill');
+        const updateSrc = fs.readFileSync(path.join(__dirname, 'update.cjs'), 'utf8');
+        assert.ok(updateSrc.includes('update-status.json') && updateSrc.includes('runPatcherLogged'), 'update.cjs must write live update-status.json and log patcher stdout/stderr');
 
         const s = createSandboxWindow();
         let installedTag = null;
@@ -1904,7 +1909,7 @@ async function runAsyncTests() {
                 latestVersion: '1.6.0',
                 latestTag: 'v1.6.0',
                 hasUpdate: false,
-                releaseUrl: 'https://github.com/Lasckuer/antigravity-ru/releases/tag/v1.6.0',
+                releaseUrl: 'https://github.com/Lasckuer/antigravity-multi-language/releases/tag/v1.6.0',
                 canSelfUpdate: true,
                 isDevRepo: false
             }),
@@ -1912,6 +1917,7 @@ async function runAsyncTests() {
                 installedTag = tag;
                 return { ok: true, started: true, tag };
             },
+            status: async () => ({ ok: true, phase: 'downloading', error: '', updatedAtMs: Date.now() }),
             openRelease: async (url) => {
                 openedUrl = url;
                 return { ok: true };
@@ -1928,7 +1934,7 @@ async function runAsyncTests() {
             latestVersion: '1.7.0',
             latestTag: 'v1.7.0',
             hasUpdate: true,
-            releaseUrl: 'https://github.com/Lasckuer/antigravity-ru/releases/tag/v1.7.0',
+            releaseUrl: 'https://github.com/Lasckuer/antigravity-multi-language/releases/tag/v1.7.0',
             canSelfUpdate: true,
             isDevRepo: false
         });
@@ -1939,14 +1945,38 @@ async function runAsyncTests() {
         await s.__antigravity_ru_panel.installUpdate();
         assert.strictEqual(installedTag, 'v1.7.0');
         assert.strictEqual(s.__antigravity_ru_panel.getUpdateState().status, 'restarting');
+        // Concurrent second click while restarting must be ignored cleanly
+        const dupClick = await s.__antigravity_ru_panel.installUpdate();
+        assert.strictEqual(dupClick.busy, true);
 
-        s.__antigravity_ru_updater.install = async () => ({
-            ok: false,
-            devRepo: true,
-            releaseUrl: 'https://github.com/Lasckuer/antigravity-ru/releases/tag/v1.7.0'
-        });
-        await s.__antigravity_ru_panel.installUpdate();
-        assert.strictEqual(openedUrl, 'https://github.com/Lasckuer/antigravity-ru/releases/tag/v1.7.0');
+        const sErr = createSandboxWindow();
+        sErr.__antigravity_ru_updater = {
+            check: async () => ({
+                ok: true,
+                currentVersion: '1.6.0',
+                latestVersion: '1.7.0',
+                latestTag: 'v1.7.0',
+                hasUpdate: true,
+                releaseUrl: 'https://github.com/Lasckuer/antigravity-multi-language/releases/tag/v1.7.0',
+                canSelfUpdate: true,
+                isDevRepo: true
+            }),
+            install: async () => ({
+                ok: false,
+                devRepo: true,
+                error: 'Uncommitted git changes',
+                releaseUrl: 'https://github.com/Lasckuer/antigravity-multi-language/releases/tag/v1.7.0'
+            }),
+            openRelease: async (url) => {
+                openedUrl = url;
+                return { ok: true };
+            }
+        };
+        await sErr.__antigravity_ru_panel.checkUpdates(true);
+        const failRes = await sErr.__antigravity_ru_panel.installUpdate();
+        assert.strictEqual(failRes.ok, false);
+        assert.strictEqual(sErr.__antigravity_ru_panel.getUpdateState().status, 'error');
+        assert.strictEqual(openedUrl, 'https://github.com/Lasckuer/antigravity-multi-language/releases/tag/v1.7.0');
 
         s.__antigravity_ru_settings.update({ autoCheckUpdates: false });
         assert.strictEqual(s.__antigravity_ru_settings.get().autoCheckUpdates, false);

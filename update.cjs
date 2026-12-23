@@ -202,10 +202,49 @@ function extractTarGz(archivePath, destDir) {
     });
 }
 
+function writeUpdateStatus(rootDir, payload) {
+    try {
+        const stPath = path.join(rootDir, 'dist', 'update-status.json');
+        fs.mkdirSync(path.dirname(stPath), { recursive: true });
+        const tmp = `${stPath}.${process.pid}.tmp`;
+        fs.writeFileSync(tmp, JSON.stringify(Object.assign({ updatedAtMs: Date.now() }, payload)), 'utf8');
+        fs.renameSync(tmp, stPath);
+    } catch {}
+}
+
+function runPatcherLogged(rootDir, patchArgs, { silent, log }) {
+    try {
+        const out = execFileSync(process.execPath, patchArgs, {
+            cwd: rootDir,
+            windowsHide: true,
+            encoding: 'utf8',
+            env: buildChildEnv(),
+            stdio: ['ignore', 'pipe', 'pipe']
+        });
+        if (out && out.trim()) {
+            out.trim().split(/\r?\n/).forEach((l) => log(l));
+        }
+        return true;
+    } catch (err) {
+        const stdout = err && err.stdout ? String(err.stdout).trim() : '';
+        const stderr = err && err.stderr ? String(err.stderr).trim() : '';
+        if (stdout) stdout.split(/\r?\n/).forEach((l) => log(l));
+        if (stderr) stderr.split(/\r?\n/).forEach((l) => log(`stderr: ${l}`));
+        const detail = stderr || stdout || (err && err.message) || 'patcher failed';
+        const wrapped = new Error(`patcher failed (code ${err && err.status}): ${detail.slice(0, 400)}`);
+        if (err && err.status !== undefined) wrapped.status = err.status;
+        throw wrapped;
+    }
+}
+
 function copyReleaseTree(sourceRoot, targetDir) {
-    // Preserve user custom dictionary if present
+    // Preserve user custom dictionary AND live update log/status files across dist/ overwrite
     const customDictPath = path.join(targetDir, 'src', 'custom-dict.json');
     const savedCustomDict = fs.existsSync(customDictPath) ? fs.readFileSync(customDictPath) : null;
+    const logPath = path.join(targetDir, 'dist', 'update.log');
+    const savedLog = fs.existsSync(logPath) ? fs.readFileSync(logPath) : null;
+    const stPath = path.join(targetDir, 'dist', 'update-status.json');
+    const savedStatus = fs.existsSync(stPath) ? fs.readFileSync(stPath) : null;
 
     const entries = fs.readdirSync(sourceRoot, { withFileTypes: true });
     for (const entry of entries) {
@@ -223,6 +262,14 @@ function copyReleaseTree(sourceRoot, targetDir) {
     if (savedCustomDict) {
         fs.mkdirSync(path.dirname(customDictPath), { recursive: true });
         fs.writeFileSync(customDictPath, savedCustomDict);
+    }
+    if (savedLog) {
+        fs.mkdirSync(path.dirname(logPath), { recursive: true });
+        fs.writeFileSync(logPath, savedLog);
+    }
+    if (savedStatus) {
+        fs.mkdirSync(path.dirname(stPath), { recursive: true });
+        fs.writeFileSync(stPath, savedStatus);
     }
 }
 
@@ -350,20 +397,44 @@ async function checkAndUpdate(options = {}) {
 
         let patchApplied = false;
         if (applyPatch) {
+            writeUpdateStatus(rootDir, { phase: 'patching', tag: releaseTag, error: '' });
             const patchArgs = [path.join(rootDir, 'patcher.cjs')];
             if (restart) patchArgs.push('--restart');
             if (restart && relaunch) patchArgs.push('--relaunch');
-            execFileSync(process.execPath, patchArgs, {
-                cwd: rootDir,
-                windowsHide: true,
-                stdio: silent ? 'ignore' : 'inherit'
-            });
+            runPatcherLogged(rootDir, patchArgs, { silent, log });
             patchApplied = true;
         }
+        writeUpdateStatus(rootDir, { phase: 'done', tag: releaseTag, error: '' });
         return { updated: true, previousVer: currentVer, latestTag: releaseTag, patchApplied, viaGit: true };
     }
 
     if (!targetTag && !force && cmp <= 0) {
+        // Recover from a previously interrupted update where files were copied to disk
+        // (package.json already equals latest) but app.asar still holds an older bundle.
+        if (!checkOnly && applyPatch && fs.existsSync(path.join(rootDir, 'patcher.cjs'))) {
+            try {
+                const { resolveAppPaths } = require(path.join(rootDir, 'patcher.cjs'));
+                const p = resolveAppPaths();
+                const localBundle = path.join(rootDir, 'dist', 'ru-localization.js');
+                if (fs.existsSync(p.asarPath) && fs.existsSync(localBundle)) {
+                    const asar = require('@electron/asar');
+                    const preloadBuf = asar.extractFile(p.asarPath, 'dist/preload.js').toString('utf8');
+                    const m = preloadBuf.match(/\/\/ RU-BUNDLE-SHA256:\s*([a-f0-9]{64})/);
+                    const liveHash = m ? m[1] : '';
+                    const localHash = sha256File(localBundle);
+                    if (!liveHash || liveHash !== localHash) {
+                        log(`Files already at ${releaseTag}, but live app.asar is outdated — applying patch...`);
+                        writeUpdateStatus(rootDir, { phase: 'patching', tag: releaseTag, error: '' });
+                        const patchArgs = [path.join(rootDir, 'patcher.cjs')];
+                        if (restart) patchArgs.push('--restart');
+                        if (restart && relaunch) patchArgs.push('--relaunch');
+                        runPatcherLogged(rootDir, patchArgs, { silent, log });
+                        writeUpdateStatus(rootDir, { phase: 'done', tag: releaseTag, error: '' });
+                        return { updated: true, previousVer: currentVer, latestTag: releaseTag, patchApplied: true };
+                    }
+                }
+            } catch {}
+        }
         log(`Already up to date (v${currentVer}, latest=${releaseTag}).`);
         return { updated: false, reason: 'up-to-date', currentVer, latestTag: releaseTag };
     }
@@ -374,6 +445,7 @@ async function checkAndUpdate(options = {}) {
     }
 
     log(`Updating Antigravity RU: v${currentVer} -> ${releaseTag}...`);
+    writeUpdateStatus(rootDir, { phase: 'downloading', tag: releaseTag, error: '' });
 
     const stageDir = path.join(os.tmpdir(), `antigravity-ru-update-${process.pid}-${Date.now()}`);
     fs.mkdirSync(stageDir, { recursive: true });
@@ -389,6 +461,7 @@ async function checkAndUpdate(options = {}) {
         await downloadToFile(`${releaseBase}/ru-localization.js`, bundlePath, { timeoutMs: 30000 });
         await downloadToFile(`https://github.com/${REPO}/archive/refs/tags/${releaseTag}.tar.gz`, archivePath, { timeoutMs: 30000 });
 
+        writeUpdateStatus(rootDir, { phase: 'verifying', tag: releaseTag, error: '' });
         const expectedHashes = parseSha256Sums(fs.readFileSync(sumsPath, 'utf8'));
         if (Object.keys(expectedHashes).length === 0) {
             throw new Error('SHA256SUMS.txt is empty or malformed — update aborted.');
@@ -438,6 +511,7 @@ async function checkAndUpdate(options = {}) {
         const prevLockHash = fs.existsSync(prevLockPath) ? sha256File(prevLockPath) : '';
         const nextLockHash = fs.existsSync(nextLockPath) ? sha256File(nextLockPath) : '';
 
+        writeUpdateStatus(rootDir, { phase: 'installing', tag: releaseTag, error: '' });
         copyReleaseTree(sourceRoot, rootDir);
 
         const asarInstalled = fs.existsSync(path.join(rootDir, 'node_modules', '@electron', 'asar'));
@@ -455,18 +529,16 @@ async function checkAndUpdate(options = {}) {
 
         let patchApplied = false;
         if (applyPatch) {
+            writeUpdateStatus(rootDir, { phase: 'patching', tag: releaseTag, error: '' });
             const patchArgs = [path.join(rootDir, 'patcher.cjs')];
             if (restart) patchArgs.push('--restart');
             if (restart && relaunch) patchArgs.push('--relaunch');
             log(`Applying updated localization ${releaseTag}${restart ? ' (with auto-restart)' : ''}...`);
-            execFileSync(process.execPath, patchArgs, {
-                cwd: rootDir,
-                windowsHide: true,
-                stdio: silent ? 'ignore' : 'inherit'
-            });
+            runPatcherLogged(rootDir, patchArgs, { silent, log });
             patchApplied = true;
         }
 
+        writeUpdateStatus(rootDir, { phase: 'done', tag: releaseTag, error: '' });
         log(`Successfully updated to ${releaseTag}!`);
         return { updated: true, previousVer: currentVer, latestTag: releaseTag, patchApplied };
     } finally {
@@ -506,7 +578,11 @@ async function main() {
     try {
         await checkAndUpdate({ targetTag, checkOnly, force, allowGit, restart, relaunch, timeoutMs: 8000, onLog: checkOnly ? null : writeLog });
     } catch (err) {
-        if (!checkOnly) writeLog(`[update] ERROR: ${(err && err.stack) || (err && err.message) || err}`);
+        if (!checkOnly) {
+            const msg = (err && err.message) || String(err);
+            writeLog(`[update] ERROR: ${(err && err.stack) || msg}`);
+            writeUpdateStatus(ROOT, { phase: 'error', tag: targetTag || '', error: msg.slice(0, 320) });
+        }
         throw err;
     }
 }

@@ -132,16 +132,87 @@ function syncSettingsPanelUi() {
 const AGY_UPDATE_POLL_MS = 30 * 60 * 1000;
 const agyUpdateState = {
     status: 'idle',
+    phase: 'idle',
     hasUpdate: false,
     latestTag: '',
     latestVersion: '',
-    releaseUrl: 'https://github.com/Lasckuer/antigravity-ru/releases/latest',
+    releaseUrl: 'https://github.com/Lasckuer/antigravity-multi-language/releases/latest',
     canSelfUpdate: false,
     isDevRepo: false,
     error: ''
 };
 let agyUpdateResetTimer = null;
 let agyUpdatePollTimer = null;
+let agyUpdateStatusTimer = null;
+
+function stopAgyUpdateStatusPoll() {
+    if (agyUpdateStatusTimer) {
+        clearInterval(agyUpdateStatusTimer);
+        agyUpdateStatusTimer = null;
+    }
+}
+
+function getAgyUpdateButtonLabel(isRu) {
+    const st = agyUpdateState.status;
+    if (st === 'checking') return isRu ? 'Проверка…' : 'Checking…';
+    if (st === 'installing' || st === 'restarting') {
+        const ph = agyUpdateState.phase;
+        if (ph === 'downloading') return isRu ? 'Скачивание…' : 'Downloading…';
+        if (ph === 'verifying') return isRu ? 'Проверка SHA-256…' : 'Verifying…';
+        if (ph === 'installing') return isRu ? 'Распаковка…' : 'Installing…';
+        if (ph === 'patching') return isRu ? 'Патч и перезапуск…' : 'Patching & restarting…';
+        return isRu ? 'Обновление…' : 'Updating…';
+    }
+    if (st === 'error') return isRu ? 'Ошибка (повторить)' : 'Update failed (retry)';
+    if (agyUpdateState.hasUpdate && agyUpdateState.latestTag) return `↑ ${agyUpdateState.latestTag}`;
+    if (st === 'up-to-date') return isRu ? 'Актуально ✓' : 'Up to date ✓';
+    return isRu ? 'Проверить' : 'Check updates';
+}
+
+function startAgyUpdateStatusPoll(startedAtMs) {
+    stopAgyUpdateStatusPoll();
+    const bridge = typeof window !== 'undefined' ? window.__antigravity_ru_updater : null;
+    if (!bridge || typeof bridge.status !== 'function') return;
+    agyUpdateStatusTimer = setInterval(async () => {
+        if (agyUpdateState.status !== 'installing' && agyUpdateState.status !== 'restarting') {
+            stopAgyUpdateStatusPoll();
+            return;
+        }
+        if (Date.now() - startedAtMs > 90000) {
+            stopAgyUpdateStatusPoll();
+            agyUpdateState.status = 'error';
+            agyUpdateState.phase = 'error';
+            agyUpdateState.error = isRussianMode()
+                ? 'Превышено время ожидания обновления (см. dist/update.log)'
+                : 'Update timed out (see dist/update.log)';
+            if (typeof syncNativeSettingsPage === 'function') syncNativeSettingsPage(true);
+            return;
+        }
+        try {
+            const s = await bridge.status();
+            if (!s || !s.ok || (s.updatedAtMs && s.updatedAtMs < startedAtMs - 2000)) return;
+            if (s.phase === 'error') {
+                stopAgyUpdateStatusPoll();
+                agyUpdateState.status = 'error';
+                agyUpdateState.phase = 'error';
+                agyUpdateState.error = s.error || (isRussianMode() ? 'Ошибка установки обновления' : 'Update installation failed');
+                if (typeof syncNativeSettingsPage === 'function') syncNativeSettingsPage(true);
+            } else if (s.phase === 'done') {
+                stopAgyUpdateStatusPoll();
+                agyUpdateState.status = 'up-to-date';
+                agyUpdateState.phase = 'done';
+                agyUpdateState.hasUpdate = false;
+                if (typeof syncNativeSettingsPage === 'function') syncNativeSettingsPage(true);
+            } else if (s.phase && s.phase !== agyUpdateState.phase) {
+                agyUpdateState.phase = s.phase;
+                if (typeof syncNativeSettingsPage === 'function') syncNativeSettingsPage(true);
+            }
+        } catch {}
+    }, 700);
+    if (agyUpdateStatusTimer && typeof agyUpdateStatusTimer.unref === 'function') {
+        agyUpdateStatusTimer.unref();
+    }
+}
 
 async function checkForAgyUpdates(opts) {
     const force = Boolean(opts && opts.force);
@@ -199,30 +270,53 @@ async function checkForAgyUpdates(opts) {
 
 async function triggerAgyUpdateInstall() {
     const bridge = typeof window !== 'undefined' ? window.__antigravity_ru_updater : null;
-    if (!bridge || typeof bridge.install !== 'function') return { ok: false };
+    if (!bridge || typeof bridge.install !== 'function') return { ok: false, error: 'Updater bridge unavailable' };
+    if (agyUpdateState.status === 'installing' || agyUpdateState.status === 'restarting') {
+        return { ok: false, busy: true };
+    }
 
+    const startedAtMs = Date.now();
     agyUpdateState.status = 'installing';
+    agyUpdateState.phase = 'starting';
+    agyUpdateState.error = '';
+    if (typeof syncNativeSettingsPage === 'function') syncNativeSettingsPage(true);
+
     try {
         const res = await bridge.install(agyUpdateState.latestTag);
         if (res && res.ok) {
             agyUpdateState.status = 'restarting';
+            startAgyUpdateStatusPoll(startedAtMs);
             clearTimeout(agyUpdateResetTimer);
             agyUpdateResetTimer = setTimeout(() => {
-                if (agyUpdateState.status === 'restarting') agyUpdateState.status = 'available';
-            }, 60000);
+                if (agyUpdateState.status === 'restarting') {
+                    stopAgyUpdateStatusPoll();
+                    agyUpdateState.status = 'available';
+                    agyUpdateState.phase = 'idle';
+                    if (typeof syncNativeSettingsPage === 'function') syncNativeSettingsPage(true);
+                }
+            }, 92000);
             if (agyUpdateResetTimer && typeof agyUpdateResetTimer.unref === 'function') {
                 agyUpdateResetTimer.unref();
             }
+            if (typeof syncNativeSettingsPage === 'function') syncNativeSettingsPage(true);
             return res;
         }
+        stopAgyUpdateStatusPoll();
+        agyUpdateState.error = (res && res.error) || (isRussianMode() ? 'Не удалось запустить обновление' : 'Failed to launch updater');
         if (typeof bridge.openRelease === 'function') {
             await bridge.openRelease((res && res.releaseUrl) || agyUpdateState.releaseUrl);
         }
-        agyUpdateState.status = 'available';
+        agyUpdateState.status = 'error';
+        agyUpdateState.phase = 'error';
+        if (typeof syncNativeSettingsPage === 'function') syncNativeSettingsPage(true);
         return res || { ok: false };
-    } catch {
-        agyUpdateState.status = 'available';
-        return { ok: false };
+    } catch (err) {
+        stopAgyUpdateStatusPoll();
+        agyUpdateState.status = 'error';
+        agyUpdateState.phase = 'error';
+        agyUpdateState.error = (err && err.message) || (isRussianMode() ? 'Сбой запуска обновления' : 'Updater error');
+        if (typeof syncNativeSettingsPage === 'function') syncNativeSettingsPage(true);
+        return { ok: false, error: agyUpdateState.error };
     }
 }
 

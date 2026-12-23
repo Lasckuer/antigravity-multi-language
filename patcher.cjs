@@ -215,40 +215,82 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
             if (isDevRepo) args.push('--allow-git');
             args.push('--relaunch');
             let launchedPid = 0;
+            const __agStatusPath = __agPath.join(__AG_INSTALL_DIR, 'dist', 'update-status.json');
+            try {
+                __agFs.mkdirSync(__agPath.dirname(__agStatusPath), { recursive: true });
+                __agFs.writeFileSync(__agStatusPath, JSON.stringify({
+                    phase: 'starting',
+                    tag: safeTag || 'latest',
+                    error: '',
+                    updatedAtMs: Date.now()
+                }), 'utf8');
+            } catch {}
             if (process.platform === 'win32') {
-                // Break completely out of Antigravity.exe's process tree via Start-Process -PassThru.
-                // IMPORTANT: Do NOT set detached:true on powershell.exe itself — Windows PowerShell 5.1
-                // silently aborts Start-Process under DETACHED_PROCESS. execFile with windowsHide:true
-                // lets Start-Process spawn node.exe detached and verify a real PID in ~250ms.
+                // Primary: wscript.exe + self-deleting hidden .vbs (<50ms, zero PowerShell startup lag,
+                // completely outside Antigravity.exe's process tree and Windows Job Object).
+                const __agSysRoot = process.env.SystemRoot || 'C:\\\\Windows';
+                const __agWscript = __agPath.join(__agSysRoot, 'System32', 'wscript.exe');
+                const __agOsMod = require('os');
                 const __agBs = String.fromCharCode(92);
                 const __agQuoteWinArg = (s) => '"' + String(s).split('"').join(__agBs + '"') + '"';
-                launchedPid = await new Promise((resolve) => {
+                if (__agFs.existsSync(__agWscript)) {
                     try {
-                        __agCp.execFile('powershell.exe', [
-                            '-NoProfile',
-                            '-NonInteractive',
-                            '-WindowStyle', 'Hidden',
-                            '-Command',
-                            '$p = Start-Process -FilePath $env:AG_UPD_NODE -ArgumentList $env:AG_UPD_ARGSTR -WorkingDirectory $env:AG_UPD_DIR -WindowStyle Hidden -PassThru; if ($p) { Write-Output $p.Id }'
-                        ], {
+                        const __agVbsPath = __agPath.join(__agOsMod.tmpdir(), 'agy_upd_' + process.pid + '_' + Date.now() + '.vbs');
+                        const __agCmdLine = [__agQuoteWinArg(nodeCmd)].concat(args.map(__agQuoteWinArg)).join(' ');
+                        const __agVbsEsc = (s) => String(s).split('"').join('""');
+                        const __agVbsBody = [
+                            'Set sh = CreateObject("WScript.Shell")',
+                            'sh.CurrentDirectory = "' + __agVbsEsc(__AG_INSTALL_DIR) + '"',
+                            'sh.Run "' + __agVbsEsc(__agCmdLine) + '", 0, False',
+                            'On Error Resume Next',
+                            'Set fso = CreateObject("Scripting.FileSystemObject")',
+                            'fso.DeleteFile WScript.ScriptFullName, True'
+                        ].join('\\r\\n') + '\\r\\n';
+                        __agFs.writeFileSync(__agVbsPath, __agVbsBody, 'utf8');
+                        const wChild = __agCp.spawn(__agWscript, ['//B', '//Nologo', __agVbsPath], {
                             cwd: __AG_INSTALL_DIR,
+                            detached: true,
                             windowsHide: true,
-                            timeout: 8000,
-                            encoding: 'utf8',
-                            env: Object.assign({}, updateEnv, {
-                                AG_UPD_NODE: nodeCmd,
-                                AG_UPD_ARGSTR: args.map(__agQuoteWinArg).join(' '),
-                                AG_UPD_DIR: __AG_INSTALL_DIR
-                            })
-                        }, (err, stdout) => {
-                            if (err) { resolve(0); return; }
-                            const pid = parseInt(String(stdout || '').trim(), 10);
-                            resolve(Number.isFinite(pid) && pid > 0 ? pid : 0);
+                            stdio: 'ignore',
+                            env: updateEnv
                         });
-                    } catch {
-                        resolve(0);
-                    }
-                });
+                        wChild.on('error', () => {});
+                        if (wChild && wChild.pid) {
+                            launchedPid = wChild.pid;
+                            wChild.unref();
+                        }
+                    } catch {}
+                }
+                if (!launchedPid) {
+                    // Fallback: PowerShell Start-Process -PassThru (execFile without detached:true on powershell.exe)
+                    launchedPid = await new Promise((resolve) => {
+                        try {
+                            __agCp.execFile('powershell.exe', [
+                                '-NoProfile',
+                                '-NonInteractive',
+                                '-WindowStyle', 'Hidden',
+                                '-Command',
+                                '$p = Start-Process -FilePath $env:AG_UPD_NODE -ArgumentList $env:AG_UPD_ARGSTR -WorkingDirectory $env:AG_UPD_DIR -WindowStyle Hidden -PassThru; if ($p) { Write-Output $p.Id }'
+                            ], {
+                                cwd: __AG_INSTALL_DIR,
+                                windowsHide: true,
+                                timeout: 15000,
+                                encoding: 'utf8',
+                                env: Object.assign({}, updateEnv, {
+                                    AG_UPD_NODE: nodeCmd,
+                                    AG_UPD_ARGSTR: args.map(__agQuoteWinArg).join(' '),
+                                    AG_UPD_DIR: __AG_INSTALL_DIR
+                                })
+                            }, (err, stdout) => {
+                                if (err) { resolve(0); return; }
+                                const pid = parseInt(String(stdout || '').trim(), 10);
+                                resolve(Number.isFinite(pid) && pid > 0 ? pid : 0);
+                            });
+                        } catch {
+                            resolve(0);
+                        }
+                    });
+                }
             }
             if (!launchedPid) {
                 try {
@@ -267,6 +309,24 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
                 }
             }
             return { ok: true, started: true, pid: launchedPid, tag: safeTag || 'latest', releaseUrl, viaGit: isDevRepo };
+        });
+
+        __agElectron.ipcMain.handle('antigravity-ru:update-status', async () => {
+            try {
+                const stPath = __agPath.join(__AG_INSTALL_DIR, 'dist', 'update-status.json');
+                if (!__agFs.existsSync(stPath)) return { ok: true, phase: 'idle', error: '', updatedAtMs: 0 };
+                const parsed = JSON.parse(__agFs.readFileSync(stPath, 'utf8'));
+                return {
+                    ok: true,
+                    phase: typeof parsed.phase === 'string' ? parsed.phase : 'idle',
+                    tag: typeof parsed.tag === 'string' ? parsed.tag : '',
+                    message: typeof parsed.message === 'string' ? parsed.message : '',
+                    error: typeof parsed.error === 'string' ? parsed.error : '',
+                    updatedAtMs: Number(parsed.updatedAtMs) || 0
+                };
+            } catch {
+                return { ok: true, phase: 'idle', error: '', updatedAtMs: 0 };
+            }
         });
 
         __agElectron.ipcMain.handle('antigravity-ru:open-release', async (_ev, opts) => {
@@ -1086,10 +1146,17 @@ function resolveAppPaths() {
     return { appBundle: appDir, resourcesDir, asarPath: path.join(resourcesDir, 'app.asar'), bakPath: path.join(resourcesDir, 'app.asar.bak') };
 }
 
+function resolveWinSysBin(exeName) {
+    const sysRoot = process.env.SystemRoot || 'C:\\Windows';
+    const full = path.join(sysRoot, 'System32', exeName);
+    return fs.existsSync(full) ? full : exeName;
+}
+
 function isAntigravityRunning(appBundle) {
     try {
         if (isWin) {
-            const out = execFileSync('tasklist', ['/FI', 'IMAGENAME eq Antigravity.exe', '/NH'], {
+            const tasklistBin = resolveWinSysBin('tasklist.exe');
+            const out = execFileSync(tasklistBin, ['/FI', 'IMAGENAME eq Antigravity.exe', '/NH'], {
                 encoding: 'utf8',
                 windowsHide: true,
                 stdio: ['ignore', 'pipe', 'ignore']
@@ -1111,7 +1178,7 @@ function sleepMs(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function stopAntigravity(appBundle, { timeoutMs = 8000 } = {}) {
+async function stopAntigravity(appBundle, { timeoutMs = 12000 } = {}) {
     if (!isAntigravityRunning(appBundle)) {
         return { stopped: true, wasRunning: false };
     }
@@ -1122,19 +1189,20 @@ async function stopAntigravity(appBundle, { timeoutMs = 8000 } = {}) {
             execFileSync(cmd, args, { windowsHide: true, stdio: 'ignore' });
         } catch {}
     };
+    const taskkillBin = isWin ? resolveWinSysBin('taskkill.exe') : 'taskkill';
 
     if (isWin) {
-        tryExec('taskkill', ['/IM', 'Antigravity.exe']);
+        tryExec(taskkillBin, ['/IM', 'Antigravity.exe']);
     } else if (isMac) {
         tryExec('osascript', ['-e', 'tell application "Antigravity" to quit']);
     } else {
         tryExec('pkill', ['-TERM', '-f', appBundle]);
     }
 
-    const halfDeadline = Date.now() + Math.min(3500, Math.floor(timeoutMs / 2));
+    const halfDeadline = Date.now() + Math.min(4000, Math.floor(timeoutMs / 2));
     while (Date.now() < halfDeadline) {
         if (!isAntigravityRunning(appBundle)) {
-            await sleepMs(350);
+            await sleepMs(600);
             return { stopped: true, wasRunning: true };
         }
         await sleepMs(250);
@@ -1146,7 +1214,7 @@ async function stopAntigravity(appBundle, { timeoutMs = 8000 } = {}) {
     if (isAntigravityRunning(appBundle)) {
         console.log('[patcher] Closing remaining Antigravity background/tray processes...');
         if (isWin) {
-            tryExec('taskkill', ['/IM', 'Antigravity.exe', '/F']);
+            tryExec(taskkillBin, ['/IM', 'Antigravity.exe', '/F']);
         } else if (isMac) {
             tryExec('pkill', ['-KILL', '-f', path.join(appBundle, 'Contents', 'MacOS', 'Antigravity')]);
         } else {
@@ -1154,10 +1222,10 @@ async function stopAntigravity(appBundle, { timeoutMs = 8000 } = {}) {
         }
     }
 
-    const finalDeadline = Date.now() + Math.max(2000, timeoutMs - 3500);
+    const finalDeadline = Date.now() + Math.max(3000, timeoutMs - 4000);
     while (Date.now() < finalDeadline) {
         if (!isAntigravityRunning(appBundle)) {
-            await sleepMs(400);
+            await sleepMs(600);
             return { stopped: true, wasRunning: true };
         }
         await sleepMs(250);
@@ -1404,13 +1472,13 @@ function atomicReplaceFile(srcPath, dstPath) {
     const stagePath = `${dstPath}.staging.${process.pid}.${Date.now()}`;
     fs.copyFileSync(srcPath, stagePath);
     let lastErr = null;
-    for (let attempt = 0; attempt < 14; attempt++) {
+    for (let attempt = 0; attempt < 24; attempt++) {
         try {
             fs.renameSync(stagePath, dstPath);
             return;
         } catch (err) {
             lastErr = err;
-            if ((err && (err.code === 'EBUSY' || err.code === 'EPERM' || err.code === 'EACCES')) && attempt < 13) {
+            if ((err && (err.code === 'EBUSY' || err.code === 'EPERM' || err.code === 'EACCES')) && attempt < 23) {
                 const waitUntil = Date.now() + 250;
                 while (Date.now() < waitUntil) { /* brief sync settle for Windows handle release */ }
                 continue;
@@ -1546,6 +1614,7 @@ if (!window.__antigravity_ru_initialized) {
         window.__antigravity_ru_updater = {
             check: (opts) => electron_1.ipcRenderer.invoke('antigravity-ru:check-update', { force: Boolean(opts && opts.force) }),
             install: (tag) => electron_1.ipcRenderer.invoke('antigravity-ru:install-update', { tag: typeof tag === 'string' ? tag : '' }),
+            status: () => electron_1.ipcRenderer.invoke('antigravity-ru:update-status'),
             openRelease: (url) => electron_1.ipcRenderer.invoke('antigravity-ru:open-release', { url: typeof url === 'string' ? url : '' })
         };
         // Strictly read-only local transcript.jsonl telemetry bridge (zero CDP ports, zero daemons)
