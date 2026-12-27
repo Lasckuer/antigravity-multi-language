@@ -63,7 +63,7 @@ function fallbackCopy(text) {
 
 function updateCollectorBadge() {
     if (typeof document === 'undefined') return;
-    const isRu = typeof isEnglishMode === 'function' ? !isEnglishMode() : true;
+    const isRu = typeof isRussianMode === 'function' ? isRussianMode() : (typeof isEnglishMode === 'function' ? !isEnglishMode() : true);
     const counter = document.getElementById('antigravity-ru-collector-count');
     if (counter) {
         counter.textContent = isRu ? `Новых строк: ${collectedUntranslated.size}` : `New strings: ${collectedUntranslated.size}`;
@@ -80,6 +80,8 @@ function removeCollectorBadge() {
     if (typeof document === 'undefined') return;
     const panel = document.getElementById('antigravity-ru-collector');
     if (panel) panel.remove();
+    const style = document.getElementById('antigravity-ru-collector-style');
+    if (style && typeof style.remove === 'function') style.remove();
 }
 
 function renderCollectorBadge() {
@@ -133,7 +135,7 @@ function renderCollectorBadge() {
         return;
     }
 
-    const isRu = typeof isEnglishMode === 'function' ? !isEnglishMode() : true;
+    const isRu = typeof isRussianMode === 'function' ? isRussianMode() : (typeof isEnglishMode === 'function' ? !isEnglishMode() : true);
     const panel = document.createElement('div');
     panel.id = 'antigravity-ru-collector';
 
@@ -147,11 +149,11 @@ function renderCollectorBadge() {
     copyBtn.textContent = isRu ? 'Копировать JSON' : 'Copy JSON';
     copyBtn.addEventListener('click', () => {
         const json = buildCollectedJson();
-        const ruNow = typeof isEnglishMode === 'function' ? !isEnglishMode() : true;
+        const ruNow = typeof isRussianMode === 'function' ? isRussianMode() : (typeof isEnglishMode === 'function' ? !isEnglishMode() : true);
         copyTextToClipboard(json).then((ok) => {
             copyBtn.textContent = ok ? (ruNow ? 'Скопировано!' : 'Copied!') : (ruNow ? 'Ошибка копирования' : 'Copy failed');
             setTimeout(() => {
-                const ruLater = typeof isEnglishMode === 'function' ? !isEnglishMode() : true;
+                const ruLater = typeof isRussianMode === 'function' ? isRussianMode() : (typeof isEnglishMode === 'function' ? !isEnglishMode() : true);
                 copyBtn.textContent = ruLater ? 'Копировать JSON' : 'Copy JSON';
             }, 1400);
         });

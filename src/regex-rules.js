@@ -1156,10 +1156,6 @@ const regexTranslations = [
         replace: () => "Необходимо выполнить "
     },
     {
-        pattern: /^for\s+Antigravity\s+to\s+discover\s+and\s+use\s+Android\s+CLI:$/i,
-        replace: () => ", чтобы Antigravity обнаружил и начал использовать Android CLI:"
-    },
-    {
         pattern: /^The\s+skill\s+installed\s+by\s+running\s+this\s+command\s+isn['’]t\s+removed\s+if\s+the\s+Android\s+plugin\s+for\s+Antigravity\s+is\s+uninstalled\.?$/i,
         replace: () => "Навык, установленный при выполнении этой команды, не удаляется при удалении плагина Android для Antigravity."
     },
@@ -1710,20 +1706,12 @@ const regexTranslations = [
         replace: () => "Чтобы аутентифицировать удалённый MCP-сервер напрямую с помощью API-ключа вместо ADC, укажите заголовок "
     },
     {
-        pattern: /^header\s+in\s+your\s+MCP\s+server\s+configuration:$/i,
-        replace: () => " в конфигурации вашего MCP-сервера:"
-    },
-    {
         pattern: /^Remote\s+MCP\s+Server\s*\($/i,
         replace: () => "Удалённый MCP-сервер ("
     },
     {
         pattern: /^Connects\s+to\s*$/i,
         replace: () => "Подключается к "
-    },
-    {
-        pattern: /^and\s+provides\s+tools\s+for\s+documentation\s+retrieval:$/i,
-        replace: () => " и предоставляет инструменты для получения документации:"
     },
     {
         pattern: /^:\s*Ask\s+natural-language\s+technical\s+questions\s+and\s+receive\s+synthesized\s+answers.*$/i,
@@ -1775,16 +1763,8 @@ const regexTranslations = [
         replace: () => "Это "
     },
     {
-        pattern: /^preview\s+release$/i,
-        replace: () => "предварительный релиз (preview)"
-    },
-    {
         pattern: /^of\s+Modern\s+Web\s+Guidance\.\s*We['’]re\s+actively\s+adding\s+new\s+content\s+and\s+we\s*$/i,
         replace: () => " Modern Web Guidance. Мы активно добавляем новый контент и "
-    },
-    {
-        pattern: /^welcome\s+contributions\s+or\s+feedback\s+on\s+GitHub$/i,
-        replace: () => "будем рады вашему вкладу и отзывам на GitHub"
     },
     {
         pattern: /^Coding\s+agents\s+often\s+default\s+to\s+older\s+patterns\s+because\s+LLM\s+training\s+data\s+contains\s+vast\s+amounts\s+of\s+legacy\s+code.*$/i,
@@ -1817,10 +1797,6 @@ const regexTranslations = [
     {
         pattern: /^We\s+cover\s+the\s+past\s+several\s+years\s+of\s+the\s+web\s+platform['’]s\s+new\s+features,\s*all\s+the\s+way\s+up\s+to\s+the\s+cutting\s+edge\.\s*The\s+guides\s+are\s*$/i,
         replace: () => "Мы охватываем новые возможности веб-платформы за последние несколько лет, вплоть до самых передовых технологий. Руководства "
-    },
-    {
-        pattern: /^designed\s+to\s+be\s+token-efficient$/i,
-        replace: () => "спроектированы для максимальной экономии токенов"
     },
     {
         pattern: /^;\s*we\s+run\s+evals\s+enabling\s+us\s+to\s+prune\s+lowest-common-denominator\s+content\s+that\s+models\s+already\s+know\.?$/i,
@@ -1931,10 +1907,6 @@ const regexTranslations = [
         replace: () => "Мы разработали надёжную систему тестирования (eval harness), гарантирующую, что контент "
     },
     {
-        pattern: /^empirically\s+proven\s+and\s+continuously\s+calibrated$/i,
-        replace: () => "эмпирически проверен и непрерывно калибруется"
-    },
-    {
         pattern: /^to\s+ensure\s+AI\s+agents\s+write\s+better\s+code\.\s*We\s+run\s+automated\s+evaluations\s+using\s+a\s+closed-loop\s+validation\s+pipeline:$/i,
         replace: () => ", помогая ИИ-агентам писать более качественный код. Мы запускаем автоматизированные проверки с использованием замкнутого конвейера валидации:"
     },
@@ -1955,16 +1927,8 @@ const regexTranslations = [
         replace: () => ": Мы измеряем эффективность кодинг-агентов на реальных задачах с использованием навыка и без него. Ключевые метрики — "
     },
     {
-        pattern: /^opportunity$/i,
-        replace: () => "потенциал роста (opportunity)"
-    },
-    {
         pattern: /^\(100%\s*-\s*unguided\s+pass\s+rate\)\s+and\s*$/i,
         replace: () => " (100% − доля успешных прохождений без навыка) и "
-    },
-    {
-        pattern: /^uplift$/i,
-        replace: () => "прирост (uplift)"
     },
     {
         pattern: /^\(guided\s*-\s*unguided\s+pass\s+rate\)\s+are\s+key\..*$/i,
@@ -1985,10 +1949,6 @@ const regexTranslations = [
     {
         pattern: /^Google\s+handles\s+this\s+data\s+in\s+accordance\s+with\s+the\s*$/i,
         replace: () => "Google обрабатывает эти данные в соответствии с "
-    },
-    {
-        pattern: /^Google\s+Privacy\s+Policy$/i,
-        replace: () => "Политикой конфиденциальности Google"
     },
     {
         pattern: /^If\s+you['’]d\s+like\s+to\s+contribute\s+to\s+modern-web-guidance,\s*please\s+see\s+the\s*$/i,
@@ -2250,10 +2210,6 @@ const regexTranslations = [
         replace: () => "Ваш агент может запускать инструменты и команды от вашего имени. Применяйте "
     },
     {
-        pattern: /^principle\s+of\s+least\s+privilege$/i,
-        replace: () => "принцип наименьших привилегий"
-    },
-    {
         pattern: /^to\s+every\s+CLI,\s*MCP\s+server,\s*and\s+resource\s+it\s+can\s+access:$/i,
         replace: () => " к каждому CLI, MCP-серверу и ресурсу, к которому он имеет доступ:"
     },
@@ -2284,10 +2240,6 @@ const regexTranslations = [
     {
         pattern: /^To\s+opt\s+out,\s*either\s+set\s*$/i,
         replace: () => "Чтобы отказаться от сбора статистики, установите переменную "
-    },
-    {
-        pattern: /^in\s+your\s+environment:$/i,
-        replace: () => " в вашем окружении:"
     },
     {
         pattern: /^Or\s+create\s+or\s+update\s*$/i,
@@ -3653,11 +3605,6 @@ const regexTranslations = [
         }
     },
     {
-        // "Cancel Task"
-        pattern: /^Cancel\s+Task$/i,
-        replace: () => "Отменить задачу"
-    },
-    {
         // "Stop Recording" / "Start Recording"
         pattern: /^(Stop|Start)\s+Recording$/i,
         replace: (match) => match[1].toLowerCase() === 'stop' ? "Остановить запись" : "Начать запись"
@@ -3896,10 +3843,6 @@ const regexTranslations = [
         replace: () => "Проверить дубликаты экспортов в этой папке и спросить перед удалением"
     },
     {
-        pattern: /^Dropbox\s+for\s+Google\s+Antigravity$/i,
-        replace: () => "Dropbox для Google Antigravity"
-    },
-    {
         pattern: /^Find,\s*summarize,\s*share,\s*collect\s+uploads,\s*and\s+organize\s+your\s+Dropbox\s+files\s+in\s+Antigravity.*$/i,
         replace: () => "Находите, делайте сводки, делитесь, собирайте загрузки и упорядочивайте файлы Dropbox в Antigravity. Antigravity запрашивает подтверждение перед внесением изменений в ваши файлы."
     },
@@ -3943,14 +3886,6 @@ const regexTranslations = [
     {
         pattern: /^(?:Check|Проверка)\s+that\s+the\s+plugin\s+is\s+enabled,\s*then\s+open$/i,
         replace: () => "Убедитесь, что плагин включён, затем откройте"
-    },
-    {
-        pattern: /^Linear\s+for\s+Antigravity$/i,
-        replace: () => "Linear для Antigravity"
-    },
-    {
-        pattern: /^Bring\s+your\s+Linear\s+workspace\s+into\s+Antigravity$/i,
-        replace: () => "Подключите рабочее пространство Linear к Antigravity"
     },
     {
         pattern: /^Find\s+issues,\s*manage\s+projects,\s*and\s+keep\s+your\s+work\s+up\s+to\s+date\.\s*Connect\s+your\s+code\s+to\s+the\s+work\s+happening\s+in\s+Linear\.?$/i,
@@ -4391,24 +4326,9 @@ const regexTranslations = [
         }
     },
     {
-        // "Full View"
-        pattern: /^Full\s+View$/i,
-        replace: () => "Полный вид"
-    },
-    {
         // "No extensions available"
         pattern: /^No\s+extensions\s+available(\.?)$/i,
         replace: (match) => "Нет доступных расширений" + (match[1] || "")
-    },
-    {
-        // "Customize Sections"
-        pattern: /^Customize\s+Sections$/i,
-        replace: () => "Настроить разделы"
-    },
-    {
-        // "Modified Files"
-        pattern: /^Modified\s+Files$/i,
-        replace: () => "Изменённые файлы"
     },
     {
         // "Open File" / "Open Files" / "Open Folder" / "Open Folders"
@@ -4593,21 +4513,6 @@ const regexTranslations = [
         replace: () => "Сортировка"
     },
     {
-        // "Last Updated"
-        pattern: /^Last\s+Updated$/i,
-        replace: () => "По дате обновления"
-    },
-    {
-        // "Last Prompt"
-        pattern: /^Last\s+Prompt$/i,
-        replace: () => "По последнему запросу"
-    },
-    {
-        // "Custom Order"
-        pattern: /^Custom\s+Order$/i,
-        replace: () => "Пользовательский порядок"
-    },
-    {
         // "Toggle Maximize Auxiliary Pane"
         pattern: /^Toggle\s+Maximize\s+Auxiliary\s+Pane(?:\s+(.+))?$/i,
         replace: (match) => "Развернуть/восстановить дополнительную панель" + (match[1] ? (" " + match[1].trim()) : "")
@@ -4675,20 +4580,12 @@ const regexTranslations = [
         replace: () => "Показывать системные уведомления, когда требуется ваше действие или агент завершил работу."
     },
     {
-        pattern: /^Sound$/i,
-        replace: () => "Звук"
-    },
-    {
         pattern: /^Enable\s+Sounds\s+for\s+Agent\.?$/i,
         replace: () => "Включить звуки для агента"
     },
     {
         pattern: /^Play\s+a\s+sound\s+when\s+your\s+action\s+is\s+needed\s+or\s+the\s+agent\s+finishes\.?$/i,
         replace: () => "Воспроизводить звук, когда требуется ваше действие или агент завершил работу."
-    },
-    {
-        pattern: /^Volume$/i,
-        replace: () => "Громкость"
     },
     {
         pattern: /^Set\s+the\s+volume\s+of\s+agent\s+sounds\.?$/i,
@@ -5140,16 +5037,8 @@ const regexTranslations = [
         replace: () => "Развёртывайте и размещайте свои приложения, сайты и их бэкенды."
     },
     {
-        pattern: /^Developer\s+Tools$/i,
-        replace: () => "Инструменты разработчика"
-    },
-    {
         pattern: /^APIs,\s*services,\s*and\s+tools\s+to\s+build,\s*test,\s*secure,\s*and\s+run\s+your\s+apps\.?$/i,
         replace: () => "API, сервисы и инструменты для сборки, тестирования, защиты и запуска ваших приложений."
-    },
-    {
-        pattern: /^Business$/i,
-        replace: () => "Бизнес"
     },
     {
         pattern: /^Payments,\s*CRM,\s*accounting,\s*data,\s*identity,\s*customer\s+support,\s*marketing,\s*and\s+workflow\s+automation\.?$/i,
@@ -5340,15 +5229,6 @@ const regexTranslations = [
         // Marketplace pagination link: "+ See 6 more", "See 6 more", "+ See more", "See more"
         pattern: /^(\+?\s*)See\s+(?:(\d+)\s+)?more$/i,
         replace: (match) => `${match[1] ? '+ ' : ''}Показать ещё${match[2] ? ' ' + match[2] : ''}`
-    },
-    {
-        // Context menu items
-        pattern: /^Disable$/i,
-        replace: () => "Отключить"
-    },
-    {
-        pattern: /^Remove$/i,
-        replace: () => "Удалить"
     },
     {
         // MCP button tooltips
@@ -5778,11 +5658,6 @@ const regexTranslations = [
         }
     },
     {
-        // "Cut"
-        pattern: /^Cut$/i,
-        replace: () => "Вырезать"
-    },
-    {
         // "Copy" / "Copy!"
         pattern: /^Copy!?$/i,
         replace: (m) => m[0].endsWith('!') ? "Копировать!" : "Копировать"
@@ -5791,36 +5666,6 @@ const regexTranslations = [
         // "Copied" / "Copied!"
         pattern: /^Copied!?$/i,
         replace: (m) => m[0].endsWith('!') ? "Скопировано!" : "Скопировано"
-    },
-    {
-        // "Paste"
-        pattern: /^Paste$/i,
-        replace: () => "Вставить"
-    },
-    {
-        // "Select All"
-        pattern: /^Select\s+All$/i,
-        replace: () => "Выделить всё"
-    },
-    {
-        // "Undo"
-        pattern: /^Undo$/i,
-        replace: () => "Отменить"
-    },
-    {
-        // "Redo"
-        pattern: /^Redo$/i,
-        replace: () => "Повторить"
-    },
-    {
-        // "Copy code" / "Copy Code"
-        pattern: /^Copy\s+code$/i,
-        replace: () => "Скопировать код"
-    },
-    {
-        // "Copy to clipboard"
-        pattern: /^Copy\s+to\s+clipboard$/i,
-        replace: () => "Копировать в буфер обмена"
     },
     {
         // "Working..." / "Working.." / "Working." / "Working"
@@ -7108,28 +6953,8 @@ const regexTranslations = [
         replace: () => "Восстановить закрытую вкладку"
     },
     {
-        pattern: /^Move\s+Conversation\s+Up$/i,
-        replace: () => "Переместить диалог вверх"
-    },
-    {
-        pattern: /^Move\s+Conversation\s+Down$/i,
-        replace: () => "Переместить диалог вниз"
-    },
-    {
         pattern: /^Permission\s+Presets?$/i,
         replace: (m) => /s$/i.test(m[0]) ? "Профили разрешений" : "Профиль разрешений"
-    },
-    {
-        pattern: /^Built-in\s+Browser$/i,
-        replace: () => "Встроенный браузер"
-    },
-    {
-        pattern: /^External\s+Browser$/i,
-        replace: () => "Внешний браузер"
-    },
-    {
-        pattern: /^Open\s+Links\s+In$/i,
-        replace: () => "Открывать ссылки в"
     },
     {
         pattern: /^Configure\s+link\s+opening\s+and\s+built-in\s+browser\s+preferences\.?$/i,
@@ -7142,22 +6967,6 @@ const regexTranslations = [
     {
         pattern: /^Local\s+Checkout(?:\s*([>˅^v\u02c5\u2304\u25bc\u25be\u2228\ufe40\u2303]|[^a-zA-Z0-9\s]+))?$/i,
         replace: (match) => "Локальная рабочая копия" + (match[1] ? " " + match[1].trim() : "")
-    },
-    {
-        pattern: /^New\s+Worktree$/i,
-        replace: () => "Новое рабочее дерево"
-    },
-    {
-        pattern: /^Featured$/i,
-        replace: () => "Рекомендуемое"
-    },
-    {
-        pattern: /^Details$/i,
-        replace: () => "Подробнее"
-    },
-    {
-        pattern: /^Developer$/i,
-        replace: () => "Разработчик"
     },
     {
         pattern: /^Website(?:\s*([↗⧉]|[^a-zA-Z0-9\s]+))?$/i,

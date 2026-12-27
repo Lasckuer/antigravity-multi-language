@@ -314,7 +314,7 @@ function renderRuSearchSuggestions(inputEl, results) {
         bar.appendChild(btn);
     }
 
-    const isRu = typeof isEnglishMode === 'function' ? !isEnglishMode() : true;
+    const isRu = typeof isRussianMode === 'function' ? isRussianMode() : (typeof isEnglishMode === 'function' ? !isEnglishMode() : true);
     bar.setAttribute('aria-label', isRu ? 'Подсказки перевода запроса RU на EN' : 'RU-to-EN search query suggestions');
     const hint = document.createElement('span');
     hint.className = 'agy-rs-hint';
@@ -390,7 +390,7 @@ function syncRuSearchState(enabled) {
     style.textContent = buildRuSearchCss();
     (document.head || document.documentElement).appendChild(style);
 
-    const isRu = typeof isEnglishMode === 'function' ? !isEnglishMode() : true;
+    const isRu = typeof isRussianMode === 'function' ? isRussianMode() : (typeof isEnglishMode === 'function' ? !isEnglishMode() : true);
     const bar = document.createElement('div');
     bar.id = 'antigravity-ru-search-bar';
     bar.setAttribute('role', 'region');

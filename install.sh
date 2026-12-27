@@ -171,9 +171,18 @@ verify_entry "ru-localization.js" "${SOURCE_ROOT}/dist/ru-localization.js"
 verify_entry "patcher.cjs"        "${SOURCE_ROOT}/patcher.cjs"
 verify_entry "build.cjs"          "${SOURCE_ROOT}/build.cjs"
 verify_entry "launch.cjs"         "${SOURCE_ROOT}/launch.cjs"
-if [[ -f "${SOURCE_ROOT}/update.cjs" ]] && grep -qE '[[:space:]]\*?update\.cjs$' "$SUMS_FILE"; then
-    verify_entry "update.cjs"     "${SOURCE_ROOT}/update.cjs"
-fi
+for opt_file in update.cjs launch.vbs package.json package-lock.json install.ps1 install.sh; do
+    if grep -qE "[[:space:]]\\*?${opt_file//./\\.}$" "$SUMS_FILE"; then
+        verify_entry "$opt_file" "${SOURCE_ROOT}/${opt_file}"
+    fi
+done
+
+ALLOWED_ENTRIES=(
+    dist src locales docs assets
+    patcher.cjs build.cjs launch.cjs launch.vbs update.cjs lint-dict.cjs test.cjs
+    install.ps1 install.sh package.json package-lock.json
+    LICENSE CHANGELOG.md README.md
+)
 
 echo "[antigravity-ru] Installing verified files to ${INSTALL_DIR}..."
 run_as_user mkdir -p "$INSTALL_DIR"
@@ -182,9 +191,10 @@ if [[ -f "${INSTALL_DIR}/src/custom-dict.json" ]]; then
     CUSTOM_DICT_BAK="${STAGE_DIR}/custom-dict.json.bak"
     cp "${INSTALL_DIR}/src/custom-dict.json" "$CUSTOM_DICT_BAK"
 fi
-for item in "$SOURCE_ROOT"/* "$SOURCE_ROOT"/.[!.]*; do
+for base in "${ALLOWED_ENTRIES[@]}"; do
+    item="${SOURCE_ROOT}/${base}"
     [[ -e "$item" ]] || continue
-    base="$(basename "$item")"
+    [[ -L "$item" ]] && continue
     rm -rf "${INSTALL_DIR:?}/${base}"
     run_as_user cp -R "$item" "${INSTALL_DIR}/${base}"
 done

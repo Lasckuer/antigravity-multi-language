@@ -125,8 +125,11 @@ const AGY_PRIVACY_PATTERNS = [
     { id: 'api_token', re: /\b(?:AIza[0-9A-Za-z\-_]{35,}|gh[pousr]_[A-Za-z0-9_]{36,}|github_pat_[A-Za-z0-9_]{22,}|sk-(?:proj-|ant-api\d+-|live_|test_)?[A-Za-z0-9\-_]{20,}|(?:AKIA|ASIA)[0-9A-Z]{16}|xox[baprs]-[0-9A-Za-z\-]{10,}|\d{8,10}:[A-Za-z0-9_-]{35}|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})\b/g, group: 0 }
 ];
 
+const AGY_PRIVACY_FAST_PREFILTER_RE = /[@:/\\=.]|(?:AIza|gh[pousr]_|github_pat_|sk-|AKIA|ASIA|xox[baprs]-|eyJ)/;
+
 function findPrivacySpans(text) {
     if (!text || typeof text !== 'string' || text.length < 5) return [];
+    if (!AGY_PRIVACY_FAST_PREFILTER_RE.test(text)) return [];
     const spans = [];
     for (let i = 0; i < AGY_PRIVACY_PATTERNS.length; i++) {
         const pat = AGY_PRIVACY_PATTERNS[i];
@@ -337,7 +340,7 @@ function clearCommandShields() {
 
 function scanChatCodeBlocksForShield() {
     if (!agyShieldState.commandShield || typeof document === 'undefined' || !document.querySelectorAll) return;
-    const isRu = typeof isEnglishMode === 'function' ? !isEnglishMode() : true;
+    const isRu = typeof isRussianMode === 'function' ? isRussianMode() : (typeof isEnglishMode === 'function' ? !isEnglishMode() : true);
     const pres = document.querySelectorAll('pre');
 
     for (let i = 0; i < pres.length; i++) {
@@ -487,7 +490,7 @@ function updatePrivacyPillUi() {
         agyShieldState.pillTextEl = txt;
     }
 
-    const isRu = typeof isEnglishMode === 'function' ? !isEnglishMode() : true;
+    const isRu = typeof isRussianMode === 'function' ? isRussianMode() : (typeof isEnglishMode === 'function' ? !isEnglishMode() : true);
     const n = agyShieldState.maskedCount;
     if (agyShieldState.pillEl) {
         agyShieldState.pillEl.setAttribute('aria-label', isRu ? 'Выключить шторку приватности' : 'Disable Privacy Curtain');

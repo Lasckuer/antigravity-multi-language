@@ -40,23 +40,32 @@ function syncUntranslatedSlotOnParent(node, rawText) {
             }
         }
     }
-    if (!anyStillTranslated && directTextNodes.length <= 1) {
+    if (!anyStillTranslated) {
         parent.removeAttribute('data-translated');
         parent.removeAttribute('data-original-text');
         parent.removeAttribute('data-original-nodes');
         return;
     }
-    if (nodeIdx >= 0 && parent.hasAttribute('data-original-nodes')) {
-        try {
-            const parsedOrig = JSON.parse(parent.getAttribute('data-original-nodes'));
-            if (Array.isArray(parsedOrig) && parsedOrig.length === directTextNodes.length) {
-                parsedOrig[nodeIdx] = rawText;
-                parent.setAttribute('data-original-nodes', JSON.stringify(parsedOrig));
-            }
-        } catch (e) {}
+    if (nodeIdx >= 0) {
+        let updatedOrigNodes = null;
+        if (parent.hasAttribute('data-original-nodes')) {
+            try {
+                const parsedOrig = JSON.parse(parent.getAttribute('data-original-nodes'));
+                if (Array.isArray(parsedOrig) && parsedOrig.length === directTextNodes.length) {
+                    parsedOrig[nodeIdx] = rawText;
+                    updatedOrigNodes = parsedOrig;
+                }
+            } catch (e) {}
+        }
+        if (!updatedOrigNodes) {
+            updatedOrigNodes = directTextNodes.map((dn, idx) => (idx === nodeIdx ? rawText : dn.nodeValue));
+        }
+        parent.setAttribute('data-original-nodes', JSON.stringify(updatedOrigNodes));
     }
     if (directTextNodes.length === 1) {
         parent.setAttribute('data-original-text', rawText);
+    } else if (parent.hasAttribute('data-original-text')) {
+        parent.removeAttribute('data-original-text');
     }
 }
 
@@ -140,13 +149,84 @@ const AGY_FILENAME_ONLY_EXACT = new Set(["domain / endpoint","tasks / assertions
 const AGY_FILENAME_ONLY_PREFIXES = ["copy","copied","the subagent","message from ","sincpro ","inspecting ","extracting ","listing ","reading ","testing ","searching ","checking ","upgrading ","reverting ","downloading ","untracked ","schema ","contract ","validator ","dispatch_cli ","git pickaxe ","fix with agent:","hello, ","find, check, and register","change the content, design","change who can access","bring a named existing","verify a spacefast","проверка a spacefast","develop an idea","bootstrap directory","interactive ideation","the elephant resolution","manages arize","creates,","creates and manages","adds arize ax","audits instrumentation","generates deep links","optimizes, improves","use when ","downloads, exports","safely review and apply","run coderabbit","запуск coderabbit","create, update, or validate","создать, update, or validate","создано, update, or validate","keep your coding agent","investigate ","help me ","open this pane from a conversation","swarms started in this conversation","settings for ","agent settings and permissions for ","manage ","run zoho books","запуск zoho books","run a query against","запуск a query against","check the health of","check the confirmation box","runs one read-only sql","ask a question of the live web","connect to your managed looker","connect antigravity to your managed","1. register the oauth","2. enable and authenticate","looker developer onboarding","guide for connecting to and using the looker","master developer skill for auditing","use this skill","overview of lookml","guidelines for lookml","deep dive into lookml","guide to using lookml","standards and best practices for writing lookml"];
 const AGY_FILENAME_ONLY_INCLUDES = ["what can we get done"];
 
+const _agyPrefixCharIndexCache = new WeakMap();
+function getPrefixBucketForValue(prefixes, firstChar) {
+    let charMap = _agyPrefixCharIndexCache.get(prefixes);
+    if (!charMap) {
+        charMap = new Map();
+        for (let i = 0; i < prefixes.length; i++) {
+            const p = prefixes[i];
+            if (!p) continue;
+            const c = p[0];
+            let bucket = charMap.get(c);
+            if (!bucket) { bucket = []; charMap.set(c, bucket); }
+            bucket.push(p);
+        }
+        _agyPrefixCharIndexCache.set(prefixes, charMap);
+    }
+    return charMap.get(firstChar) || null;
+}
+
 function agyMatchesPhraseLists(v, exactSet, prefixes, includes) {
+    if (!v) return false;
     if (exactSet.has(v)) return true;
-    for (let i = 0; i < prefixes.length; i++) {
-        if (v.startsWith(prefixes[i])) return true;
+    const prefBucket = getPrefixBucketForValue(prefixes, v[0]);
+    if (prefBucket) {
+        for (let i = 0; i < prefBucket.length; i++) {
+            if (v.startsWith(prefBucket[i])) return true;
+        }
     }
     for (let i = 0; i < includes.length; i++) {
         if (v.includes(includes[i])) return true;
+    }
+    return false;
+}
+
+function hasAddIconChildElement(root) {
+    if (!root || !root.childNodes) return false;
+    const stack = [root];
+    while (stack.length > 0) {
+        const cur = stack.pop();
+        if (!cur || cur.nodeType !== 1) continue;
+        const kids = cur.childNodes || [];
+        if (kids.length === 1 && kids[0] && kids[0].nodeType === 3 && (kids[0].nodeValue || '').trim() === 'add') {
+            return true;
+        }
+        for (let i = 0; i < kids.length; i++) {
+            if (kids[i] && kids[i].nodeType === 1) stack.push(kids[i]);
+        }
+    }
+    return false;
+}
+
+const AGY_HARD_IGNORED_IDS = new Set([
+    'antigravity-ru-switcher-wrap',
+    'antigravity-ru-switcher',
+    'antigravity-ru-panel',
+    'antigravity-ru-collector',
+    'antigravity-ru-secret-banner'
+]);
+const AGY_HARD_IGNORED_TAGS = new Set(['SCRIPT', 'STYLE', 'CODE', 'PRE']);
+const AGY_HARD_IGNORED_CLASS_RE = /(?:^|\s)(?:agy-ru-code-fold-bar|code-block|code-line|line-content|notebook-code-input|notebook-code-outputs|view-lines|view-line|margin-view-overlays|minimap|xterm|terminal-container)(?:\s|$)/;
+const AGY_HARD_IGNORED_CLOSEST_SEL = '#antigravity-ru-switcher-wrap, #antigravity-ru-switcher, #antigravity-ru-panel, #antigravity-ru-collector, #antigravity-ru-secret-banner, .agy-ru-code-fold-bar, [data-i18n-managed="external"], [data-agy-no-translate="1"], [data-agy-native-settings="1"], script, style, [contenteditable="true"], code, pre, .code-block, .code-line, .line-content, .notebook-code-input, .notebook-code-outputs, [data-testid="background-task-command"], span.token, .view-lines, .view-line, .margin-view-overlays, .minimap, .xterm, .terminal-container';
+
+function isHardIgnoredElement(el) {
+    if (!el || el.nodeType !== 1) return false;
+    const tag = el.tagName;
+    if (AGY_HARD_IGNORED_TAGS.has(tag)) return true;
+    if (el.id && AGY_HARD_IGNORED_IDS.has(el.id)) return true;
+    if (el.contentEditable === 'true') return true;
+    if (el.getAttribute) {
+        if (el.getAttribute('data-agy-no-translate') === '1') return true;
+        if (el.getAttribute('data-agy-native-settings') === '1') return true;
+        if (el.getAttribute('data-i18n-managed') === 'external') return true;
+        if (el.getAttribute('contenteditable') === 'true') return true;
+        if (el.getAttribute('data-testid') === 'background-task-command') return true;
+    }
+    const cls = typeof el.className === 'string' ? el.className : '';
+    if (cls) {
+        if (AGY_HARD_IGNORED_CLASS_RE.test(cls)) return true;
+        if (tag === 'SPAN' && /(?:^|\s)token(?:\s|$)/.test(cls)) return true;
     }
     return false;
 }
@@ -157,118 +237,7 @@ function shouldIgnore(node) {
         return false;
     }
 
-    const textVal = normalizeText(node.nodeValue || node.textContent || '').toLowerCase();
-    const ariaVal = normalizeText(node.getAttribute && node.getAttribute('aria-label') || '').toLowerCase();
-    const titleVal = normalizeText(node.getAttribute && node.getAttribute('title') || '').toLowerCase();
-    const tooltipVal = normalizeText(node.getAttribute && node.getAttribute('data-tooltip') || '').toLowerCase();
-    const placeholderVal = normalizeText(node.getAttribute && node.getAttribute('placeholder') || '').toLowerCase();
-
-    let _parentTextCache = null;
-    let _fullContextCache = null;
-    let _troubleshootingCache = null;
-    const getParentText = () => {
-        if (_parentTextCache === null) {
-            _parentTextCache = (node.parentElement ? (node.parentElement.textContent || '') : '').toLowerCase();
-        }
-        return _parentTextCache;
-    };
-    const getFullContext = () => {
-        if (_fullContextCache === null) {
-            const gp = (node.parentElement && node.parentElement.parentElement ? (node.parentElement.parentElement.textContent || '') : '').toLowerCase();
-            _fullContextCache = getParentText() + ' ' + gp;
-        }
-        return _fullContextCache;
-    };
-    const isTroubleshootingSentence = () => {
-        if (_troubleshootingCache === null) {
-            const ctx = getFullContext();
-            _troubleshootingCache = (
-                ctx.includes('troubleshooting_guide') ||
-                ctx.includes('troubleshooting guide') ||
-                ctx.includes('руководстве по устранению неполадок') ||
-                ctx.includes('подробнее см. в')
-            );
-        }
-        return _troubleshootingCache;
-    };
-
     const checkEl = (node.nodeType === 1 ? node : node.parentElement);
-    const isPluginFrame = (typeof window !== 'undefined' && window.location && window.location.protocol === 'plugin:');
-    const isInsideSwarmPostOrCode = !!(checkEl && typeof checkEl.closest === 'function' && checkEl.closest('.msg-body, pre, code, kbd, .code-block, .code-line, .line-content'));
-    const isInsideCodeOrPre = !!(checkEl && typeof checkEl.closest === 'function' && checkEl.closest('code, pre, .code-block, .code-line, .line-content, .notebook-code-input, .notebook-code-outputs, [data-testid="background-task-command"], span.token'));
-
-    const isPluginMarketplaceOverlay = !!(typeof window !== 'undefined' && window.location && window.location.search && window.location.search.includes('marketplace=') && !(node.parentElement && typeof node.parentElement.closest === 'function' && node.parentElement.closest('.message-content, .message-text, .chat-output')));
-
-    const isMatchSpecial = (val) => {
-        if (!val) return false;
-        const activeDict = getActiveDictionary();
-        if (!isInsideCodeOrPre && (val.includes(' ') || (isPluginFrame && !isInsideSwarmPostOrCode) || isPluginMarketplaceOverlay || (typeof window !== 'undefined' && window.location && window.location.pathname && window.location.pathname.startsWith('/customizations'))) && lookupDictValue(activeDict, val)) return true;
-        if (agyMatchesPhraseLists(val, AGY_SHARED_UI_EXACT, AGY_SHARED_UI_PREFIXES, AGY_SHARED_UI_INCLUDES)) return true;
-        if (agyMatchesPhraseLists(val, AGY_SPECIAL_ONLY_EXACT, AGY_SPECIAL_ONLY_PREFIXES, AGY_SPECIAL_ONLY_INCLUDES)) return true;
-        return (
-            /^\d+\s*(?:s|sec|m|min|h|hr|d|w|wk|mo|mos|yr|y)$/.test(val) ||
-            /^\d+\s*(?:h|hr)\s+\d+\s*(?:m|min)$/.test(val) ||
-            /^\d+\s*(?:m|min)\s+\d+\s*(?:s|sec)$/.test(val) ||
-            /^\d+\s+pinned(?:\s+conversations?)?$/i.test(val) ||
-            /^show\s+\d+\s+earlier\s+steps?$/i.test(val) ||
-            /^\d+\s+comments?$/i.test(val) ||
-            /^\d+\s+blocked$/i.test(val) ||
-            /^cron\s*\(/i.test(val) ||
-            /^every\s+\d+\s+(?:seconds?|minutes?|hours?|days?)/i.test(val) ||
-            /^daily\s+at\s+\d/i.test(val) ||
-            /^(?:weekdays|weekends|sundays|mondays|tuesdays|wednesdays|thursdays|fridays|saturdays|(?:sun|mon|tue|wed|thu|fri|sat)\b.*)\s+at\s+\d/i.test(val) ||
-            /^monthly\s+on\s+the\s+/i.test(val) ||
-            /^next\s+run\s+(?:today|tomorrow|on\s+)/i.test(val) ||
-            /^(?:\d+\s*(?:s|sec|secs|second|seconds|m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days|w|wk|wks|week|weeks|mo|mos|month|months|y|yr|yrs|year|years)|(?:a|an|a\s+few|several)\s+(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?))\s+ago$/i.test(val) ||
-            /^question\s+\d+\s+of\s+\d+$/i.test(val) ||
-            /^turns?\s+\d+/i.test(val) ||
-            /\b\d+\s+turns?$/i.test(val) ||
-            /^\d+\s+of\s+\d+$/i.test(val) ||
-            /^card\s+\d+\s+of\s+\d+$/i.test(val) ||
-            /^step\s+\d+\s+of\s+\d+$/i.test(val) ||
-            (val === 'of' && /^(?:(?:card|карточка|step|шаг|page|страница|question|вопрос|turn|ход)\s+)?\d+\s+of\s+\d+$/i.test(getParentText().trim())) ||
-            (val === 'card' && /(?:^|\s)(?:card|карточка)\s*\d+\s+(?:of|из)\s+\d+/i.test(getFullContext())) ||
-            (val === 'hold' && /(?:to upload|to add to agent|для загрузки|чтобы добавить)/i.test(getFullContext())) ||
-            /^show\s+\d+\s+more/i.test(val) ||
-            ((val === 'show' || val === 'more...' || val === 'more…' || val === 'more') && /^(?:show|показать(?:\s+ещё)?)\s+\d+\s+(?:more(?:\.{3}|…)?|\.{3}|…)$/i.test(getParentText().trim())) ||
-            /^(?:\d+(?:\.\d+)?\s*(?:s|sec|secs|second|seconds|m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days)\s*)+timer\b/i.test(val) ||
-            /^(?:(?:found|listing|killing|killed|started|starting|asking|asked|найдено|найден|найдена)\s+)?\d+\s+(?:subagents?|субагент(?:а|ов)?|tasks?|задач[аи]?|results?|результат(?:а|ов)?|questions?|вопрос(?:а|ов)?)(?:\s*[>˅^v\u02c5\u2304\u25bc\u25be\u2228\ufe40›»])?$/i.test(val) ||
-            /^(?:(?:defined|defining|killing|killed)\s+)?[a-z0-9_\-]+\s+subagent(?:\s*[>˅^v\u02c5\u2304\u25bc\u25be\u2228\ufe40›»])?$/i.test(val) ||
-            /^\d+\s+subagents?$/i.test(val) ||
-            /^\d+(?:\.\d+)?\s*(?:s|sec|secs|m|min|mins|h|hr|hrs|d|day|days)(?:\s+\d+(?:\.\d+)?\s*(?:s|sec|secs|m|min|mins|h|hr|hrs))?(?:\s*[>˅^v\u02c5\u2304\u25bc\u25be\u2228\ufe40›»])?$/i.test(val) ||
-            val.endsWith('new tab') ||
-            val.endsWith(' finished') ||
-            (val.startsWith('the subagent') && (val.includes('encountered an error') || val.includes('stopped or failed'))) ||
-            (val.startsWith('for ') && /\b\d+\s*(s|sec|m|min|h|d)\b/i.test(val)) ||
-            val.endsWith(' stat') ||
-            val.endsWith(' help') ||
-            val.endsWith(' body') ||
-            val.endsWith(' toolchain') ||
-            val.endsWith('on macos).') ||
-            /^background\s+commands?(?:\s+\d+)?$/i.test(val) ||
-            /^(?:\d+(?:\.\d+)?\s*(?:s|sec|secs|m|min|mins|h|hr|hrs|d|day|days)\s*)+timer$/i.test(val) ||
-            /^\+?\s*\d+\s+more\s+lines?(?:\.{3}|…)?$/i.test(val) ||
-            /^cancel\s*\(/i.test(val) ||
-            /^tool\s+(arguments?|outputs?|inputs?|results?|parameters?|calls?)$/i.test(val) ||
-            /^\d+\s+turns?$/i.test(val) ||
-            /^(?:\d{1,2}:\d{2}(?:\s*[ap]m)?\s+)?\d+\s+(?:(?:image|file|video|audio|media|code)\s+)?attachments?$/i.test(val) ||
-            /^\d+\s*(?:s|m|h|hr|hour|hours|d|day|days)[\s-]*limit$/i.test(val) ||
-            /\blimit,\s*resets\s+in\b/i.test(val) ||
-            /,\s*resets\s+in\s+(?:<\s*)?\d+\s*[smhd]/i.test(val) ||
-            val.endsWith('% left') ||
-            val.endsWith('% remaining') ||
-            (val.startsWith('search ') && val.includes('in transcript')) ||
-            ((
-                val === 'see our' ||
-                val === 'see our:' ||
-                val.startsWith('for more help') ||
-                val.startsWith('see our')
-            ) && isTroubleshootingSentence())
-        );
-    };
-
-    const isSpecialUiText = isMatchSpecial(textVal) || isMatchSpecial(ariaVal) || isMatchSpecial(titleVal) || isMatchSpecial(tooltipVal) || isMatchSpecial(placeholderVal);
-
     if (checkEl && typeof checkEl.closest === 'function') {
         if (checkEl.closest('#antigravity-ru-switcher-wrap, #antigravity-ru-switcher, #antigravity-ru-panel, #antigravity-ru-collector, #antigravity-ru-secret-banner, [data-agy-no-translate="1"], [data-agy-native-settings="1"], script, style, [contenteditable="true"], code, pre, .code-block, .code-line, .line-content, .notebook-code-input, .notebook-code-outputs, [data-testid="background-task-command"], span.token, .view-lines, .view-line, .margin-view-overlays, .minimap, .xterm, .terminal-container')) {
             return true;
@@ -284,6 +253,123 @@ function shouldIgnore(node) {
     if (isProtectedChatOrDocProse(node)) {
         return true;
     }
+
+    const textVal = normalizeText(node.nodeValue || node.textContent || '').toLowerCase();
+    const isPluginFrame = (typeof window !== 'undefined' && window.location && window.location.protocol === 'plugin:');
+    let _specialUiTextCache = null;
+
+    const getIsSpecialUiText = () => {
+        if (_specialUiTextCache !== null) return _specialUiTextCache;
+        let _parentTextCache = null;
+        let _fullContextCache = null;
+        let _troubleshootingCache = null;
+        const getParentText = () => {
+            if (_parentTextCache === null) {
+                _parentTextCache = (node.parentElement ? (node.parentElement.textContent || '') : '').toLowerCase();
+            }
+            return _parentTextCache;
+        };
+        const getFullContext = () => {
+            if (_fullContextCache === null) {
+                const gp = (node.parentElement && node.parentElement.parentElement ? (node.parentElement.parentElement.textContent || '') : '').toLowerCase();
+                _fullContextCache = getParentText() + ' ' + gp;
+            }
+            return _fullContextCache;
+        };
+        const isTroubleshootingSentence = () => {
+            if (_troubleshootingCache === null) {
+                const ctx = getFullContext();
+                _troubleshootingCache = (
+                    ctx.includes('troubleshooting_guide') ||
+                    ctx.includes('troubleshooting guide') ||
+                    ctx.includes('руководстве по устранению неполадок') ||
+                    ctx.includes('подробнее см. в')
+                );
+            }
+            return _troubleshootingCache;
+        };
+        const ariaVal = normalizeText(node.getAttribute && node.getAttribute('aria-label') || '').toLowerCase();
+        const titleVal = normalizeText(node.getAttribute && node.getAttribute('title') || '').toLowerCase();
+        const tooltipVal = normalizeText(node.getAttribute && node.getAttribute('data-tooltip') || '').toLowerCase();
+        const placeholderVal = normalizeText(node.getAttribute && node.getAttribute('placeholder') || '').toLowerCase();
+        const isInsideSwarmPostOrCode = !!(checkEl && typeof checkEl.closest === 'function' && checkEl.closest('.msg-body, pre, code, kbd, .code-block, .code-line, .line-content'));
+        const isInsideCodeOrPre = !!(checkEl && typeof checkEl.closest === 'function' && checkEl.closest('code, pre, .code-block, .code-line, .line-content, .notebook-code-input, .notebook-code-outputs, [data-testid="background-task-command"], span.token'));
+        const isPluginMarketplaceOverlay = !!(typeof window !== 'undefined' && window.location && window.location.search && window.location.search.includes('marketplace=') && !(node.parentElement && typeof node.parentElement.closest === 'function' && node.parentElement.closest('.message-content, .message-text, .chat-output')));
+
+        const isMatchSpecial = (val) => {
+            if (!val) return false;
+            const activeDict = getActiveDictionary();
+            if (!isInsideCodeOrPre && (val.includes(' ') || (isPluginFrame && !isInsideSwarmPostOrCode) || isPluginMarketplaceOverlay || (typeof window !== 'undefined' && window.location && window.location.pathname && window.location.pathname.startsWith('/customizations'))) && lookupDictValue(activeDict, val)) return true;
+            if (agyMatchesPhraseLists(val, AGY_SHARED_UI_EXACT, AGY_SHARED_UI_PREFIXES, AGY_SHARED_UI_INCLUDES)) return true;
+            if (agyMatchesPhraseLists(val, AGY_SPECIAL_ONLY_EXACT, AGY_SPECIAL_ONLY_PREFIXES, AGY_SPECIAL_ONLY_INCLUDES)) return true;
+            return (
+                /^\d+\s*(?:s|sec|m|min|h|hr|d|w|wk|mo|mos|yr|y)$/.test(val) ||
+                /^\d+\s*(?:h|hr)\s+\d+\s*(?:m|min)$/.test(val) ||
+                /^\d+\s*(?:m|min)\s+\d+\s*(?:s|sec)$/.test(val) ||
+                /^\d+\s+pinned(?:\s+conversations?)?$/i.test(val) ||
+                /^show\s+\d+\s+earlier\s+steps?$/i.test(val) ||
+                /^\d+\s+comments?$/i.test(val) ||
+                /^\d+\s+blocked$/i.test(val) ||
+                /^cron\s*\(/i.test(val) ||
+                /^every\s+\d+\s+(?:seconds?|minutes?|hours?|days?)/i.test(val) ||
+                /^daily\s+at\s+\d/i.test(val) ||
+                /^(?:weekdays|weekends|sundays|mondays|tuesdays|wednesdays|thursdays|fridays|saturdays|(?:sun|mon|tue|wed|thu|fri|sat)\b.*)\s+at\s+\d/i.test(val) ||
+                /^monthly\s+on\s+the\s+/i.test(val) ||
+                /^next\s+run\s+(?:today|tomorrow|on\s+)/i.test(val) ||
+                /^(?:\d+\s*(?:s|sec|secs|second|seconds|m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days|w|wk|wks|week|weeks|mo|mos|month|months|y|yr|yrs|year|years)|(?:a|an|a\s+few|several)\s+(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?))\s+ago$/i.test(val) ||
+                /^question\s+\d+\s+of\s+\d+$/i.test(val) ||
+                /^turns?\s+\d+/i.test(val) ||
+                /\b\d+\s+turns?$/i.test(val) ||
+                /^\d+\s+of\s+\d+$/i.test(val) ||
+                /^card\s+\d+\s+of\s+\d+$/i.test(val) ||
+                /^step\s+\d+\s+of\s+\d+$/i.test(val) ||
+                (val === 'of' && /^(?:(?:card|карточка|step|шаг|page|страница|question|вопрос|turn|ход)\s+)?\d+\s+of\s+\d+$/i.test(getParentText().trim())) ||
+                (val === 'card' && /(?:^|\s)(?:card|карточка)\s*\d+\s+(?:of|из)\s+\d+/i.test(getFullContext())) ||
+                (val === 'hold' && /(?:to upload|to add to agent|для загрузки|чтобы добавить)/i.test(getFullContext())) ||
+                /^show\s+\d+\s+more/i.test(val) ||
+                ((val === 'show' || val === 'more...' || val === 'more…' || val === 'more') && /^(?:show|показать(?:\s+ещё)?)\s+\d+\s+(?:more(?:\.{3}|…)?|\.{3}|…)$/i.test(getParentText().trim())) ||
+                /^(?:\d+(?:\.\d+)?\s*(?:s|sec|secs|second|seconds|m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days)\s*)+timer\b/i.test(val) ||
+                /^(?:(?:found|listing|killing|killed|started|starting|asking|asked|найдено|найден|найдена)\s+)?\d+\s+(?:subagents?|субагент(?:а|ов)?|tasks?|задач[аи]?|results?|результат(?:а|ов)?|questions?|вопрос(?:а|ов)?)(?:\s*[>˅^v\u02c5\u2304\u25bc\u25be\u2228\ufe40›»])?$/i.test(val) ||
+                /^(?:(?:defined|defining|killing|killed)\s+)?[a-z0-9_\-]+\s+subagent(?:\s*[>˅^v\u02c5\u2304\u25bc\u25be\u2228\ufe40›»])?$/i.test(val) ||
+                /^\d+\s+subagents?$/i.test(val) ||
+                /^\d+(?:\.\d+)?\s*(?:s|sec|secs|m|min|mins|h|hr|hrs|d|day|days)(?:\s+\d+(?:\.\d+)?\s*(?:s|sec|secs|m|min|mins|h|hr|hrs))?(?:\s*[>˅^v\u02c5\u2304\u25bc\u25be\u2228\ufe40›»])?$/i.test(val) ||
+                val.endsWith('new tab') ||
+                val.endsWith(' finished') ||
+                (val.startsWith('the subagent') && (val.includes('encountered an error') || val.includes('stopped or failed'))) ||
+                (val.startsWith('for ') && /\b\d+\s*(s|sec|m|min|h|d)\b/i.test(val)) ||
+                val.endsWith(' stat') ||
+                val.endsWith(' help') ||
+                val.endsWith(' body') ||
+                val.endsWith(' toolchain') ||
+                val.endsWith('on macos).') ||
+                /^background\s+commands?(?:\s+\d+)?$/i.test(val) ||
+                /^(?:\d+(?:\.\d+)?\s*(?:s|sec|secs|m|min|mins|h|hr|hrs|d|day|days)\s*)+timer$/i.test(val) ||
+                /^\+?\s*\d+\s+more\s+lines?(?:\.{3}|…)?$/i.test(val) ||
+                /^cancel\s*\(/i.test(val) ||
+                /^tool\s+(arguments?|outputs?|inputs?|results?|parameters?|calls?)$/i.test(val) ||
+                /^\d+\s+turns?$/i.test(val) ||
+                /^(?:\d{1,2}:\d{2}(?:\s*[ap]m)?\s+)?\d+\s+(?:(?:image|file|video|audio|media|code)\s+)?attachments?$/i.test(val) ||
+                /^\d+\s*(?:s|m|h|hr|hour|hours|d|day|days)[\s-]*limit$/i.test(val) ||
+                /\blimit,\s*resets\s+in\b/i.test(val) ||
+                /,\s*resets\s+in\s+(?:<\s*)?\d+\s*[smhd]/i.test(val) ||
+                val.endsWith('% left') ||
+                val.endsWith('% remaining') ||
+                (val.startsWith('search ') && val.includes('in transcript')) ||
+                ((
+                    val === 'see our' ||
+                    val === 'see our:' ||
+                    val.startsWith('for more help') ||
+                    val.startsWith('see our')
+                ) && isTroubleshootingSentence())
+            );
+        };
+        _specialUiTextCache = isMatchSpecial(textVal) || isMatchSpecial(ariaVal) || isMatchSpecial(titleVal) || isMatchSpecial(tooltipVal) || isMatchSpecial(placeholderVal);
+        return _specialUiTextCache;
+    };
+
+    const isInsideSwarmPostOrCode = isPluginFrame
+        ? !!(checkEl && typeof checkEl.closest === 'function' && checkEl.closest('.msg-body, pre, code, kbd, .code-block, .code-line, .line-content'))
+        : false;
     
     let parent = node.parentElement;
     while (parent) {
@@ -303,11 +389,11 @@ function shouldIgnore(node) {
                 lowerClass.includes('minimap') || 
                 lowerClass.includes('terminal-container') || 
                 lowerClass.includes('xterm') ||
-                (!isSpecialUiText && (
+                ((
                     lowerClass.includes('monaco-editor') || 
                     lowerClass.includes('margin') || 
                     lowerClass.includes('terminal')
-                ))
+                ) && !getIsSpecialUiText())
             ))
         ) {
             return true;
@@ -336,7 +422,6 @@ function shouldIgnore(node) {
         // Переводим их сразу, даже если они внутри контейнера чата!
         if (
             (isPluginFrame && !isInsideSwarmPostOrCode) ||
-            isSpecialUiText ||
             tagName === 'BUTTON' || 
             parent.getAttribute('role') === 'button' || 
             parent.getAttribute('role') === 'alert' || 
@@ -408,6 +493,7 @@ function shouldIgnore(node) {
             lowerClass.includes('chat-output') ||
             lowerClass.includes('markdown-body')
         )) {
+            if (getIsSpecialUiText()) return false;
             return true;
         }
         
@@ -557,12 +643,18 @@ function hasFollowingStepTarget(node, normalizedPrefix) {
     const candidates = [];
     let cur = pEl;
     for (let d = 0; cur && d < 6; d++, cur = cur.parentElement) {
+        const tag = cur.tagName;
+        if (tag === 'BODY' || tag === 'HTML' || tag === 'MAIN') break;
+        if (cur.childNodes && cur.childNodes.length > 16) break;
         candidates.push(cur);
     }
     for (let i = 0; i < candidates.length; i++) {
         const container = candidates[i];
-        const cTxt = (container.textContent || '').replace(/[\s\u00a0\r\n\t]+/g, ' ').trim();
-        if (!cTxt || cTxt.length > 260) continue;
+        const rawTxt = container.textContent || '';
+        if (rawTxt.length > 320) break;
+        const cTxt = rawTxt.replace(/[\s\u00a0\r\n\t]+/g, ' ').trim();
+        if (!cTxt) continue;
+        if (cTxt.length > 260) break;
         const m = cTxt.match(rowStartRe);
         if (m) {
             const rem = m[1].replace(/[>˅^v\u02c5\u2304\u25bc\u25be\u2228\ufe40›»↺↻⟳⟲·•]/g, '').trim();
@@ -583,27 +675,34 @@ function getPrecedingStepPrefix(node, normalizedTarget) {
     const prevCandidates = [node.previousSibling];
     let walkEl = pEl;
     for (let d = 0; walkEl && d < 5; d++, walkEl = walkEl.parentElement) {
+        if (walkEl.tagName === 'BODY' || walkEl.tagName === 'HTML' || walkEl.tagName === 'MAIN') break;
         if (walkEl.previousElementSibling) {
             prevCandidates.push(walkEl.previousElementSibling);
         }
     }
     for (const prev of prevCandidates) {
         if (!prev) continue;
+        if (prev.nodeType === 1 && prev.childNodes && prev.childNodes.length > 6) continue;
         const orig = (prev.getAttribute && prev.getAttribute('data-original-text') || '').trim();
-        const txt = (prev.textContent || prev.nodeValue || '').trim();
-        if (STEP_PREFIX_EXACT_RE.test(orig) || STEP_PREFIX_EXACT_RE.test(txt)) {
-            return txt || orig;
+        if (orig && STEP_PREFIX_EXACT_RE.test(orig)) return orig;
+        const rawPrev = prev.nodeType === 3 ? (prev.nodeValue || '') : (prev.textContent || '');
+        if (rawPrev.length > 64) continue;
+        const txt = rawPrev.trim();
+        if (txt && STEP_PREFIX_EXACT_RE.test(txt)) {
+            return txt;
         }
     }
     // Also check if compact row container starts with "<stepPrefix> <normalizedTarget>"
-    const containers = [];
     let cWalk = pEl;
     for (let d = 0; cWalk && d < 6; d++, cWalk = cWalk.parentElement) {
-        containers.push(cWalk);
-    }
-    for (const c of containers) {
-        const cTxt = (c.textContent || '').replace(/[\s\u00a0\r\n\t]+/g, ' ').trim();
-        if (!cTxt || cTxt.length > 260) continue;
+        const tag = cWalk.tagName;
+        if (tag === 'BODY' || tag === 'HTML' || tag === 'MAIN') break;
+        if (cWalk.childNodes && cWalk.childNodes.length > 16) break;
+        const rawTxt = cWalk.textContent || '';
+        if (rawTxt.length > 320) break;
+        const cTxt = rawTxt.replace(/[\s\u00a0\r\n\t]+/g, ' ').trim();
+        if (!cTxt) continue;
+        if (cTxt.length > 260) break;
         const m = cTxt.match(/^(Ran|Running|Killed\s+task|Killing\s+task|Stopped\s+task|Checked\s+task|Checking\s+task|Sent\s+input\s+to\s+task|Sending\s+input\s+to\s+task|Запущено:?|Выполнено:?|Выполняется:?|Задача\s+остановлена:?|Завершена\s+задача:?|Остановка\s+задачи:?|Задача\s+проверена:?|Проверена\s+задача:?|Проверка\s+задачи:?)\s+(.+)$/i);
         if (m) {
             const afterPrefix = m[2].trim();
@@ -698,6 +797,7 @@ function translateTextNode(node) {
         const pEl = node.parentElement;
         const pTag = pEl ? pEl.tagName : '';
         if (pTag === 'A' && /^LICENSE(?:\.[A-Z]+)?$/i.test(normalized) && (normalized === 'LICENSE' || (pEl.getAttribute && (pEl.getAttribute('href') || '').toUpperCase().includes('LICENSE')))) {
+            syncUntranslatedSlotOnParent(node, text);
             return;
         }
         if ((pTag === 'A' || pTag === 'STRONG' || pTag === 'B' || pTag === 'EM' || pTag === 'SPAN') && typeof pEl.closest === 'function') {
@@ -708,6 +808,7 @@ function translateTextNode(node) {
                 const wordCount = normalized.split(/\s+/).length;
                 const encWordCount = encText.split(/\s+/).length;
                 if (isRussianMode() && isProse && !/[а-яА-ЯёЁ]/.test(encText) && wordCount <= 2 && encWordCount >= 5) {
+                    syncUntranslatedSlotOnParent(node, text);
                     return;
                 }
                 // Защита одиночного <span>-слова (например, пословного рендера Gkc) внутри смешанного русско-английского предложения вне страниц плагинов
@@ -716,6 +817,7 @@ function translateTextNode(node) {
                     (window.location.search && window.location.search.includes('marketplace='))
                 ));
                 if (!isPluginPageCtx && pTag === 'SPAN' && !(pEl.className && String(pEl.className).trim()) && wordCount === 1 && encWordCount >= 4) {
+                    syncUntranslatedSlotOnParent(node, text);
                     return;
                 }
             }
@@ -785,12 +887,15 @@ function translateTextNode(node) {
             if (dictHit) {
                 translated = dictHit;
                 if (lowerText === 'name' && (getParentText().includes(': string') || getFullContext().includes('const greet') || getFullContext().includes('hello, ${name}'))) {
+                    syncUntranslatedSlotOnParent(node, text);
                     return;
                 }
                 if (lowerText === 'card' && !/(?:^|\s)(?:card|карточка)\s*\d+\s+(?:of|из)\s+\d+/i.test(getFullContext())) {
+                    syncUntranslatedSlotOnParent(node, text);
                     return;
                 }
                 if (lowerText === 'select' && normalized === 'SELECT') {
+                    syncUntranslatedSlotOnParent(node, text);
                     return;
                 }
                 if (isRuLang) {
@@ -800,7 +905,7 @@ function translateTextNode(node) {
                     const closestBtn = (node.parentElement && typeof node.parentElement.closest === 'function') ? node.parentElement.closest('button, [role="button"]') : null;
                     const btnHasAddIcon = !!(closestBtn && (
                         (closestBtn.textContent || '').trim().startsWith('+') ||
-                        (closestBtn.innerHTML || '').includes('>add<') ||
+                        hasAddIconChildElement(closestBtn) ||
                         /^(?:new|\+\s*new)$/i.test((closestBtn.getAttribute('aria-label') || '').trim())
                     ));
                     if (pTestId === 'swarm-unread-divider' || pClass.includes('divider')) {
@@ -818,15 +923,6 @@ function translateTextNode(node) {
                     } else {
                         translated = 'Создать';
                     }
-                }
-                if (lowerText === 'name' && (getParentText().includes(': string') || getFullContext().includes('const greet') || getFullContext().includes('hello, ${name}'))) {
-                    return;
-                }
-                if (lowerText === 'card' && !/(?:^|\s)(?:card|карточка)\s*\d+\s+(?:of|из)\s+\d+/i.test(getFullContext())) {
-                    return;
-                }
-                if (lowerText === 'select' && normalized === 'SELECT') {
-                    return;
                 }
                 if (lowerText === 'stage' && node.parentElement && typeof node.parentElement.closest === 'function' && node.parentElement.closest('[data-agy-layout-option], [data-agy-layout]')) {
                     translated = 'Сцена';
@@ -1181,7 +1277,10 @@ function translateTextNode(node) {
 
         
         if (translated) {
-            if (shouldIgnore(node)) return;
+            if (shouldIgnore(node)) {
+                syncUntranslatedSlotOnParent(node, text);
+                return;
+            }
             
             const parent = node.parentElement;
             if (parent) {
@@ -1391,33 +1490,99 @@ function translateAriaLabel(element) {
     }
 }
 
+function translateElementAttrsInline(el) {
+    if (!el || !el.getAttribute) return;
+    const tag = el.tagName;
+    if ((tag === 'INPUT' || tag === 'TEXTAREA') && el.getAttribute('placeholder')) {
+        translatePlaceholder(el);
+    }
+    if (el.getAttribute('title') || el.getAttribute('data-tooltip')) {
+        translateTitle(el);
+    }
+    if (el.getAttribute('aria-label')) {
+        translateAriaLabel(el);
+    }
+}
+
 function translateTree(root) {
-    if (isTranslating || isEnglishMode() || isExternalI18nYieldActive()) return;
+    if (!root || isTranslating || isEnglishMode() || isExternalI18nYieldActive()) return;
+    if (root.nodeType === Node.ELEMENT_NODE) {
+        if (isHardIgnoredElement(root)) return;
+        if (typeof root.closest === 'function' && root.closest(AGY_HARD_IGNORED_CLOSEST_SEL)) return;
+    }
     isTranslating = true;
     
     try {
-        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false);
-        let node;
-        while (node = walker.nextNode()) {
-            translateTextNode(node);
-        }
-        
-        if (root.nodeType === Node.ELEMENT_NODE) {
-            if (root.tagName === 'INPUT' || root.tagName === 'TEXTAREA') {
-                translatePlaceholder(root);
+        const canRejectElements = (
+            typeof NodeFilter !== 'undefined' &&
+            NodeFilter.SHOW_ELEMENT === 1 &&
+            NodeFilter.SHOW_TEXT === 4 &&
+            NodeFilter.FILTER_REJECT === 2 &&
+            NodeFilter.FILTER_SKIP === 3
+        );
+        let walkerVisited = 0;
+
+        if (typeof document !== 'undefined' && typeof document.createTreeWalker === 'function') {
+            if (canRejectElements) {
+                if (root.nodeType === Node.ELEMENT_NODE) {
+                    translateElementAttrsInline(root);
+                }
+                const filter = (n) => {
+                    if (!n) return 3;
+                    if (n.nodeType === Node.ELEMENT_NODE) {
+                        if (isHardIgnoredElement(n)) return 2; // FILTER_REJECT: prunes entire subtree in C++
+                        translateElementAttrsInline(n);
+                        return 3; // FILTER_SKIP: descend into children without returning element from nextNode()
+                    }
+                    return n.nodeType === Node.TEXT_NODE ? 1 : 3;
+                };
+                const walker = document.createTreeWalker(root, 5, filter, false);
+                let node;
+                while ((node = walker.nextNode())) {
+                    walkerVisited++;
+                    translateTextNode(node);
+                }
+            } else {
+                const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false);
+                let node;
+                while ((node = walker.nextNode())) {
+                    walkerVisited++;
+                    translateTextNode(node);
+                }
+                if (walkerVisited > 0 && root.nodeType === Node.ELEMENT_NODE) {
+                    translateElementAttrsInline(root);
+                    if (root.querySelectorAll) {
+                        const inputs = root.querySelectorAll('input[placeholder], textarea[placeholder]');
+                        inputs.forEach(translatePlaceholder);
+                        const attrElements = root.querySelectorAll('[title], [data-tooltip], [aria-label]');
+                        attrElements.forEach((el) => {
+                            translateTitle(el);
+                            translateAriaLabel(el);
+                        });
+                    }
+                }
             }
-            translateTitle(root);
-            translateAriaLabel(root);
-            
-            if (root.querySelectorAll) {
-                const inputs = root.querySelectorAll('input[placeholder], textarea[placeholder]');
-                inputs.forEach(translatePlaceholder);
-                
-                const attrElements = root.querySelectorAll('[title], [data-tooltip], [aria-label]');
-                attrElements.forEach(el => {
-                    translateTitle(el);
-                    translateAriaLabel(el);
-                });
+        }
+
+        // Fallback for mock DOM trees where createTreeWalker is a no-op stub while childNodes are populated
+        if (!canRejectElements && walkerVisited === 0 && root.childNodes && root.childNodes.length > 0) {
+            const stack = [root];
+            while (stack.length > 0) {
+                const cur = stack.pop();
+                if (!cur) continue;
+                if (cur.nodeType === Node.TEXT_NODE) {
+                    translateTextNode(cur);
+                    continue;
+                }
+                if (cur.nodeType !== Node.ELEMENT_NODE) continue;
+                if (cur !== root && isHardIgnoredElement(cur)) continue;
+                translateElementAttrsInline(cur);
+                const kids = cur.childNodes;
+                if (kids) {
+                    for (let k = kids.length - 1; k >= 0; k--) {
+                        if (kids[k]) stack.push(kids[k]);
+                    }
+                }
             }
         }
     } catch (e) {
@@ -1452,15 +1617,12 @@ function restoreOriginalTree() {
             if (!restoredFromNodes) {
                 const originalText = el.getAttribute('data-original-text');
                 if (originalText) {
+                    const nonWsNodes = directTextNodes.filter(n => /\S/.test(n.nodeValue));
                     if (directTextNodes.length === 2 && directTextNodes[0].nodeValue === directTextNodes[1].nodeValue) {
                         directTextNodes[0].nodeValue = ' ';
                         directTextNodes[1].nodeValue = originalText;
-                    } else {
-                        directTextNodes.forEach(n => {
-                            if (/\S/.test(n.nodeValue)) {
-                                n.nodeValue = originalText;
-                            }
-                        });
+                    } else if (nonWsNodes.length === 1) {
+                        nonWsNodes[0].nodeValue = originalText;
                     }
                 }
             }
@@ -1534,10 +1696,15 @@ function startObserving() {
             isHandlingMutations = true;
 
             try {
-                mutations.forEach((mutation) => {
+                const addedElementRoots = [];
+                const addedElementSet = typeof Set === 'function' ? new Set() : null;
+                const pendingTextNodes = [];
+
+                for (let mIdx = 0; mIdx < mutations.length; mIdx++) {
+                    const mutation = mutations[mIdx];
                     if (mutation.type === 'attributes') {
                         const target = mutation.target;
-                        if (target.nodeType === Node.ELEMENT_NODE) {
+                        if (target && target.nodeType === Node.ELEMENT_NODE && target.isConnected !== false) {
                             if (mutation.attributeName === 'placeholder') {
                                 translatePlaceholder(target);
                             } else if (mutation.attributeName === 'title' || mutation.attributeName === 'data-tooltip') {
@@ -1547,18 +1714,49 @@ function startObserving() {
                             }
                         }
                     } else {
-                        mutation.addedNodes.forEach((node) => {
-                            if (node.nodeType === Node.ELEMENT_NODE) {
-                                translateTree(node);
-                            } else if (node.nodeType === Node.TEXT_NODE) {
-                                translateTextNode(node);
+                        const added = mutation.addedNodes;
+                        if (added && added.length) {
+                            for (let aIdx = 0; aIdx < added.length; aIdx++) {
+                                const node = added[aIdx];
+                                if (!node || node.isConnected === false) continue;
+                                if (node.nodeType === Node.ELEMENT_NODE) {
+                                    if (!isHardIgnoredElement(node) && (!addedElementSet || !addedElementSet.has(node))) {
+                                        if (addedElementSet) addedElementSet.add(node);
+                                        addedElementRoots.push(node);
+                                    }
+                                } else if (node.nodeType === Node.TEXT_NODE) {
+                                    pendingTextNodes.push(node);
+                                }
                             }
-                        });
-                        if (mutation.type === 'characterData') {
-                            translateTextNode(mutation.target);
+                        }
+                        if (mutation.type === 'characterData' && mutation.target && mutation.target.isConnected !== false) {
+                            pendingTextNodes.push(mutation.target);
                         }
                     }
-                });
+                }
+
+                const hasTranslatedAncestorInBatch = (n) => {
+                    if (!addedElementSet || addedElementSet.size === 0) return false;
+                    let p = n.parentElement;
+                    while (p) {
+                        if (addedElementSet.has(p)) return true;
+                        p = p.parentElement;
+                    }
+                    return false;
+                };
+
+                for (let rIdx = 0; rIdx < addedElementRoots.length; rIdx++) {
+                    const elRoot = addedElementRoots[rIdx];
+                    if (!hasTranslatedAncestorInBatch(elRoot)) {
+                        translateTree(elRoot);
+                    }
+                }
+                for (let tIdx = 0; tIdx < pendingTextNodes.length; tIdx++) {
+                    const tNode = pendingTextNodes[tIdx];
+                    if (!hasTranslatedAncestorInBatch(tNode)) {
+                        translateTextNode(tNode);
+                    }
+                }
             } catch (e) {
                 console.error('Error in MutationObserver loop:', e);
             } finally {

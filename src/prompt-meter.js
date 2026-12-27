@@ -347,7 +347,7 @@ function inspectPromptTokenTarget(target) {
     const canOfferTrim = Boolean(noise && noise.changed && noise.savedPct >= 15 && noise.savedTokens >= 35);
     agyTokenMeterState.lastNoise = canOfferTrim ? noise : null;
 
-    const isRu = typeof isEnglishMode === 'function' ? !isEnglishMode() : true;
+    const isRu = typeof isRussianMode === 'function' ? isRussianMode() : (typeof isEnglishMode === 'function' ? !isEnglishMode() : true);
     const tokStr = formatCompactTokens(stats.tokens);
     const parts = [isRu ? `~${tokStr} ток` : `~${tokStr} tok`];
     if (stats.cyrillicRatio >= 0.35 && stats.tokens >= 25) {

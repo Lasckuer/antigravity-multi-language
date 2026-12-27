@@ -50,43 +50,65 @@ function parseDictEntries(filePath) {
     return { lines, seen, dupes, emptyVals, unnormalized };
 }
 
-function findRegexDuplicates(filePath) {
+function locateRegexRuleBounds(lines, patternLineIdx) {
+    let start = patternLineIdx;
+    while (start > 0 && !/^\s*\{\s*(?:pattern:|$)/.test(lines[start])) start--;
+    let end = patternLineIdx;
+    let depth = 0;
+    for (let j = start; j < lines.length; j++) {
+        const l = lines[j];
+        if (j > start && /^\s*\},?\s*$/.test(l) && depth <= 1) {
+            end = j;
+            break;
+        }
+        for (let c = 0; c < l.length; c++) {
+            if (l[c] === '{') depth++;
+            else if (l[c] === '}') depth--;
+        }
+        if (depth === 0 && j >= patternLineIdx) {
+            end = j;
+            break;
+        }
+    }
+    return { start, end };
+}
+
+function extractStaticNormalizedKey(patternLiteral) {
+    const m = String(patternLiteral || '').match(/^\/(.+)\/[gimsuy]*$/);
+    if (!m) return null;
+    const src = m[1];
+    if (!src.startsWith('^') || !src.endsWith('$')) return null;
+    const body = src.slice(1, -1);
+    const normalized = body.replace(/\\s\+/g, ' ').replace(/\\([./\-:,()[\]'"+*?])/g, '$1');
+    if (/[\\^$.*+?()[\]{}|]/.test(normalized)) return null;
+    return normalizeDictKey(normalized);
+}
+
+function findRegexDuplicates(filePath, dictKeySet) {
     const lines = fs.readFileSync(filePath, 'utf8').replace(/\r\n/g, '\n').split('\n');
     const seen = new Map();
     const dupes = [];
+    const shadowedStatic = [];
 
     for (let i = 0; i < lines.length; i++) {
         const m = lines[i].match(PATTERN_RE);
         if (!m) continue;
         const pat = m[1];
         if (seen.has(pat)) {
-            // Locate enclosing `{ ... },` object block around this pattern line
-            let start = i;
-            while (start > 0 && !/^\s*\{\s*$/.test(lines[start])) start--;
-            let end = i;
-            let depth = 0;
-            for (let j = start; j < lines.length; j++) {
-                const l = lines[j];
-                // Count braces outside simple regex/string literals best-effort; fallback on `    },`
-                if (j > start && /^\s*\},?\s*$/.test(l) && depth <= 1) {
-                    end = j;
-                    break;
-                }
-                for (let c = 0; c < l.length; c++) {
-                    if (l[c] === '{') depth++;
-                    else if (l[c] === '}') depth--;
-                }
-                if (depth === 0) {
-                    end = j;
-                    break;
-                }
-            }
+            const { start, end } = locateRegexRuleBounds(lines, i);
             dupes.push({ pattern: pat, firstLine: seen.get(pat) + 1, dupLine: i + 1, start, end });
-        } else {
-            seen.set(pat, i);
+            continue;
+        }
+        seen.set(pat, i);
+        if (dictKeySet) {
+            const staticKey = extractStaticNormalizedKey(pat);
+            if (staticKey && dictKeySet.has(staticKey)) {
+                const { start, end } = locateRegexRuleBounds(lines, i);
+                shadowedStatic.push({ pattern: pat, key: staticKey, line: i + 1, start, end });
+            }
         }
     }
-    return { lines, dupes };
+    return { lines, dupes, shadowedStatic };
 }
 
 function removeLinesCleanly(lines, removeIndices) {
@@ -105,7 +127,8 @@ function run(fixMode = false) {
             overlaps.push({ key, uiLine: ui.seen.get(key) + 1, pluginsLine: lineIdx + 1, lineIdx });
         }
     }
-    const rx = findRegexDuplicates(REGEX_PATH);
+    const allDictKeys = new Set([...ui.seen.keys(), ...pl.seen.keys()]);
+    const rx = findRegexDuplicates(REGEX_PATH, allDictKeys);
 
     if (fixMode) {
         let changed = 0;
@@ -131,16 +154,19 @@ function run(fixMode = false) {
             changed += plRm.size;
         }
 
-        if (rx.dupes.length > 0) {
+        if (rx.dupes.length > 0 || rx.shadowedStatic.length > 0) {
             const rm = new Set();
             for (const d of rx.dupes) {
                 for (let idx = d.start; idx <= d.end; idx++) rm.add(idx);
             }
+            for (const s of rx.shadowedStatic) {
+                for (let idx = s.start; idx <= s.end; idx++) rm.add(idx);
+            }
             const next = removeLinesCleanly(rx.lines, rm);
             new vm.Script(next, { filename: 'regex-rules.js' });
             fs.writeFileSync(REGEX_PATH, next, 'utf8');
-            console.log(`[lint-dict] Removed ${rx.dupes.length} unreachable duplicate regex rule(s) from src/regex-rules.js`);
-            changed += rx.dupes.length;
+            console.log(`[lint-dict] Removed ${rx.dupes.length} duplicate and ${rx.shadowedStatic.length} dictionary-shadowed static regex rule(s) from src/regex-rules.js`);
+            changed += rx.dupes.length + rx.shadowedStatic.length;
         }
 
         if (changed === 0) {
@@ -158,6 +184,7 @@ function run(fixMode = false) {
     if (ui.unnormalized.length > 0) errors.push(`src/dict-ui.js has ${ui.unnormalized.length} unnormalized key(s) (e.g. line ${ui.unnormalized[0].line})`);
     if (pl.unnormalized.length > 0) errors.push(`src/dict-plugins.js has ${pl.unnormalized.length} unnormalized key(s) (e.g. line ${pl.unnormalized[0].line})`);
     if (rx.dupes.length > 0) errors.push(`src/regex-rules.js has ${rx.dupes.length} duplicate pattern(s)`);
+    if (rx.shadowedStatic.length > 0) errors.push(`src/regex-rules.js has ${rx.shadowedStatic.length} static rule(s) shadowed by dictionary (e.g. line ${rx.shadowedStatic[0].line})`);
 
     const localeStats = Object.create(null);
     let localeCount = 0;

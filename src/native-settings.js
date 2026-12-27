@@ -853,15 +853,16 @@ function findSettingsNavItems() {
     const testIdItems = findOfficialTestIdNavItems();
     if (testIdItems.length >= 2) return testIdItems;
 
-    const candidates = Array.from(document.querySelectorAll('button, a, [role="tab"], [role="button"]'))
-        .filter((el) => (!el.closest || !el.closest('[data-agy-native-settings="1"]')) && isElementVisible(el));
-
+    const candidates = document.querySelectorAll('button, a, [role="tab"], [role="button"]');
     const matched = [];
     const seenTabs = new Set();
     for (let i = 0; i < candidates.length; i++) {
         const el = candidates[i];
+        if (!el || (el.closest && el.closest('[data-agy-native-settings="1"]'))) continue;
+        // Cheap O(1) label check BEFORE expensive getComputedStyle / getBoundingClientRect visibility reflow
         const tabId = matchOfficialTabId(getNativeTextOriginal(el));
         if (!tabId) continue;
+        if (!isElementVisible(el)) continue;
         if (typeof el.getBoundingClientRect === 'function') {
             const r = el.getBoundingClientRect();
             if (r && r.width > 0 && r.left > 360) continue;
@@ -1897,9 +1898,28 @@ function mountNativeSettingsIntegration() {
 
     if (!agyNativeSettingsState.observer && typeof MutationObserver === 'function') {
         agyNativeSettingsState.observer = new MutationObserver((mutations) => {
+            const settingsMounted = Boolean(
+                (agyNativeSettingsState.hostWrap && agyNativeSettingsState.hostWrap.isConnected !== false) ||
+                (document.querySelector && document.querySelector('[data-testid="settings-sidebar"], [data-testid^="settings-nav-item-"]'))
+            );
             for (let i = 0; i < mutations.length; i++) {
-                const t = mutations[i].target;
+                const m = mutations[i];
+                const t = m && m.target;
                 if (t && t.closest && t.closest('[data-agy-native-settings="1"]')) continue;
+                if (!settingsMounted) {
+                    if (m.type === 'attributes') {
+                        const attr = m.attributeName;
+                        if (attr === 'class' || attr === 'style') {
+                            const tid = (t && t.getAttribute && t.getAttribute('data-testid')) || '';
+                            const cls = (t && typeof t.className === 'string') ? t.className : '';
+                            if (!tid.startsWith('settings-') && !cls.includes('max-w-2xl') && !cls.includes('max-w-3xl') && !cls.includes('settings')) {
+                                continue;
+                            }
+                        }
+                    } else if (t && t.closest && t.closest('[data-testid="agent-response"], [data-bubble-side="agent"], [data-testid="user-message-content"], .monaco-editor, .xterm, .terminal-container, pre, code')) {
+                        continue;
+                    }
+                }
                 scheduleNativeSettingsSync();
                 break;
             }

@@ -159,46 +159,17 @@ function insertTextIntoComposer(text, targetOverride) {
     if (!chunk) return false;
     const el = targetOverride || findVisibleChatComposer();
     if (!el) return false;
-
+    if (typeof writeAgyEditableText === 'function') {
+        return writeAgyEditableText(el, chunk, 'append');
+    }
     try { if (typeof el.focus === 'function') el.focus(); } catch {}
-
     if (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') {
         const prev = String(el.value || '');
         const sep = prev && !/\s$/.test(prev) ? ' ' : '';
-        const nextVal = prev + sep + chunk;
-        try {
-            const proto = typeof HTMLTextAreaElement !== 'undefined' ? HTMLTextAreaElement.prototype : null;
-            const desc = proto && Object.getOwnPropertyDescriptor(proto, 'value');
-            if (desc && typeof desc.set === 'function') desc.set.call(el, nextVal);
-            else el.value = nextVal;
-        } catch {
-            el.value = nextVal;
-        }
-        try {
-            if (typeof Event === 'function' && typeof el.dispatchEvent === 'function') {
-                el.dispatchEvent(new Event('input', { bubbles: true }));
-            }
-        } catch {}
+        el.value = prev + sep + chunk;
         return true;
     }
-
-    // contenteditable composer (TipTap / ProseMirror / plain)
-    let inserted = false;
-    try {
-        if (typeof document !== 'undefined' && typeof document.execCommand === 'function') {
-            inserted = document.execCommand('insertText', false, chunk);
-        }
-    } catch {}
-    if (!inserted) {
-        const prev = String(el.textContent || '');
-        el.textContent = prev + (prev && !/\s$/.test(prev) ? ' ' : '') + chunk;
-    }
-    try {
-        if (typeof Event === 'function' && typeof el.dispatchEvent === 'function') {
-            el.dispatchEvent(new Event('input', { bubbles: true }));
-        }
-    } catch {}
-    return true;
+    return false;
 }
 
 function buildQuickChipsCss() {
@@ -434,7 +405,7 @@ function renderQuickChipsBar() {
         if (typeof bar.removeChild === 'function') bar.removeChild(bar.firstChild);
         else break;
     }
-    const isRu = typeof isEnglishMode === 'function' ? !isEnglishMode() : true;
+    const isRu = typeof isRussianMode === 'function' ? isRussianMode() : (typeof isEnglishMode === 'function' ? !isEnglishMode() : true);
     for (let i = 0; i < AGY_DEFAULT_QUICK_CHIPS.length; i++) {
         const c = AGY_DEFAULT_QUICK_CHIPS[i];
         const b = document.createElement('button');
@@ -495,7 +466,7 @@ function renderQuickChipsPopover() {
         if (typeof pop.removeChild === 'function') pop.removeChild(pop.firstChild);
         else break;
     }
-    const isRu = typeof isEnglishMode === 'function' ? !isEnglishMode() : true;
+    const isRu = typeof isRussianMode === 'function' ? isRussianMode() : (typeof isEnglishMode === 'function' ? !isEnglishMode() : true);
 
     const head = document.createElement('div');
     head.className = 'agy-qcp-head';
@@ -663,17 +634,28 @@ function syncQuickChipsState(enabled) {
     if (typeof document === 'undefined' || !document.body) return;
 
     if (!agyChipsState.enabled) {
+        if (agyChipsState.scratchpadSaveTimer) flushScratchpadPersist();
         agyChipsState.cachedComposer = null;
         agyChipsState.cachedCard = null;
         if (agyChipsState.posTimer) {
             clearInterval(agyChipsState.posTimer);
             agyChipsState.posTimer = 0;
         }
-        if (agyChipsState.barEl) {
-            agyChipsState.barEl.hidden = true;
-            agyChipsState.barEl.setAttribute('hidden', '');
+        if (agyChipsState.resizeBound && typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+            window.removeEventListener('resize', positionQuickChipsBar);
+            agyChipsState.resizeBound = false;
         }
         closeQuickChipsPopover();
+        if (agyChipsState.barEl) {
+            if (typeof agyChipsState.barEl.remove === 'function') agyChipsState.barEl.remove();
+            agyChipsState.barEl = null;
+        }
+        if (agyChipsState.popEl) {
+            if (typeof agyChipsState.popEl.remove === 'function') agyChipsState.popEl.remove();
+            agyChipsState.popEl = null;
+        }
+        const st = document.getElementById('antigravity-ru-chips-style');
+        if (st && typeof st.remove === 'function') st.remove();
         return;
     }
 
@@ -724,7 +706,6 @@ function syncQuickChipsState(enabled) {
             if (t && t.closest && t.closest('#antigravity-ru-chips-pop, #antigravity-ru-chips-bar')) return;
             closeQuickChipsPopover();
         }, true);
-        window.addEventListener('resize', positionQuickChipsBar, { passive: true });
         document.addEventListener('focusin', (ev) => {
             if (!agyChipsState.enabled) return;
             const t = ev && ev.target;
@@ -736,6 +717,10 @@ function syncQuickChipsState(enabled) {
                 }
             }
         }, true);
+    }
+    if (!agyChipsState.resizeBound && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        agyChipsState.resizeBound = true;
+        window.addEventListener('resize', positionQuickChipsBar, { passive: true });
     }
 
     renderQuickChipsBar();

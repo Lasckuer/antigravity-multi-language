@@ -279,7 +279,7 @@ function syncTurnMinimap() {
     agyMinimapState.turns = turns;
     clearMinimapRailChildren(rail);
 
-    const isRu = typeof isEnglishMode === 'function' ? !isEnglishMode() : true;
+    const isRu = typeof isRussianMode === 'function' ? isRussianMode() : (typeof isEnglishMode === 'function' ? !isEnglishMode() : true);
     rail.setAttribute('aria-label', isRu ? 'Миникарта ходов чата' : 'Chat turn minimap');
 
     for (let i = 0; i < turns.length; i++) {
@@ -345,13 +345,31 @@ function syncTurnMinimapState(enabled) {
             clearTimeout(agyMinimapState.scanTimer);
             agyMinimapState.scanTimer = 0;
         }
+        if (agyMinimapState.focusTimer) {
+            clearTimeout(agyMinimapState.focusTimer);
+            agyMinimapState.focusTimer = 0;
+        }
+        if (agyMinimapState.scrollRaf && typeof cancelAnimationFrame === 'function') {
+            cancelAnimationFrame(agyMinimapState.scrollRaf);
+            agyMinimapState.scrollRaf = 0;
+        }
+        if (agyMinimapState.scrollBound && agyMinimapState.onScroll && typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+            window.removeEventListener('scroll', agyMinimapState.onScroll, true);
+            agyMinimapState.scrollBound = false;
+        }
         agyMinimapState.turns = [];
+        hideMinimapTip();
         if (agyMinimapState.railEl) {
             clearMinimapRailChildren(agyMinimapState.railEl);
-            agyMinimapState.railEl.hidden = true;
-            agyMinimapState.railEl.setAttribute('hidden', '');
+            if (typeof agyMinimapState.railEl.remove === 'function') agyMinimapState.railEl.remove();
+            agyMinimapState.railEl = null;
         }
-        hideMinimapTip();
+        if (agyMinimapState.tipEl) {
+            if (typeof agyMinimapState.tipEl.remove === 'function') agyMinimapState.tipEl.remove();
+            agyMinimapState.tipEl = null;
+        }
+        const st = document.getElementById('antigravity-ru-minimap-style');
+        if (st && typeof st.remove === 'function') st.remove();
         return;
     }
 
@@ -385,14 +403,17 @@ function syncTurnMinimapState(enabled) {
 
     if (!agyMinimapState.scrollBound && typeof window !== 'undefined') {
         agyMinimapState.scrollBound = true;
-        window.addEventListener('scroll', () => {
-            if (!agyMinimapState.enabled || agyMinimapState.scrollRaf) return;
-            if (typeof requestAnimationFrame === 'function') {
-                agyMinimapState.scrollRaf = requestAnimationFrame(syncActiveMinimapTickFromViewport);
-            } else {
-                syncActiveMinimapTickFromViewport();
-            }
-        }, true);
+        if (!agyMinimapState.onScroll) {
+            agyMinimapState.onScroll = () => {
+                if (!agyMinimapState.enabled || agyMinimapState.scrollRaf) return;
+                if (typeof requestAnimationFrame === 'function') {
+                    agyMinimapState.scrollRaf = requestAnimationFrame(syncActiveMinimapTickFromViewport);
+                } else {
+                    syncActiveMinimapTickFromViewport();
+                }
+            };
+        }
+        window.addEventListener('scroll', agyMinimapState.onScroll, true);
     }
 
     if (!agyMinimapState.observer && typeof MutationObserver !== 'undefined') {

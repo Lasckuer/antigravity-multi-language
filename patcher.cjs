@@ -74,22 +74,25 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
         const __AG_NODE_BIN = ${JSON.stringify(safeNode)};
         const __AG_RELEASES_API = 'https://api.github.com/repos/Lasckuer/antigravity-multi-language/releases/latest';
         const __AG_RELEASES_PREFIX = 'https://github.com/Lasckuer/antigravity-multi-language/releases';
-        const __AG_TAG_RE = /^v\\d+\\.\\d+\\.\\d+$/;
+        const __AG_TAG_RE = /^v\\d+\\.\\d+\\.\\d+([.-][0-9A-Za-z.-]+)?$/;
         const __AG_CACHE_TTL_MS = 30 * 60 * 1000;
         let __agCache = null;
 
         const __agParseVer = (v) => {
-            const m = String(v || '').trim().replace(/^v/i, '').match(/^(\\d+)\\.(\\d+)\\.(\\d+)$/);
-            return m ? [parseInt(m[1], 10), parseInt(m[2], 10), parseInt(m[3], 10)] : null;
+            const m = String(v || '').trim().replace(/^v/i, '').match(/^(\\d+)\\.(\\d+)\\.(\\d+)(?:-([0-9A-Za-z.-]+))?$/);
+            return m ? { nums: [parseInt(m[1], 10), parseInt(m[2], 10), parseInt(m[3], 10)], pre: m[4] || '' } : null;
         };
         const __agCompareVer = (a, b) => {
             const pa = __agParseVer(a);
             const pb = __agParseVer(b);
             if (!pa || !pb) return 0;
             for (let i = 0; i < 3; i++) {
-                if (pa[i] !== pb[i]) return pa[i] > pb[i] ? 1 : -1;
+                if (pa.nums[i] !== pb.nums[i]) return pa.nums[i] > pb.nums[i] ? 1 : -1;
             }
-            return 0;
+            if (pa.pre === pb.pre) return 0;
+            if (!pa.pre) return 1;
+            if (!pb.pre) return -1;
+            return pa.pre.localeCompare(pb.pre);
         };
         const __agFetchLatestRelease = () => new Promise((resolve, reject) => {
             const req = __agHttps.get(__AG_RELEASES_API, {
@@ -237,22 +240,27 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
                     try {
                         const __agVbsPath = __agPath.join(__agOsMod.tmpdir(), 'agy_upd_' + process.pid + '_' + Date.now() + '.vbs');
                         const __agCmdLine = [__agQuoteWinArg(nodeCmd)].concat(args.map(__agQuoteWinArg)).join(' ');
-                        const __agVbsEsc = (s) => String(s).split('"').join('""');
                         const __agVbsBody = [
                             'Set sh = CreateObject("WScript.Shell")',
-                            'sh.CurrentDirectory = "' + __agVbsEsc(__AG_INSTALL_DIR) + '"',
-                            'sh.Run "' + __agVbsEsc(__agCmdLine) + '", 0, False',
+                            'Set pEnv = sh.Environment("PROCESS")',
+                            'updDir = pEnv("AG_UPD_DIR")',
+                            'updCmd = pEnv("AG_UPD_CMD")',
+                            'If Len(updDir) > 0 Then sh.CurrentDirectory = updDir',
+                            'sh.Run updCmd, 0, False',
                             'On Error Resume Next',
                             'Set fso = CreateObject("Scripting.FileSystemObject")',
                             'fso.DeleteFile WScript.ScriptFullName, True'
                         ].join('\\r\\n') + '\\r\\n';
-                        __agFs.writeFileSync(__agVbsPath, __agVbsBody, 'utf8');
+                        __agFs.writeFileSync(__agVbsPath, '\\uFEFF' + __agVbsBody, 'utf16le');
                         const wChild = __agCp.spawn(__agWscript, ['//B', '//Nologo', __agVbsPath], {
                             cwd: __AG_INSTALL_DIR,
                             detached: true,
                             windowsHide: true,
                             stdio: 'ignore',
-                            env: updateEnv
+                            env: Object.assign({}, updateEnv, {
+                                AG_UPD_DIR: __AG_INSTALL_DIR,
+                                AG_UPD_CMD: __agCmdLine
+                            })
                         });
                         wChild.on('error', () => {});
                         if (wChild && wChild.pid) {
@@ -359,7 +367,7 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
         const __AG_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
         const __AG_CREATED_AT_RE = /"created_at"\\s*:\\s*"([^"]+)"/;
         let __agBrainDirCache = { scannedAt: 0, newest: null };
-        let __agStatsFileCache = { filePath: '', mtimeMs: 0, size: 0, offset: 0, acc: null, result: null };
+        let __agStatsFileCache = { filePath: '', mtimeMs: 0, size: 0, offset: 0, headSig: '', acc: null, result: null };
 
         const __agInferContextLimit = (rawModel) => {
             const m = String(rawModel || '').toLowerCase();
@@ -643,10 +651,9 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
             try {
                 const buf = Buffer.alloc(maxTail);
                 const rd = await fh.read(buf, 0, maxTail, fileSize - maxTail);
-                let text = buf.subarray(0, rd.bytesRead).toString('utf8');
+                const text = buf.subarray(0, rd.bytesRead).toString('utf8');
                 const nl = text.indexOf('\\n');
-                if (nl >= 0) text = text.slice(nl + 1);
-                return text;
+                return nl >= 0 ? text.slice(nl + 1) : '';
             } finally {
                 await fh.close();
             }
@@ -716,27 +723,65 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
 
                 const CHUNK_SIZE = 512 * 1024;
                 const MAX_INITIAL_BYTES = 32 * 1024 * 1024;
-                const canResume = (
-                    __agStatsFileCache.filePath === targetPath &&
-                    __agStatsFileCache.acc !== null &&
-                    __agStatsFileCache.offset > 0 &&
-                    st.size >= __agStatsFileCache.offset
-                );
-                const acc = canResume ? __agStatsFileCache.acc : __agCreateStatsAcc();
-                let pos = canResume ? __agStatsFileCache.offset : (st.size > MAX_INITIAL_BYTES ? (st.size - MAX_INITIAL_BYTES) : 0);
-                let skipFirstPartial = (!canResume && pos > 0);
+                const MAX_LINE_CARRY_CHARS = 1024 * 1024;
+                let headSig = '';
                 let carry = '';
+                let droppingOversizedLine = false;
                 const decoder = new __AgStringDecoder('utf8');
+                let acc;
+                let pos = 0;
 
                 const fh = await __agFsp.open(targetPath, 'r');
                 try {
+                    if (st.size > 0) {
+                        const headBuf = Buffer.alloc(Math.min(128, st.size));
+                        const hrd = await fh.read(headBuf, 0, headBuf.length, 0);
+                        headSig = headBuf.subarray(0, hrd.bytesRead).toString('utf8');
+                    }
+                    const canResume = (
+                        __agStatsFileCache.filePath === targetPath &&
+                        __agStatsFileCache.acc !== null &&
+                        __agStatsFileCache.offset > 0 &&
+                        __agStatsFileCache.headSig === headSig &&
+                        st.size >= __agStatsFileCache.offset
+                    );
+                    acc = canResume ? __agStatsFileCache.acc : __agCreateStatsAcc();
+                    pos = canResume ? __agStatsFileCache.offset : (st.size > MAX_INITIAL_BYTES ? (st.size - MAX_INITIAL_BYTES) : 0);
+                    let skipFirstPartial = (!canResume && pos > 0);
+
                     const buf = Buffer.alloc(Math.min(CHUNK_SIZE, Math.max(1, st.size - pos)));
                     while (pos < st.size) {
                         const toRead = Math.min(buf.length, st.size - pos);
                         const rd = await fh.read(buf, 0, toRead, pos);
                         if (!rd || rd.bytesRead <= 0) break;
                         pos += rd.bytesRead;
-                        const textChunk = carry + decoder.write(buf.subarray(0, rd.bytesRead));
+                        const decoded = decoder.write(buf.subarray(0, rd.bytesRead));
+                        const nlPos = decoded.indexOf('\\n');
+                        if (droppingOversizedLine) {
+                            if (nlPos < 0) continue;
+                            droppingOversizedLine = false;
+                            carry = '';
+                            const rest = decoded.slice(nlPos + 1);
+                            const parts = rest.split('\\n');
+                            carry = parts.pop() || '';
+                            for (let p = 0; p < parts.length; p++) {
+                                __agConsumeTranscriptLine(acc, parts[p]);
+                            }
+                            if (carry.length > MAX_LINE_CARRY_CHARS) {
+                                droppingOversizedLine = true;
+                                carry = '';
+                            }
+                            continue;
+                        }
+                        if (nlPos < 0) {
+                            carry += decoded;
+                            if (carry.length > MAX_LINE_CARRY_CHARS) {
+                                droppingOversizedLine = true;
+                                carry = '';
+                            }
+                            continue;
+                        }
+                        const textChunk = carry + decoded;
                         const parts = textChunk.split('\\n');
                         carry = parts.pop() || '';
                         let startIdx = 0;
@@ -747,12 +792,16 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
                         for (let p = startIdx; p < parts.length; p++) {
                             __agConsumeTranscriptLine(acc, parts[p]);
                         }
+                        if (carry.length > MAX_LINE_CARRY_CHARS) {
+                            droppingOversizedLine = true;
+                            carry = '';
+                        }
                     }
                 } finally {
                     await fh.close();
                 }
 
-                const tailStr = carry + decoder.end();
+                const tailStr = droppingOversizedLine ? '' : (carry + decoder.end());
                 const committedOffset = tailStr ? Math.max(0, pos - Buffer.byteLength(tailStr, 'utf8')) : pos;
                 let snapshotAcc = acc;
                 if (tailStr && tailStr.trim().endsWith('}')) {
@@ -773,6 +822,7 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
                     mtimeMs: st.mtimeMs,
                     size: st.size,
                     offset: committedOffset,
+                    headSig,
                     acc,
                     result
                 };
@@ -997,6 +1047,16 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
         // Strictly allowlisted synchronous local locale loader (reads packed dist/agy-locales/<lang>.json inside app.asar, 0 network)
         const __AG_ALLOWED_LOCALES = new Set(${JSON.stringify(EXTRA_LOCALE_CODES)});
         const __agLocaleMemCache = Object.create(null);
+        const __agLocaleCacheOrder = [];
+        const __agTouchLocaleCache = (code) => {
+            const idx = __agLocaleCacheOrder.indexOf(code);
+            if (idx >= 0) __agLocaleCacheOrder.splice(idx, 1);
+            __agLocaleCacheOrder.push(code);
+            while (__agLocaleCacheOrder.length > 2) {
+                const oldest = __agLocaleCacheOrder.shift();
+                if (oldest) delete __agLocaleMemCache[oldest];
+            }
+        };
         if (typeof __agElectron.ipcMain.on === 'function') {
             __agElectron.ipcMain.on('antigravity-ru:load-locale-sync', (ev, rawLang) => {
                 const lang = typeof rawLang === 'string' ? rawLang.trim() : '';
@@ -1005,6 +1065,7 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
                     return;
                 }
                 if (Object.prototype.hasOwnProperty.call(__agLocaleMemCache, lang)) {
+                    __agTouchLocaleCache(lang);
                     ev.returnValue = __agLocaleMemCache[lang];
                     return;
                 }
@@ -1012,6 +1073,7 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
                     const fp = __agPath.join(__dirname, 'agy-locales', lang + '.json');
                     const raw = __agFs.readFileSync(fp, 'utf8');
                     __agLocaleMemCache[lang] = raw;
+                    __agTouchLocaleCache(lang);
                     ev.returnValue = raw;
                 } catch {
                     ev.returnValue = null;
@@ -1152,6 +1214,33 @@ function resolveWinSysBin(exeName) {
     return fs.existsSync(full) ? full : exeName;
 }
 
+function resolveUnixBinaryPattern(appBundle) {
+    if (isMac) return path.join(appBundle, 'Contents', 'MacOS', 'Antigravity');
+    for (const binName of ['antigravity', 'Antigravity']) {
+        const cand = path.join(appBundle, binName);
+        if (fs.existsSync(cand)) return cand;
+    }
+    return path.join(appBundle, 'antigravity');
+}
+
+function findAntigravityUnixPids(appBundle) {
+    try {
+        const pattern = resolveUnixBinaryPattern(appBundle);
+        const out = execFileSync('pgrep', ['-f', pattern], {
+            encoding: 'utf8',
+            stdio: ['ignore', 'pipe', 'ignore']
+        });
+        const selfPid = process.pid;
+        const parentPid = process.ppid;
+        return out
+            .split(/\s+/)
+            .map((s) => parseInt(s, 10))
+            .filter((pid) => Number.isFinite(pid) && pid > 1 && pid !== selfPid && pid !== parentPid);
+    } catch {
+        return [];
+    }
+}
+
 function isAntigravityRunning(appBundle) {
     try {
         if (isWin) {
@@ -1163,12 +1252,7 @@ function isAntigravityRunning(appBundle) {
             });
             return /Antigravity\.exe/i.test(out);
         }
-        const pattern = isMac ? path.join(appBundle, 'Contents', 'MacOS', 'Antigravity') : appBundle;
-        const out = execFileSync('pgrep', ['-f', pattern], {
-            encoding: 'utf8',
-            stdio: ['ignore', 'pipe', 'ignore']
-        });
-        return out.trim().length > 0;
+        return findAntigravityUnixPids(appBundle).length > 0;
     } catch {
         return false;
     }
@@ -1196,7 +1280,9 @@ async function stopAntigravity(appBundle, { timeoutMs = 12000 } = {}) {
     } else if (isMac) {
         tryExec('osascript', ['-e', 'tell application "Antigravity" to quit']);
     } else {
-        tryExec('pkill', ['-TERM', '-f', appBundle]);
+        for (const pid of findAntigravityUnixPids(appBundle)) {
+            try { process.kill(pid, 'SIGTERM'); } catch {}
+        }
     }
 
     const halfDeadline = Date.now() + Math.min(4000, Math.floor(timeoutMs / 2));
@@ -1215,10 +1301,10 @@ async function stopAntigravity(appBundle, { timeoutMs = 12000 } = {}) {
         console.log('[patcher] Closing remaining Antigravity background/tray processes...');
         if (isWin) {
             tryExec(taskkillBin, ['/IM', 'Antigravity.exe', '/F']);
-        } else if (isMac) {
-            tryExec('pkill', ['-KILL', '-f', path.join(appBundle, 'Contents', 'MacOS', 'Antigravity')]);
         } else {
-            tryExec('pkill', ['-KILL', '-f', appBundle]);
+            for (const pid of findAntigravityUnixPids(appBundle)) {
+                try { process.kill(pid, 'SIGKILL'); } catch {}
+            }
         }
     }
 
@@ -1468,6 +1554,15 @@ function extractAsarWithUnpacked(sourceAsar, liveUnpackedDir, destDir) {
     }
 }
 
+function syncSleepMs(ms) {
+    try {
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+    } catch {
+        const waitUntil = Date.now() + ms;
+        while (Date.now() < waitUntil) { /* fallback settle */ }
+    }
+}
+
 function atomicReplaceFile(srcPath, dstPath) {
     const stagePath = `${dstPath}.staging.${process.pid}.${Date.now()}`;
     fs.copyFileSync(srcPath, stagePath);
@@ -1479,8 +1574,7 @@ function atomicReplaceFile(srcPath, dstPath) {
         } catch (err) {
             lastErr = err;
             if ((err && (err.code === 'EBUSY' || err.code === 'EPERM' || err.code === 'EACCES')) && attempt < 23) {
-                const waitUntil = Date.now() + 250;
-                while (Date.now() < waitUntil) { /* brief sync settle for Windows handle release */ }
+                syncSleepMs(250);
                 continue;
             }
             break;
@@ -1505,9 +1599,15 @@ function readPatchState() {
 
 function writePatchState(state) {
     fs.mkdirSync(DIST_DIR, { recursive: true });
-    const tmp = `${PATCH_STATE_FILE}.${process.pid}.tmp`;
+    const tmp = `${PATCH_STATE_FILE}.${process.pid}.${Date.now()}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(state, null, 2) + '\n', 'utf8');
-    fs.renameSync(tmp, PATCH_STATE_FILE);
+    try {
+        atomicReplaceFile(tmp, PATCH_STATE_FILE);
+    } finally {
+        if (fs.existsSync(tmp)) {
+            try { fs.unlinkSync(tmp); } catch {}
+        }
+    }
 }
 
 function getEmbeddedBundleHash(archivePath) {
@@ -1545,14 +1645,15 @@ function patchExtractedFiles(tempDir, bundleCode, bundleSha256) {
         const mapItems = (arr) => Array.isArray(arr) ? arr.map(i => {
             const c = Object.assign({}, i);
             if (c.label && typeof c.label === 'string') {
+                const cleanLabel = c.label.replace(/&([A-Za-z])/g, '$1');
                 if (activeLang === 'en') {
                     c.__agNoRuFallback = true;
                 } else if (activeLang === 'ru') {
-                    const k = c.label.trim().toLowerCase();
-                    c.label = ctxMap[k] || (typeof window !== 'undefined' && typeof window.__antigravity_translate_string === 'function' ? window.__antigravity_translate_string(c.label) : c.label);
+                    const k = cleanLabel.trim().toLowerCase();
+                    c.label = ctxMap[k] || (typeof window !== 'undefined' && typeof window.__antigravity_translate_string === 'function' ? window.__antigravity_translate_string(cleanLabel) : c.label);
                 } else {
                     c.__agNoRuFallback = true;
-                    c.label = (typeof window !== 'undefined' && typeof window.__antigravity_translate_string === 'function') ? window.__antigravity_translate_string(c.label) : c.label;
+                    c.label = (typeof window !== 'undefined' && typeof window.__antigravity_translate_string === 'function') ? window.__antigravity_translate_string(cleanLabel) : c.label;
                 }
             }
             if (Array.isArray(c.submenu)) c.submenu = mapItems(c.submenu);
@@ -1591,46 +1692,51 @@ if (!window.__antigravity_ru_initialized) {
             'antigravity_ru_snippets_v1',
             'antigravity_ru_scratchpad_v1'
         ];
-        window.__antigravity_ru_storage = {
-            getItemSync: (key) => {
-                if (!__AG_RU_STORAGE_KEYS.includes(key)) return null;
-                try {
-                    const all = electron_1.ipcRenderer.sendSync('storage:get-items-sync');
-                    return (all && Object.prototype.hasOwnProperty.call(all, key) && all[key] != null) ? String(all[key]) : null;
-                } catch { return null; }
-            },
-            setItem: (key, val) => {
-                if (!__AG_RU_STORAGE_KEYS.includes(key)) return false;
-                try {
-                    const changes = {};
-                    changes[key] = String(val);
-                    const p = electron_1.ipcRenderer.invoke('storage:update-items', changes);
-                    if (p && typeof p.catch === 'function') p.catch(() => {});
-                    return true;
-                } catch { return false; }
-            }
-        };
-        // Strictly allowlisted GitHub Releases update checker/installer bridge (runs in main process, zero arbitrary exec)
-        window.__antigravity_ru_updater = {
-            check: (opts) => electron_1.ipcRenderer.invoke('antigravity-ru:check-update', { force: Boolean(opts && opts.force) }),
-            install: (tag) => electron_1.ipcRenderer.invoke('antigravity-ru:install-update', { tag: typeof tag === 'string' ? tag : '' }),
-            status: () => electron_1.ipcRenderer.invoke('antigravity-ru:update-status'),
-            openRelease: (url) => electron_1.ipcRenderer.invoke('antigravity-ru:open-release', { url: typeof url === 'string' ? url : '' })
-        };
-        // Strictly read-only local transcript.jsonl telemetry bridge (zero CDP ports, zero daemons)
-        window.__antigravity_ru_stats = {
-            read: (convId) => electron_1.ipcRenderer.invoke('antigravity-ru:session-stats', { convId: typeof convId === 'string' ? convId : '' }),
-            heatmap: () => electron_1.ipcRenderer.invoke('antigravity-ru:activity-heatmap')
-        };
-        // Strictly allowlisted on-demand locale loader (reads packed dist/agy-locales/<lang>.json inside app.asar, 0 network)
-        window.__antigravity_ru_locales = {
-            loadSync: (lang) => {
-                if (typeof lang !== 'string' || !/^[a-z]{2}(?:-[A-Z]{2})?$/.test(lang)) return null;
-                try {
-                    return electron_1.ipcRenderer.sendSync('antigravity-ru:load-locale-sync', lang);
-                } catch { return null; }
-            }
-        };
+        const __agIpc = (typeof electron_1 !== 'undefined' && electron_1 && electron_1.ipcRenderer)
+            ? electron_1.ipcRenderer
+            : null;
+        if (__agIpc) {
+            window.__antigravity_ru_storage = {
+                getItemSync: (key) => {
+                    if (!__AG_RU_STORAGE_KEYS.includes(key)) return null;
+                    try {
+                        const all = __agIpc.sendSync('storage:get-items-sync');
+                        return (all && Object.prototype.hasOwnProperty.call(all, key) && all[key] != null) ? String(all[key]) : null;
+                    } catch { return null; }
+                },
+                setItem: (key, val) => {
+                    if (!__AG_RU_STORAGE_KEYS.includes(key)) return false;
+                    try {
+                        const changes = {};
+                        changes[key] = String(val);
+                        const p = __agIpc.invoke('storage:update-items', changes);
+                        if (p && typeof p.catch === 'function') p.catch(() => {});
+                        return true;
+                    } catch { return false; }
+                }
+            };
+            // Strictly allowlisted GitHub Releases update checker/installer bridge (runs in main process, zero arbitrary exec)
+            window.__antigravity_ru_updater = {
+                check: (opts) => __agIpc.invoke('antigravity-ru:check-update', { force: Boolean(opts && opts.force) }),
+                install: (tag) => __agIpc.invoke('antigravity-ru:install-update', { tag: typeof tag === 'string' ? tag : '' }),
+                status: () => __agIpc.invoke('antigravity-ru:update-status'),
+                openRelease: (url) => __agIpc.invoke('antigravity-ru:open-release', { url: typeof url === 'string' ? url : '' })
+            };
+            // Strictly read-only local transcript.jsonl telemetry bridge (zero CDP ports, zero daemons)
+            window.__antigravity_ru_stats = {
+                read: (convId) => __agIpc.invoke('antigravity-ru:session-stats', { convId: typeof convId === 'string' ? convId : '' }),
+                heatmap: () => __agIpc.invoke('antigravity-ru:activity-heatmap')
+            };
+            // Strictly allowlisted on-demand locale loader (reads packed dist/agy-locales/<lang>.json inside app.asar, 0 network)
+            window.__antigravity_ru_locales = {
+                loadSync: (lang) => {
+                    if (typeof lang !== 'string' || !/^[a-z]{2}(?:-[A-Z]{2})?$/.test(lang)) return null;
+                    try {
+                        return __agIpc.sendSync('antigravity-ru:load-locale-sync', lang);
+                    } catch { return null; }
+                }
+            };
+        }
 ${bundleCode}
     } catch (e) {
         console.error('[antigravity-ru] Localization error:', e);
@@ -1642,14 +1748,20 @@ ${END_INJECT_MARKER}
         validatedFiles.push(preloadPath);
     }
 
-    // 1b. Copy packed extra locale packs into dist/agy-locales/ inside app.asar (loaded on demand via IPC)
+    // 1b. Copy packed extra locale packs into dist/agy-locales/ inside app.asar (minified JSON, loaded on demand via IPC)
     if (fs.existsSync(LOCALES_DIR)) {
         const targetLocalesDir = path.join(tempDir, 'dist', 'agy-locales');
         fs.mkdirSync(targetLocalesDir, { recursive: true });
         for (const langCode of EXTRA_LOCALE_CODES) {
             const srcLocale = path.join(LOCALES_DIR, `${langCode}.json`);
             if (fs.existsSync(srcLocale)) {
-                fs.copyFileSync(srcLocale, path.join(targetLocalesDir, `${langCode}.json`));
+                const dstLocale = path.join(targetLocalesDir, `${langCode}.json`);
+                try {
+                    const compactJson = JSON.stringify(JSON.parse(fs.readFileSync(srcLocale, 'utf8')));
+                    fs.writeFileSync(dstLocale, compactJson, 'utf8');
+                } catch {
+                    fs.copyFileSync(srcLocale, dstLocale);
+                }
             }
         }
     }
@@ -2079,8 +2191,8 @@ async function runPatch(paths, options = {}) {
     const bakVer = bakExists ? readAsarPkgVersion(paths.bakPath) : null;
     const bakClean = bakExists && !isAsarPatched(paths.bakPath);
 
-    // Save/refresh factory backup whenever current app.asar is clean
-    if (!curPatched && (!bakClean || (curVer && bakVer && curVer !== bakVer))) {
+    // Save/refresh factory backup whenever current app.asar is clean (skip in --build-only mode to keep resources/ untouched)
+    if (!isBuildOnly && !curPatched && (!bakClean || (curVer && bakVer && curVer !== bakVer))) {
         atomicReplaceFile(paths.asarPath, paths.bakPath);
         console.log(`[patcher] Saved clean factory backup -> ${paths.bakPath} (v${curVer || 'unknown'})`);
     }

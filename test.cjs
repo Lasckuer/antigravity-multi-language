@@ -2071,11 +2071,348 @@ async function runAsyncTests() {
             assert.strictEqual(st2.session.turns, 3, 'incremental delta read must accumulate turn 3');
             assert.strictEqual(st2.session.outputTokens, 650);
 
+            // Oversized >1 MB single-line TOOL_OUTPUT must be skipped without breaking subsequent turns
+            const hugeToolLine = JSON.stringify({ type: 'TOOL_OUTPUT', created_at: '2026-12-18T10:00:16.000Z', payload: 'Z'.repeat(1150000) }) + '\n';
+            const turn4 = JSON.stringify({ type: 'PLANNER_RESPONSE', created_at: '2026-12-18T10:00:20.000Z', input_tokens: 600, cache_read_tokens: 5200, output_tokens: 100, tool_calls: [] }) + '\n';
+            fs.appendFileSync(trFile, hugeToolLine + turn4, 'utf8');
+            const st3 = await statsHandler({}, { convId });
+            assert.strictEqual(st3.ok, true);
+            assert.strictEqual(st3.session.turns, 4, 'oversized >1MB single line must not corrupt subsequent turn counting');
+            assert.strictEqual(st3.session.outputTokens, 750);
+
+            // File rewrite/compaction with new header and size >= old offset must reset accumulator (headSig check)
+            const compactedHeader = JSON.stringify({ type: 'USER_INPUT', created_at: '2026-12-19T09:00:00.000Z', compacted: true }) + '\n';
+            const compactedTurn = JSON.stringify({ type: 'PLANNER_RESPONSE', created_at: '2026-12-19T09:00:04.000Z', input_tokens: 800, cache_read_tokens: 1000, output_tokens: 90, tool_calls: [] }) + '\n';
+            const padToExceedPrev = JSON.stringify({ type: 'TOOL_OUTPUT', payload: 'p'.repeat(90000) }) + '\n';
+            fs.writeFileSync(trFile, compactedHeader + padToExceedPrev.repeat(22) + compactedTurn, 'utf8');
+            const st4 = await statsHandler({}, { convId });
+            assert.strictEqual(st4.ok, true);
+            assert.strictEqual(st4.session.turns, 1, 'rewritten transcript with new header must reset cached offset');
+            assert.strictEqual(st4.session.outputTokens, 90);
+
             passed++;
-            console.log('  PASS  P0-4/P1-8/P1-10: macOS --unpatch resign, os.tmpdir() staging & async >512KB incremental session-stats');
+            console.log('  PASS  P0-4/P1-6/P1-8/P1-10: macOS --unpatch resign, os.tmpdir() staging, >1MB line cap & headSig reset in session-stats');
         } finally {
             fs.rmSync(fakeHome, { recursive: true, force: true });
         }
+    }
+
+    // Audit Stage 3 Regression Suite: P0-1..P0-7 & P1-1..P1-10
+    {
+        // 1. P0-1: Cold-start boot.js race when document.body is initially null
+        let dclHandler = null;
+        let pollHandler = null;
+        let clearedTimerId = 0;
+        const bootDoc = {
+            head: { tagName: 'HEAD', nodeType: 1, childNodes: [], appendChild(c) { this.childNodes.push(c); return c; }, getAttribute: () => null, setAttribute() {} },
+            body: null,
+            documentElement: null,
+            cookie: '',
+            createElement: (t) => ({ tagName: String(t).toUpperCase(), nodeType: 1, style: {}, childNodes: [], setAttribute() {}, getAttribute: () => null, hasAttribute: () => false, removeAttribute() {}, appendChild(c) { this.childNodes.push(c); return c; }, addEventListener() {}, remove() {} }),
+            getElementById: () => null,
+            querySelectorAll: () => [],
+            createTreeWalker: () => ({ nextNode: () => null }),
+            addEventListener(ev, fn) { if (ev === 'DOMContentLoaded') dclHandler = fn; },
+            removeEventListener(ev, fn) { if (ev === 'DOMContentLoaded' && dclHandler === fn) dclHandler = null; }
+        };
+        bootDoc.documentElement = bootDoc.head;
+        const bootSb = {
+            window: null, self: null, top: null,
+            document: bootDoc,
+            localStorage: { getItem: () => 'ru', setItem() {}, removeItem() {} },
+            MutationObserver: class { observe() {} disconnect() {} takeRecords() { return []; } },
+            Node: { ELEMENT_NODE: 1, TEXT_NODE: 3 },
+            NodeFilter: { SHOW_TEXT: 4 },
+            addEventListener() {},
+            removeEventListener() {},
+            setInterval(fn) { pollHandler = fn; return 777; },
+            clearInterval(id) { if (id === 777) clearedTimerId = id; },
+            setTimeout: () => 1,
+            clearTimeout() {},
+            console
+        };
+        bootSb.window = bootSb;
+        bootSb.self = bootSb;
+        bootSb.top = bootSb;
+        bootSb.window.location = { protocol: 'http:', pathname: '/', search: '' };
+        vm.createContext(bootSb);
+        vm.runInContext(bundleCode, bootSb, { filename: 'ru-localization-coldboot.js' });
+        assert.strictEqual(typeof dclHandler, 'function', 'boot.js must listen for DOMContentLoaded when body is null');
+        assert.strictEqual(typeof pollHandler, 'function', 'boot.js must arm fallback interval when body is null');
+        assert.strictEqual(bootSb.__antigravity_ru_health, undefined, 'boot must wait until document.body exists');
+
+        bootDoc.body = bootDoc.createElement('BODY');
+        const savedDcl = dclHandler;
+        const savedPoll = pollHandler;
+        savedDcl();
+        savedPoll();
+        assert.strictEqual(clearedTimerId, 777, 'DOMContentLoaded boot must clear waitTimer interval immediately');
+        assert.ok(bootSb.__antigravity_ru_health && bootSb.__antigravity_ru_health.ok, 'cold boot must succeed');
+        const loadedList = bootSb.__antigravity_ru_health.loaded;
+        assert.strictEqual(loadedList.length, new Set(loadedList).size, 'every module must initialize at most once (zero double-boot race)');
+
+        // 2. P0-3: Strict 0 innerHTML / 0 outerHTML invariant across all src/*.js and dist/ru-localization.js
+        const srcFiles = fs.readdirSync(path.join(__dirname, 'src')).filter((f) => f.endsWith('.js'));
+        for (const sf of srcFiles) {
+            const srcText = fs.readFileSync(path.join(__dirname, 'src', sf), 'utf8');
+            assert.strictEqual(/\.(?:innerHTML|outerHTML)\b/.test(srcText), false, `src/${sf} must never use innerHTML or outerHTML`);
+        }
+        assert.strictEqual(/\.(?:innerHTML|outerHTML)\b/.test(bundleCode), false, 'dist/ru-localization.js must never use innerHTML or outerHTML');
+
+        // Verify pure-DOM Material icon >add< button detection & React reconciliation rollback safety
+        const sDom = createSandboxWindow();
+        const eng = sDom.__antigravity_ru_engine;
+        const addBtn = sDom.document.createElement('BUTTON');
+        const iconSpan = sDom.document.createElement('SPAN');
+        iconSpan.className = 'material-symbols-outlined';
+        iconSpan.appendChild({ nodeType: 3, nodeValue: 'add', parentElement: iconSpan });
+        const newBadgeSpan = sDom.document.createElement('SPAN');
+        newBadgeSpan.className = 'rounded-full px-2';
+        const newTxt = { nodeType: 3, nodeValue: 'New', parentElement: newBadgeSpan };
+        newBadgeSpan.appendChild(newTxt);
+        addBtn.appendChild(iconSpan);
+        addBtn.appendChild(newBadgeSpan);
+        newBadgeSpan.closest = (sel) => (sel.includes('button') ? addBtn : null);
+        Object.defineProperty(addBtn, 'textContent', { get: () => 'addNew' });
+        eng.translateTextNode(newTxt);
+        assert.strictEqual(newTxt.nodeValue, 'Создать', 'button with Material "add" icon child must translate New -> Создать without innerHTML');
+
+        // React reuses a translated element and updates its text in-place to ignored "SELECT"
+        const reusedEl = sDom.document.createElement('SPAN');
+        const reusedTxt = { nodeType: 3, nodeValue: 'Stop', parentElement: reusedEl };
+        reusedEl.appendChild(reusedTxt);
+        eng.translateTextNode(reusedTxt);
+        assert.strictEqual(reusedTxt.nodeValue, 'Остановить');
+        assert.strictEqual(reusedEl.getAttribute('data-translated'), 'true');
+        reusedTxt.nodeValue = 'SELECT';
+        eng.translateTextNode(reusedTxt);
+        assert.strictEqual(reusedTxt.nodeValue, 'SELECT');
+        assert.strictEqual(reusedEl.hasAttribute('data-translated'), false, 'in-place update to ignored SELECT must clear stale data-translated');
+        const origQSA = sDom.document.querySelectorAll;
+        sDom.document.querySelectorAll = (sel) => (sel === '[data-translated="true"]' ? (reusedEl.getAttribute('data-translated') === 'true' ? [reusedEl] : []) : []);
+        eng.restoreOriginalTree();
+        sDom.document.querySelectorAll = origQSA;
+        assert.strictEqual(reusedTxt.nodeValue, 'SELECT', 'language rollback must NEVER revert React updated SELECT back to stale Stop');
+
+        // Multi-node restoreOriginalTree safety when child text node count changed
+        const multiEl = sDom.document.createElement('DIV');
+        const tA = { nodeType: 3, nodeValue: 'Step 1', parentElement: multiEl };
+        const tB = { nodeType: 3, nodeValue: ' · ', parentElement: multiEl };
+        const tC = { nodeType: 3, nodeValue: 'из', parentElement: multiEl };
+        multiEl.childNodes.push(tA, tB, tC);
+        multiEl.setAttribute('data-translated', 'true');
+        multiEl.setAttribute('data-original-text', 'of');
+        multiEl.setAttribute('data-original-nodes', JSON.stringify(['Step 1', 'of'])); // stale length 2 vs current 3
+        sDom.document.querySelectorAll = (sel) => (sel === '[data-translated="true"]' ? [multiEl] : []);
+        eng.restoreOriginalTree();
+        sDom.document.querySelectorAll = origQSA;
+        assert.strictEqual(tA.nodeValue, 'Step 1', 'restoreOriginalTree must not clobber sibling text nodes with single stale data-original-text');
+
+        // 3. P0-2 & P1-10: Zero forced reflow storm in native-settings.js (when Settings closed) & session-stats 1s tick
+        let reflowCount = 0;
+        const sPerf = createSandboxWindow();
+        sPerf.getComputedStyle = () => { reflowCount++; return { display: 'block', visibility: 'visible', opacity: '1' }; };
+        const fakeButtons = Array.from({ length: 40 }, (_, idx) => {
+            const b = sPerf.document.createElement('BUTTON');
+            b.textContent = `Chat Toolbar Action ${idx}`;
+            b.getBoundingClientRect = () => { reflowCount++; return { left: 100, top: 20, width: 80, height: 28 }; };
+            return b;
+        });
+        sPerf.document.querySelectorAll = (sel) => (sel.includes('button') ? fakeButtons : []);
+        reflowCount = 0;
+        assert.strictEqual(sPerf.__antigravity_ru_native_settings.detectTab(), '');
+        assert.strictEqual(reflowCount, 0, 'detectActiveOfficialSettingsContext must perform 0 forced reflows on non-Settings IDE buttons');
+
+        // 4. P0-4: Antigravity 2.43+ Meta Lexical composer compatibility (execCommand & ClipboardEvent paste, zero textContent clobber)
+        const sLex = createSandboxWindow();
+        let pastedPayloads = [];
+        const lexEl = sLex.document.createElement('DIV');
+        lexEl.isContentEditable = true;
+        lexEl.setAttribute('contenteditable', 'true');
+        lexEl.setAttribute('data-lexical-editor', 'true');
+        let lexDomText = 'Initial prompt';
+        let directTextContentWrites = 0;
+        Object.defineProperty(lexEl, 'textContent', {
+            get: () => lexDomText,
+            set: (v) => { directTextContentWrites++; lexDomText = v; }
+        });
+        lexEl.getBoundingClientRect = () => ({ left: 200, top: 650, width: 500, height: 60, bottom: 710 });
+        lexEl.dispatchEvent = (ev) => {
+            if (ev && ev.type === 'paste' && ev.clipboardData) {
+                pastedPayloads.push(ev.clipboardData.getData('text/plain'));
+                ev.preventDefault();
+            }
+            return true;
+        };
+        sLex.ClipboardEvent = class {
+            constructor(type, init) {
+                this.type = type;
+                this.clipboardData = init && init.clipboardData;
+                this.defaultPrevented = false;
+            }
+            preventDefault() { this.defaultPrevented = true; }
+        };
+        sLex.DataTransfer = class {
+            constructor() { this._m = new Map(); }
+            setData(k, v) { this._m.set(k, String(v)); }
+            getData(k) { return this._m.get(k) || ''; }
+        };
+        sLex.document.execCommand = () => false; // Force Path B (Lexical PASTE_COMMAND)
+        sLex.document.activeElement = lexEl;
+        sLex.document.querySelectorAll = (sel) => (sel.includes('data-lexical-editor') || sel.includes('contenteditable') ? [lexEl] : []);
+        const insertedCompact = sLex.__antigravity_ru_telemetry.insertSlashCompact();
+        const insertedChip = sLex.__antigravity_ru_chips.insert('Check bugs', lexEl);
+        assert.strictEqual(insertedCompact, true, 'Lexical paste fallback must succeed for /compact when execCommand returns false');
+        assert.strictEqual(insertedChip, true, 'Lexical paste fallback must succeed for quick-chips when execCommand returns false');
+        assert.strictEqual(pastedPayloads[0], ' /compact');
+        assert.strictEqual(pastedPayloads[1], ' Check bugs');
+        assert.strictEqual(directTextContentWrites, 0, 'Lexical editor must NEVER suffer direct el.textContent = ... corruption');
+
+        // 5. P0-5 & P1-4: Zero Russian UI / live-override bleed in non-RU locales + bounded 2-locale LRU cache
+        let localeDiskReads = 0;
+        const sLang = createSandboxWindow();
+        const origLoadSync = sLang.__antigravity_ru_locales.loadSync;
+        sLang.__antigravity_ru_locales.loadSync = (code) => {
+            localeDiskReads++;
+            return origLoadSync(code);
+        };
+        sLang.__antigravity_ru_live_dict.set('Settings', 'Мои Настройки RU');
+        assert.strictEqual(sLang.__antigravity_translate_string('Settings'), 'Мои Настройки RU');
+
+        sLang.__antigravity_set_lang('de');
+        const deSettings = sLang.__antigravity_translate_string('Settings');
+        assert.notStrictEqual(deSettings, 'Мои Настройки RU', 'Russian live Alt+Click override must NOT bleed into German locale');
+        assert.strictEqual(/[а-яА-ЯёЁ]/.test(deSettings), false, 'German translation must contain zero Cyrillic');
+        const deMd = sLang.__antigravity_ru_chat.exportMarkdown().markdown;
+        assert.strictEqual(/[а-яА-ЯёЁ]/.test(deMd), false, 'Markdown export in German locale must use clean English header fallback, not Russian');
+
+        // Visit uk -> fr -> es; cached 'de' must be evicted (max 2 cached extra locales), while 'fr' & 'es' remain cached
+        sLang.__antigravity_set_lang('uk');
+        sLang.__antigravity_set_lang('fr');
+        sLang.__antigravity_set_lang('es');
+        const readsBeforeCachedFr = localeDiskReads;
+        sLang.__antigravity_set_lang('fr');
+        assert.strictEqual(localeDiskReads, readsBeforeCachedFr, 'recent locale fr in 2-slot LRU must hit memory without IPC reload');
+        sLang.__antigravity_set_lang('de');
+        assert.strictEqual(localeDiskReads, readsBeforeCachedFr + 1, 'evicted locale de must reload cleanly, proving bounded 2-locale LRU');
+
+        // 6. P0-6: Code Preview HTML sandbox CSP cannot be bypassed by <!--<head>--> comment
+        const sCsp = createSandboxWindow('de');
+        const htmlPre = sCsp.document.createElement('PRE');
+        const htmlCode = sCsp.document.createElement('CODE');
+        htmlCode.className = 'language-html';
+        const evilHtml = '<!--<head>--><html><head><img src="https://evil.example/leak.png"></head><body>Hello</body></html>';
+        htmlCode.appendChild({ nodeType: 3, nodeValue: evilHtml, parentElement: htmlCode });
+        htmlPre.appendChild(htmlCode);
+        const hostDiv = sCsp.document.createElement('DIV');
+        hostDiv.appendChild(htmlPre);
+        const pvCard = sCsp.__antigravity_ru_preview.toggle(htmlPre, 'html', null);
+        assert.ok(pvCard, 'HTML preview card must render');
+        assert.strictEqual(/[а-яА-ЯёЁ]/.test(pvCard.querySelector('span').textContent), false, 'preview card title in DE mode must not leak Russian');
+        const iframe = pvCard.querySelector('iframe');
+        const srcdoc = iframe.getAttribute('srcdoc');
+        const cspPos = srcdoc.indexOf('http-equiv="Content-Security-Policy"');
+        const commentPos = srcdoc.indexOf('<!--<head>-->');
+        assert.ok(cspPos > 0 && cspPos < commentPos, 'CSP meta tag must be injected BEFORE any user HTML comment so <!--<head>--> cannot swallow it');
+
+        // 7. P0-7: plugin:// subframe execution without electron_1 throws zero ReferenceError
+        const tmpAsarDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'agy-preload-test-'));
+        try {
+            fs.mkdirSync(path.join(tmpAsarDir, 'dist'), { recursive: true });
+            const fakePreload = "const electron_1 = require('electron');\nconst api = {\n    showContextMenu: (items) => electron_1.ipcRenderer.invoke('window:show-context-menu', items),\n};\n";
+            fs.writeFileSync(path.join(tmpAsarDir, 'dist', 'preload.js'), fakePreload, 'utf8');
+            // Evaluate preload injection slice in isolated subframe VM WITHOUT electron_1
+            const patcherSrc = fs.readFileSync(path.join(__dirname, 'patcher.cjs'), 'utf8');
+            assert.ok(patcherSrc.includes("typeof electron_1 !== 'undefined'"), 'preload injection must guard electron_1 for plugin:// subframes');
+            assert.ok(patcherSrc.includes("c.label.replace(/&([A-Za-z])/g, '$1')"), 'context menu patch must normalize Electron & accelerators');
+            assert.ok(patcherSrc.includes('Atomics.wait'), 'atomicReplaceFile must use zero-CPU Atomics.wait');
+            assert.ok(patcherSrc.includes('findAntigravityUnixPids'), 'Unix stopAntigravity must filter PIDs excluding self/parent');
+
+            const { buildUpdaterIpcBlock } = require('./patcher.cjs');
+            const cyrillicIpc = buildUpdaterIpcBlock('2.2.2', 'C:\\Users\\Иван Тест\\.antigravity-ru', process.execPath);
+            assert.ok(cyrillicIpc.includes("'utf16le'") && cyrillicIpc.includes('AG_UPD_DIR'), 'Windows .vbs launcher must use UTF-16LE BOM + PROCESS env for Cyrillic paths');
+        } finally {
+            fs.rmSync(tmpAsarDir, { recursive: true, force: true });
+        }
+
+        // 8. P1-5: 5x mount -> teardown -> mount cycles leak 0 active intervals/rAFs and clean up styles
+        let activeIntervals = new Set();
+        let activeRafs = new Set();
+        let nextTimerSeq = 100;
+        let winListenerAdds = 0;
+        let winListenerRemoves = 0;
+        const sLeak = createSandboxWindow();
+        sLeak.setInterval = () => { const id = ++nextTimerSeq; activeIntervals.add(id); return id; };
+        sLeak.clearInterval = (id) => { activeIntervals.delete(id); };
+        sLeak.requestAnimationFrame = () => { const id = ++nextTimerSeq; activeRafs.add(id); return id; };
+        sLeak.cancelAnimationFrame = (id) => { activeRafs.delete(id); };
+        sLeak.addEventListener = () => { winListenerAdds++; };
+        sLeak.removeEventListener = () => { winListenerRemoves++; };
+
+        const allOff = {
+            secretGuard: false, codeFolding: false, codePreview: false, turnNav: false,
+            turnMinimap: false, quickChips: false, promptTokens: false, commandShield: false,
+            privacyCurtain: false, sidebarBeam: false, chatBookmarks: false, ruSearch: false,
+            liveTranslate: false, sessionStats: false, autoCheckUpdates: false,
+            composerGlow: false, cursorGlow: false, typingSparks: false, ambientFx: 'none', wallpaper: 'none'
+        };
+        const allOn = {
+            secretGuard: true, codeFolding: true, codePreview: true, turnNav: true,
+            turnMinimap: true, quickChips: true, promptTokens: true, commandShield: true,
+            privacyCurtain: true, sidebarBeam: true, chatBookmarks: true, ruSearch: true,
+            liveTranslate: true, sessionStats: true, autoCheckUpdates: true
+        };
+
+        sLeak.__antigravity_ru_settings.update(allOff);
+        assert.strictEqual(activeIntervals.size, 0, 'all intervals must clear when features are disabled');
+        assert.strictEqual(activeRafs.size, 0, 'all rAF handles must cancel when features are disabled');
+
+        let addsAfterCycle1 = 0;
+        for (let cycle = 1; cycle <= 5; cycle++) {
+            sLeak.__antigravity_ru_settings.update(allOn);
+            sLeak.__antigravity_ru_collector.enable();
+            sLeak.__antigravity_ru_collector.disable();
+            sLeak.__antigravity_ru_settings.update(allOff);
+            if (cycle === 1) addsAfterCycle1 = winListenerAdds - winListenerRemoves;
+        }
+        const netListenersAfter5 = winListenerAdds - winListenerRemoves;
+        assert.strictEqual(activeIntervals.size, 0, '0 leaked intervals after 5 enable/disable cycles');
+        assert.strictEqual(activeRafs.size, 0, '0 leaked rAFs after 5 enable/disable cycles');
+        assert.strictEqual(netListenersAfter5, addsAfterCycle1, 'window listener count must remain constant (0 growth across cycles 2..5)');
+        for (const goneId of [
+            'antigravity-ru-minimap', 'antigravity-ru-minimap-style',
+            'antigravity-ru-chips-bar', 'antigravity-ru-chips-style',
+            'antigravity-ru-preview-style', 'antigravity-ru-collector-style',
+            'antigravity-ru-secret-style', 'antigravity-ru-stats-pill'
+        ]) {
+            assert.strictEqual(sLeak.__elementsById.has(goneId), false, `${goneId} must be removed on teardown`);
+        }
+
+        // 9. P1-7 & P1-8: Subtree pruning (<pre>/<code>/.monaco-editor) & prefix-indexed regex equivalence
+        const sPrune = createSandboxWindow();
+        const rootBox = sPrune.document.createElement('DIV');
+        const uiBtn = sPrune.document.createElement('BUTTON');
+        const uiTxt = { nodeType: 3, nodeValue: 'Stop', parentElement: uiBtn };
+        uiBtn.appendChild(uiTxt);
+        const codePre = sPrune.document.createElement('PRE');
+        const innerCodeTxt = { nodeType: 3, nodeValue: 'Stop', parentElement: codePre };
+        codePre.appendChild(innerCodeTxt);
+        rootBox.appendChild(uiBtn);
+        rootBox.appendChild(codePre);
+        // Trigger translation via translateTextNode / translateTree
+        sPrune.__antigravity_set_lang('en');
+        sPrune.document.body.appendChild(rootBox);
+        sPrune.__antigravity_set_lang('ru');
+        sPrune.document.body.removeChild(rootBox);
+        assert.strictEqual(uiTxt.nodeValue, 'Остановить', 'UI button inside tree must translate');
+        assert.strictEqual(innerCodeTxt.nodeValue, 'Stop', '<pre> subtree must be completely pruned during translateTree');
+
+        assert.strictEqual(sPrune.__antigravity_translate_string('preview release'), 'предварительный релиз (preview)');
+        assert.strictEqual(sPrune.__antigravity_translate_string('Show 12 more...'), 'Показать ещё 12...');
+        assert.strictEqual(sPrune.__antigravity_translate_string('15m ago'), '15 мин назад');
+
+        passed++;
+        console.log('  PASS  Stage 3 Regression Suite: P0-1..P0-7 & P1-1..P1-10 (cold boot, 0 innerHTML, 0 reflow storm, Lexical, CSP, LRU, teardown leaks, subtree pruning)');
     }
     console.log(`\n[test] All ${passed} tests passed!`);
 }

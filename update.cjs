@@ -237,6 +237,13 @@ function runPatcherLogged(rootDir, patchArgs, { silent, log }) {
     }
 }
 
+const ALLOWED_RELEASE_ROOT_ENTRIES = new Set([
+    'dist', 'src', 'locales', 'docs', 'assets',
+    'patcher.cjs', 'build.cjs', 'launch.cjs', 'launch.vbs', 'update.cjs', 'lint-dict.cjs', 'test.cjs',
+    'install.ps1', 'install.sh', 'package.json', 'package-lock.json',
+    'LICENSE', 'CHANGELOG.md', 'README.md'
+]);
+
 function copyReleaseTree(sourceRoot, targetDir) {
     // Preserve user custom dictionary AND live update log/status files across dist/ overwrite
     const customDictPath = path.join(targetDir, 'src', 'custom-dict.json');
@@ -248,13 +255,14 @@ function copyReleaseTree(sourceRoot, targetDir) {
 
     const entries = fs.readdirSync(sourceRoot, { withFileTypes: true });
     for (const entry of entries) {
-        if (entry.name === '.git' || entry.name === 'node_modules') continue;
+        if (!ALLOWED_RELEASE_ROOT_ENTRIES.has(entry.name)) continue;
+        if (typeof entry.isSymbolicLink === 'function' && entry.isSymbolicLink()) continue;
         const src = path.join(sourceRoot, entry.name);
         const dst = path.join(targetDir, entry.name);
         if (entry.isDirectory()) {
             if (fs.existsSync(dst)) fs.rmSync(dst, { recursive: true, force: true });
             fs.cpSync(src, dst, { recursive: true });
-        } else {
+        } else if (entry.isFile()) {
             fs.copyFileSync(src, dst);
         }
     }

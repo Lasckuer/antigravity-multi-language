@@ -165,7 +165,7 @@ function collectChatMessageElements() {
 
 function exportChatToMarkdown() {
     const msgs = collectChatMessageElements();
-    const isRu = typeof isEnglishMode === 'function' ? !isEnglishMode() : true;
+    const isRu = typeof isRussianMode === 'function' ? isRussianMode() : (typeof isEnglishMode === 'function' ? !isEnglishMode() : true);
     const title = (typeof document !== 'undefined' && document.title)
         ? String(document.title).replace(/^\(\d+\)\s+/, '').trim()
         : 'Antigravity Chat';
@@ -465,7 +465,7 @@ function renderBookmarkDrawer() {
     if (!drawer) return;
     while (drawer.firstChild) drawer.removeChild(drawer.firstChild);
 
-    const isRu = typeof isEnglishMode === 'function' ? !isEnglishMode() : true;
+    const isRu = typeof isRussianMode === 'function' ? isRussianMode() : (typeof isEnglishMode === 'function' ? !isEnglishMode() : true);
     const list = getBookmarksForCurrentChat();
 
     const head = document.createElement('div');
@@ -576,7 +576,7 @@ function toggleBookmarkDrawer() {
 
 function syncBookmarkUi() {
     if (!agyChatToolsState.enabled || typeof document === 'undefined') return;
-    const isRu = typeof isEnglishMode === 'function' ? !isEnglishMode() : true;
+    const isRu = typeof isRussianMode === 'function' ? isRussianMode() : (typeof isEnglishMode === 'function' ? !isEnglishMode() : true);
     const list = getBookmarksForCurrentChat();
     const pinnedSet = new Set(list.map((b) => b.id));
 

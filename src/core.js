@@ -62,6 +62,27 @@ function getLanguageMeta(lang) {
 let currentUiLang = 'ru';
 let lastNonEnLang = 'ru';
 const loadedLocaleDicts = Object.create(null);
+const loadedLocaleOrder = [];
+const AGY_MAX_CACHED_LOCALES = 2;
+
+function touchLoadedLocaleCache(code) {
+    const idx = loadedLocaleOrder.indexOf(code);
+    if (idx >= 0) loadedLocaleOrder.splice(idx, 1);
+    loadedLocaleOrder.push(code);
+    while (loadedLocaleOrder.length > AGY_MAX_CACHED_LOCALES) {
+        const oldest = loadedLocaleOrder[0];
+        if (oldest === currentUiLang && loadedLocaleOrder.length > 1) {
+            loadedLocaleOrder.push(loadedLocaleOrder.shift());
+            if (loadedLocaleOrder.length <= AGY_MAX_CACHED_LOCALES) break;
+        }
+        const evicted = loadedLocaleOrder.shift();
+        if (evicted && evicted !== currentUiLang) {
+            delete loadedLocaleDicts[evicted];
+        } else {
+            break;
+        }
+    }
+}
 
 function readStoredLanguage() {
     try {
@@ -147,6 +168,7 @@ function registerExternalLocaleDict(lang, rawDict) {
     const clean = sanitizeLoadedLocaleDict(rawDict);
     if (!clean) return false;
     loadedLocaleDicts[code] = clean;
+    touchLoadedLocaleCache(code);
     return true;
 }
 
@@ -157,6 +179,7 @@ function loadLocaleDict(lang) {
         return typeof translationDictionary !== 'undefined' ? translationDictionary : null;
     }
     if (Object.prototype.hasOwnProperty.call(loadedLocaleDicts, code)) {
+        touchLoadedLocaleCache(code);
         return loadedLocaleDicts[code];
     }
     let loaded = null;
@@ -169,6 +192,7 @@ function loadLocaleDict(lang) {
     } catch {}
     if (loaded) {
         loadedLocaleDicts[code] = loaded;
+        touchLoadedLocaleCache(code);
         return loaded;
     }
     return null;
@@ -207,8 +231,8 @@ function lookupDictValue(dict, lowerKey) {
     if (typeof isDevRussianKeptTerm === 'function' && isDevRussianKeptTerm(lowerKey)) {
         return null;
     }
-    // Check live per-user overrides first when available
-    if (typeof getLiveDictOverrideValue === 'function') {
+    // Check live per-user RU overrides first when in Russian mode
+    if (isRussianMode() && typeof getLiveDictOverrideValue === 'function') {
         const liveHit = getLiveDictOverrideValue(lowerKey);
         if (liveHit) return liveHit;
     }
@@ -311,6 +335,220 @@ function matchMultiLangDynamic(normalized, lang) {
     return null;
 }
 
+let _agyRegexIndex = null;
+let _agyRegexIndexRef = null;
+let _agyRegexIndexLen = -1;
+
+function readRequiredRegexLiteralPrefix(str, startIdx) {
+    let prefix = '';
+    let k = startIdx;
+    while (k < str.length && prefix.length < 2) {
+        const ch = str[k];
+        let lit = '';
+        let nextK = k + 1;
+        if (ch === '\\') {
+            if (k + 1 >= str.length) break;
+            const esc = str[k + 1];
+            if ('/-.:,+*()[]{}?$^"\'`@#%&~=<>!;|'.includes(esc)) {
+                lit = esc;
+                nextK = k + 2;
+            } else {
+                break;
+            }
+        } else if ('^$.*+?()[]{}|'.includes(ch)) {
+            break;
+        } else {
+            const code = ch.charCodeAt(0);
+            const safeCaseFold = (code >= 32 && code <= 126) || (code >= 0x0400 && code <= 0x04FF);
+            if (!safeCaseFold) break;
+            lit = ch;
+            nextK = k + 1;
+        }
+        const q = str[nextK];
+        if (q === '*' || q === '?' || (q === '{' && str[nextK + 1] === '0')) {
+            break;
+        }
+        prefix += lit.toLowerCase();
+        k = nextK;
+        if (q === '+' || q === '{') break;
+    }
+    return prefix;
+}
+
+function extractLeadingGroupPrefixes(src, openIdx) {
+    let bodyStart = openIdx + 1;
+    if (src[bodyStart] === '?') {
+        if (src[bodyStart + 1] === ':') bodyStart += 2;
+        else return null; // lookahead / named group -> fall back to wildcard safely
+    }
+    let depth = 1;
+    let inClass = false;
+    let closeIdx = -1;
+    const branchRanges = [];
+    let branchStart = bodyStart;
+
+    for (let k = bodyStart; k < src.length; k++) {
+        const ch = src[k];
+        if (ch === '\\') { k++; continue; }
+        if (inClass) { if (ch === ']') inClass = false; continue; }
+        if (ch === '[') { inClass = true; continue; }
+        if (ch === '(') { depth++; continue; }
+        if (ch === ')') {
+            depth--;
+            if (depth === 0) {
+                branchRanges.push([branchStart, k]);
+                closeIdx = k;
+                break;
+            }
+            continue;
+        }
+        if (ch === '|' && depth === 1) {
+            branchRanges.push([branchStart, k]);
+            branchStart = k + 1;
+        }
+    }
+    if (closeIdx < 0 || branchRanges.length === 0 || branchRanges.length > 24) return null;
+    const afterQ = src[closeIdx + 1];
+    if (afterQ === '*' || afterQ === '?' || (afterQ === '{' && src[closeIdx + 2] === '0')) {
+        return null;
+    }
+    const prefixes = [];
+    for (let b = 0; b < branchRanges.length; b++) {
+        const sub = src.slice(branchRanges[b][0], branchRanges[b][1]);
+        const pref = readRequiredRegexLiteralPrefix(sub, 0);
+        if (!pref) return null;
+        if (!prefixes.includes(pref)) prefixes.push(pref);
+    }
+    return prefixes;
+}
+
+function getRegexTranslationIndex() {
+    if (typeof regexTranslations === 'undefined' || !Array.isArray(regexTranslations)) return null;
+    if (_agyRegexIndex && _agyRegexIndexRef === regexTranslations && _agyRegexIndexLen === regexTranslations.length) {
+        return _agyRegexIndex;
+    }
+    const byP2 = new Map();
+    const byP1 = new Map();
+    const digitRules = [];
+    const wildcardRules = [];
+
+    const addPrefixEntry = (pref, entry) => {
+        if (pref.length >= 2) {
+            const key2 = pref.slice(0, 2);
+            let arr = byP2.get(key2);
+            if (!arr) { arr = []; byP2.set(key2, arr); }
+            arr.push(entry);
+        } else if (pref.length === 1) {
+            let arr = byP1.get(pref);
+            if (!arr) { arr = []; byP1.set(pref, arr); }
+            arr.push(entry);
+        }
+    };
+
+    for (let i = 0; i < regexTranslations.length; i++) {
+        const rule = regexTranslations[i];
+        const re = rule && rule.pattern;
+        const entry = { idx: i, rule };
+        if (!re || typeof re.source !== 'string' || typeof re.test !== 'function' || re.multiline) {
+            wildcardRules.push(entry);
+            continue;
+        }
+        const src = re.source;
+        if (!src || src[0] !== '^') {
+            wildcardRules.push(entry);
+            continue;
+        }
+        let depth = 0;
+        let inClass = false;
+        let topAlt = false;
+        for (let k = 0; k < src.length; k++) {
+            const ch = src[k];
+            if (ch === '\\') { k++; continue; }
+            if (inClass) { if (ch === ']') inClass = false; continue; }
+            if (ch === '[') { inClass = true; continue; }
+            if (ch === '(') { depth++; continue; }
+            if (ch === ')') { if (depth > 0) depth--; continue; }
+            if (ch === '|' && depth === 0) { topAlt = true; break; }
+        }
+        if (topAlt) {
+            wildcardRules.push(entry);
+            continue;
+        }
+        let startPos = 1;
+        while (src.slice(startPos, startPos + 3) === '\\s*') startPos += 3;
+
+        const tailSrc = src.slice(startPos);
+        if (/^(?:\\d(?![?*]|\\?\{0)|\(\\d\+\)(?![?*]|\\?\{0))/.test(tailSrc)) {
+            digitRules.push(entry);
+            continue;
+        }
+        if (src[startPos] === '(') {
+            const grpPrefixes = extractLeadingGroupPrefixes(src, startPos);
+            if (grpPrefixes && grpPrefixes.length > 0) {
+                for (let g = 0; g < grpPrefixes.length; g++) {
+                    addPrefixEntry(grpPrefixes[g], entry);
+                }
+                continue;
+            }
+        }
+        const prefix = readRequiredRegexLiteralPrefix(src, startPos);
+        if (prefix.length >= 1) {
+            addPrefixEntry(prefix, entry);
+        } else {
+            wildcardRules.push(entry);
+        }
+    }
+
+    const digitFallback = [];
+    let di = 0, wi = 0;
+    while (di < digitRules.length && wi < wildcardRules.length) {
+        if (digitRules[di].idx < wildcardRules[wi].idx) digitFallback.push(digitRules[di++]);
+        else digitFallback.push(wildcardRules[wi++]);
+    }
+    while (di < digitRules.length) digitFallback.push(digitRules[di++]);
+    while (wi < wildcardRules.length) digitFallback.push(wildcardRules[wi++]);
+
+    _agyRegexIndex = { byP2, byP1, digitFallback, nonDigitFallback: wildcardRules };
+    _agyRegexIndexRef = regexTranslations;
+    _agyRegexIndexLen = regexTranslations.length;
+    return _agyRegexIndex;
+}
+
+function matchIndexedRussianRegex(normalized) {
+    const index = getRegexTranslationIndex();
+    if (!index) return null;
+    const c0 = normalized.charCodeAt(0);
+    const headLow = normalized.slice(0, 2).toLowerCase();
+    const low1 = headLow[0];
+    const listB = index.byP1.get(low1) || null;
+    const listA = headLow.length >= 2 ? (index.byP2.get(headLow) || null) : null;
+    const listC = (c0 >= 48 && c0 <= 57) ? index.digitFallback : index.nonDigitFallback;
+
+    let ia = 0, ib = 0, ic = 0;
+    const lenA = listA ? listA.length : 0;
+    const lenB = listB ? listB.length : 0;
+    const lenC = listC.length;
+
+    while (ia < lenA || ib < lenB || ic < lenC) {
+        const idxA = ia < lenA ? listA[ia].idx : 2147483647;
+        const idxB = ib < lenB ? listB[ib].idx : 2147483647;
+        const idxC = ic < lenC ? listC[ic].idx : 2147483647;
+        let picked;
+        if (idxA <= idxB && idxA <= idxC) picked = listA[ia++].rule;
+        else if (idxB <= idxC) picked = listB[ib++].rule;
+        else picked = listC[ic++].rule;
+
+        const match = normalized.match(picked.pattern);
+        if (match) {
+            const res = picked.replace(match);
+            if (typeof res === 'string' && res && res !== normalized) {
+                return res;
+            }
+        }
+    }
+    return null;
+}
+
 function matchRegexTranslation(normalized) {
     if (!normalized || normalized.length > 600 || isEnglishMode()) return null;
     if (typeof isDevRussianKeptTerm === 'function' && isDevRussianKeptTerm(normalized.toLowerCase())) {
@@ -322,22 +560,17 @@ function matchRegexTranslation(normalized) {
     }
     let translated = null;
     if (isRussianMode()) {
-        for (let i = 0; i < regexTranslations.length; i++) {
-            const rule = regexTranslations[i];
-            const match = normalized.match(rule.pattern);
-            if (match) {
-                const res = rule.replace(match);
-                if (typeof res === 'string' && res && res !== normalized) {
-                    translated = res;
-                    break;
-                }
-            }
-        }
+        translated = matchIndexedRussianRegex(normalized);
     } else {
         translated = matchMultiLangDynamic(normalized, currentUiLang);
     }
-    if (regexTranslationCache.size > 3000) {
-        regexTranslationCache.clear();
+    if (regexTranslationCache.size >= 3000) {
+        const iter = regexTranslationCache.keys();
+        for (let evict = 0; evict < 500; evict++) {
+            const oldest = iter.next();
+            if (oldest.done) break;
+            regexTranslationCache.delete(oldest.value);
+        }
     }
     regexTranslationCache.set(cacheKey, translated || '');
     return translated;
@@ -424,4 +657,105 @@ function translateText(text) {
         return translated;
     }
     return text;
+}
+
+// Shared lightweight DOM & Meta Lexical composer helpers across UI modules
+function isAgyTopFrame() {
+    try {
+        return typeof window !== 'undefined' && window.self === window.top;
+    } catch {
+        return false;
+    }
+}
+
+function clearAgyNodeChildren(el) {
+    if (!el) return;
+    while (el.firstChild) {
+        if (typeof el.removeChild === 'function') el.removeChild(el.firstChild);
+        else break;
+    }
+}
+
+function writeAgyEditableText(el, rawText, mode) {
+    if (!el) return false;
+    const chunk = String(rawText == null ? '' : rawText);
+    const isAppend = mode === 'append';
+    if (isAppend && !chunk) return false;
+
+    try { if (typeof el.focus === 'function') el.focus(); } catch {}
+
+    if (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') {
+        const prev = String(el.value || '');
+        const sep = isAppend && prev && !/\s$/.test(prev) && !/^\s/.test(chunk) ? ' ' : '';
+        const nextVal = isAppend ? (prev + sep + chunk) : chunk;
+        try {
+            const proto = el.tagName === 'TEXTAREA'
+                ? (typeof HTMLTextAreaElement !== 'undefined' ? HTMLTextAreaElement.prototype : null)
+                : (typeof HTMLInputElement !== 'undefined' ? HTMLInputElement.prototype : null);
+            const desc = proto && Object.getOwnPropertyDescriptor(proto, 'value');
+            if (desc && typeof desc.set === 'function') desc.set.call(el, nextVal);
+            else el.value = nextVal;
+        } catch {
+            el.value = nextVal;
+        }
+        try {
+            if (typeof Event === 'function' && typeof el.dispatchEvent === 'function') {
+                el.dispatchEvent(new Event('input', { bubbles: true }));
+                if (!isAppend) el.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        } catch {}
+        return true;
+    }
+
+    if (el.isContentEditable || (el.getAttribute && el.getAttribute('contenteditable') === 'true')) {
+        const prev = String(el.textContent || '');
+        const sep = isAppend && prev.trim().length > 0 && !/\s$/.test(prev) && !/^\s/.test(chunk) ? ' ' : '';
+        const payload = isAppend ? (sep + chunk) : chunk;
+
+        try {
+            if (typeof window !== 'undefined' && typeof window.getSelection === 'function' &&
+                typeof document !== 'undefined' && typeof document.createRange === 'function') {
+                const range = document.createRange();
+                range.selectNodeContents(el);
+                if (isAppend) range.collapse(false);
+                const sel = window.getSelection();
+                if (sel) {
+                    sel.removeAllRanges();
+                    sel.addRange(range);
+                }
+            }
+        } catch {}
+
+        // Path A: Chromium execCommand('insertText') — Lexical reconciles asynchronously on microtask
+        try {
+            if (typeof document !== 'undefined' && typeof document.execCommand === 'function') {
+                if (document.execCommand('insertText', false, payload)) {
+                    return true;
+                }
+            }
+        } catch {}
+
+        // Path B: Synthetic ClipboardEvent('paste') — Lexical handles PASTE_COMMAND and calls preventDefault()
+        try {
+            if (typeof el.dispatchEvent === 'function' && typeof ClipboardEvent === 'function' && typeof DataTransfer === 'function') {
+                const dt = new DataTransfer();
+                dt.setData('text/plain', payload);
+                const pasteEv = new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: dt });
+                el.dispatchEvent(pasteEv);
+                if (pasteEv.defaultPrevented) {
+                    return true;
+                }
+            }
+        } catch {}
+
+        // Path C: Non-Lexical plain contenteditable / mock test DOM fallback (when neither execCommand nor ClipboardEvent exists)
+        el.textContent = isAppend ? (prev + payload) : chunk;
+        try {
+            if (typeof Event === 'function' && typeof el.dispatchEvent === 'function') {
+                el.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+        } catch {}
+        return true;
+    }
+    return false;
 }

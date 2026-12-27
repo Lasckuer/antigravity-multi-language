@@ -437,6 +437,9 @@ function updateAgySettings(patch, persist = true) {
     if (typeof syncQuickChipsState === 'function') {
         syncQuickChipsState(currentAgySettings.quickChips !== false);
     }
+    if (typeof syncAgyUpdatePolling === 'function') {
+        syncAgyUpdatePolling(currentAgySettings.autoCheckUpdates !== false);
+    }
     if (typeof syncSettingsPanelUi === 'function') {
         syncSettingsPanelUi();
     }

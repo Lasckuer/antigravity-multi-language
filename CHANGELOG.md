@@ -8,6 +8,31 @@
 
 ---
 
+## [2.2.3] — 2026-12-27
+
+### Производительность и размер бандла
+- **⚡ Ускорение `translateTree` и `matchRegexTranslation` в 10–30 раз (`src/core.js`, `src/dom-engine.js`, `src/regex-rules.js`):**
+  - Внедрён мульти-ветвевой префиксный индекс регулярных выражений (`160` 2-символьных + `12` 1-символьных бакетов с сохранением точного приоритета правил) и инкрементальное FIFO-вытеснение кэша вместо полного `clear()` — прогон промахов `matchRegexTranslation` ускорен **в 10.6 раза** (`316.9 мс` → `29.8 мс`).
+  - Добавлено C++ отсечение закрытых деревьев (`<pre>`, `<code>`, `.view-lines`, `.xterm`, `[data-agy-no-translate="1"]`) через `NodeFilter.FILTER_REJECT`, дедупликация вложенных `addedNodes` в `MutationObserver`, ленивое вычисление `isSpecialUiText` и устранена квадратичная сериализация `textContent` крупных предков — холодный обход дерева ускорен **до 29.6 раза** (`556.4 мс` → `18.8 мс`).
+  - Полностью устранён фоновый шторм forced reflow (`getComputedStyle` / `getBoundingClientRect`) в `src/native-settings.js` при закрытых Настройках и ежесекундный reflow в `src/session-stats.js` на тике обратного отсчёта `KV`-кэша; добавлен `O(1)` префильтр текста в `src/privacy-shield.js`.
+- **📦 Сокращение веса `dist/ru-localization.js` на ~294 КБ (`build.cjs`, `lint-dict.cjs`, `src/regex-rules.js`):**
+  - Лексер-безопасная компактизация генерируемого бандла (без изменения читаемого форматирования `src/*.js`) и удаление `44` перекрытых словарём статических RegExp уменьшили бандл с `4 319.9 КБ` (`40 994` строк) до **`4 026.3 КБ` (`26 040` строк)**, удвоив запас до лимита `4.5 МиБ`.
+  - Кэш подгружаемых языковых пакетов (`locales/*.json`) ограничен **LRU на 2 активных языка** в рендерере и main-процессе, а упаковываемые в `app.asar` локали минифицируются.
+
+### Безопасность, надёжность и исправления багов
+- **🛡️ Укрепление песочницы, инсталляторов и subframes (`src/code-preview.js`, `patcher.cjs`, `update.cjs`, `install.ps1`, `install.sh`):**
+  - Закрыт вектор обхода CSP через HTML-комментарий `<!--<head>-->` в живом HTML-превью (`srcdoc`), полностью соблюдён инвариант `0 innerHTML` / `0 outerHTML` во всём коде.
+  - В `install.ps1`, `install.sh` и `update.cjs` добавлена проверка SHA-256 всех подписанных в `SHA256SUMS.txt` файлов (включая `package.json` и `package-lock.json` перед `npm ci`) и копирование строго по allowlist-у релиза.
+  - Добавлена защита `typeof electron_1 !== 'undefined'` при инъекции бандла в `plugin://` subframes.
+- **🧩 Совместимость с Antigravity 2.43+ (Meta Lexical), React и 19 языками (`src/boot.js`, `src/core.js`, `src/dom-engine.js`, `src/*.js`, `patcher.cjs`, `launch.vbs`):**
+  - Устранена гонка двойной инициализации модулей при холодном старте в `src/boot.js`.
+  - Вставка быстрых чипов (`quick-chips.js`), сжатие промпта (`prompt-meter.js`) и маскирование секретов (`secret-guard.js`) переведены на единый Meta Lexical пайплайн (`Selection` → `execCommand('insertText')` → `ClipboardEvent('paste')`) без сброса состояния редактора.
+  - Исправлена очистка `data-translated` при in-place мутациях React в игнорируемые токены (`SELECT`, имена файлов) и мульти-узловой `restoreOriginalTree`; устранена утечка русских подписей виджетов и `Alt+Click` переопределений в 17 нерусских локалей.
+  - На Windows `.vbs`-лаунчер обновления переведён на `UTF-16LE` с BOM + `Environment("PROCESS")` (поддержка кириллицы в путях пользователей), `launch.vbs` пробрасывает аргументы ярлыка и `%AG_APP_DIR%`, на Linux `stopAntigravity` фильтрует PID бинарника без слепого `pkill -f`, ожидание дескрипторов переведено на `Atomics.wait` (`0% CPU`), а `session-stats` устойчив к перезаписи `transcript.jsonl` и строкам `> 1 МБ`.
+  - Симметричный `teardown` таймеров, `requestAnimationFrame`, стилей и слушателей во всех переключаемых модулях (`46/46` автотестов в `test.cjs`).
+
+---
+
 ## [2.2.2] — 2026-12-23
 
 ### Исправлено

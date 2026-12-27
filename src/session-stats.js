@@ -854,7 +854,7 @@ function insertSlashCompactIntoComposer() {
     if (!target) return false;
     const cmd = '/compact';
     try {
-        target.focus();
+        if (typeof target.focus === 'function') target.focus();
         if (target.tagName === 'TEXTAREA' || target.tagName === 'INPUT') {
             const proto = target.tagName === 'TEXTAREA'
                 ? (typeof HTMLTextAreaElement !== 'undefined' ? HTMLTextAreaElement.prototype : null)
@@ -884,32 +884,9 @@ function insertSlashCompactIntoComposer() {
 
         const existing = String(target.textContent || '').trim();
         if (existing === cmd || existing.endsWith(cmd)) return true;
-        const toInsert = existing.length > 0 ? ` ${cmd}` : cmd;
-
-        // Path A: Chromium execCommand('insertText') -> Lexical handles asynchronously on microtask.
-        // Do NOT check target.textContent synchronously after execCommand, or fallbacks will insert duplicates!
-        if (typeof document.execCommand === 'function') {
-            try {
-                if (document.execCommand('insertText', false, toInsert)) {
-                    return true;
-                }
-            } catch {}
+        if (typeof writeAgyEditableText === 'function') {
+            return writeAgyEditableText(target, cmd, 'append');
         }
-
-        // Path B: Synthetic ClipboardEvent('paste') -> Lexical calls preventDefault() when handling PASTE_COMMAND
-        if (typeof target.dispatchEvent === 'function' && typeof ClipboardEvent === 'function' && typeof DataTransfer === 'function') {
-            try {
-                const dt = new DataTransfer();
-                dt.setData('text/plain', toInsert);
-                const pasteEv = new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: dt });
-                target.dispatchEvent(pasteEv);
-                if (pasteEv.defaultPrevented) {
-                    return true;
-                }
-            } catch {}
-        }
-
-        // Path C: Non-Lexical / mock DOM fallback
         target.textContent = existing ? `${existing} ${cmd}` : cmd;
         if (typeof target.dispatchEvent === 'function' && typeof Event === 'function') {
             target.dispatchEvent(new Event('input', { bubbles: true }));
@@ -987,7 +964,6 @@ function updateTopbarKvCountdownOnly() {
     const data = agySessionStatsState.lastData;
     const kvEl = agySessionStatsState.pillCacheEl;
     if (!data || !data.ok || !kvEl) return;
-    syncTopbarPosition();
     const isRu = typeof isRussianMode === 'function' ? isRussianMode() : (typeof isEnglishMode === 'function' ? !isEnglishMode() : true);
     const warmth = computeKvCacheWarmth(data.lastTurnTsMs || data.updatedAtMs);
     kvEl.setAttribute('data-warm', warmth.state);

@@ -142,8 +142,37 @@ const agyUpdateState = {
     error: ''
 };
 let agyUpdateResetTimer = null;
+let agyUpdateInitTimer = null;
 let agyUpdatePollTimer = null;
 let agyUpdateStatusTimer = null;
+
+function syncAgyUpdatePolling(autoEnabled) {
+    if (!autoEnabled) {
+        if (agyUpdateInitTimer) {
+            clearTimeout(agyUpdateInitTimer);
+            agyUpdateInitTimer = null;
+        }
+        if (agyUpdatePollTimer) {
+            clearInterval(agyUpdatePollTimer);
+            agyUpdatePollTimer = null;
+        }
+        return;
+    }
+    if (!agyUpdatePollTimer && typeof window !== 'undefined' && window.__antigravity_ru_updater) {
+        let isTop = true;
+        try { isTop = window.self === window.top; } catch { isTop = false; }
+        if (!isTop) return;
+        agyUpdatePollTimer = setInterval(() => {
+            if (typeof document !== 'undefined' && document.hidden) return;
+            if (typeof getAgySettings === 'function' && getAgySettings().autoCheckUpdates !== false) {
+                checkForAgyUpdates({ force: false, manual: false });
+            }
+        }, AGY_UPDATE_POLL_MS);
+        if (agyUpdatePollTimer && typeof agyUpdatePollTimer.unref === 'function') {
+            agyUpdatePollTimer.unref();
+        }
+    }
+}
 
 function stopAgyUpdateStatusPoll() {
     if (agyUpdateStatusTimer) {
@@ -260,10 +289,12 @@ async function checkForAgyUpdates(opts) {
         }
         agyUpdateState.status = manual ? 'error' : 'idle';
         agyUpdateState.error = (res && res.error) || (isRussianMode() ? 'Не удалось проверить обновления' : 'Failed to check for updates');
+        if (typeof syncNativeSettingsPage === 'function') syncNativeSettingsPage(false);
         return res || { ok: false };
     } catch (err) {
         agyUpdateState.status = manual ? 'error' : 'idle';
         agyUpdateState.error = (err && err.message) || (isRussianMode() ? 'Нет подключения к GitHub' : 'Cannot reach GitHub');
+        if (typeof syncNativeSettingsPage === 'function') syncNativeSettingsPage(false);
         return { ok: false, error: agyUpdateState.error };
     }
 }
@@ -423,17 +454,19 @@ function mountLangSwitcherUi() {
     }
 
     // Schedule non-blocking GitHub release checks via allowlisted Electron main-process bridge
-    if (!agyUpdatePollTimer && typeof window !== 'undefined' && window.__antigravity_ru_updater) {
-        setTimeout(() => {
-            if (typeof getAgySettings === 'function' && getAgySettings().autoCheckUpdates !== false) {
-                checkForAgyUpdates({ force: false, manual: false });
+    const autoCheckOn = typeof getAgySettings === 'function' ? getAgySettings().autoCheckUpdates !== false : true;
+    if (autoCheckOn && typeof window !== 'undefined' && window.__antigravity_ru_updater) {
+        if (!agyUpdateInitTimer && !agyUpdatePollTimer) {
+            agyUpdateInitTimer = setTimeout(() => {
+                agyUpdateInitTimer = null;
+                if (typeof getAgySettings === 'function' && getAgySettings().autoCheckUpdates !== false) {
+                    checkForAgyUpdates({ force: false, manual: false });
+                }
+            }, 4000);
+            if (agyUpdateInitTimer && typeof agyUpdateInitTimer.unref === 'function') {
+                agyUpdateInitTimer.unref();
             }
-        }, 4000);
-        agyUpdatePollTimer = setInterval(() => {
-            if (typeof document !== 'undefined' && document.hidden) return;
-            if (typeof getAgySettings === 'function' && getAgySettings().autoCheckUpdates !== false) {
-                checkForAgyUpdates({ force: false, manual: false });
-            }
-        }, AGY_UPDATE_POLL_MS);
+        }
+        syncAgyUpdatePolling(true);
     }
 }

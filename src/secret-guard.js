@@ -133,24 +133,12 @@ function writeEditableText(el, nextText) {
             return true;
         }
         if (el.isContentEditable || el.getAttribute('contenteditable') === 'true') {
-            el.focus();
-            let replaced = false;
-            try {
-                if (typeof window.getSelection === 'function' && typeof document.createRange === 'function') {
-                    const range = document.createRange();
-                    range.selectNodeContents(el);
-                    const sel = window.getSelection();
-                    sel.removeAllRanges();
-                    sel.addRange(range);
-                    if (typeof document.execCommand === 'function') {
-                        replaced = document.execCommand('insertText', false, nextText);
-                    }
-                }
-            } catch {}
-            if (!replaced) {
-                el.textContent = nextText;
-                el.dispatchEvent(new Event('input', { bubbles: true }));
+            if (typeof writeAgyEditableText === 'function') {
+                return writeAgyEditableText(el, nextText, 'replace');
             }
+            el.focus();
+            el.textContent = nextText;
+            el.dispatchEvent(new Event('input', { bubbles: true }));
             return true;
         }
     } catch {}
@@ -233,7 +221,7 @@ function showSecretBanner(findings, targetEl) {
     hideSecretBanner();
     secretGuardActiveInput = targetEl;
 
-    const isRu = typeof isEnglishMode === 'function' ? !isEnglishMode() : true;
+    const isRu = typeof isRussianMode === 'function' ? isRussianMode() : (typeof isEnglishMode === 'function' ? !isEnglishMode() : true);
     const banner = document.createElement('div');
     banner.id = 'antigravity-ru-secret-banner';
     banner.setAttribute('role', 'alert');
@@ -321,8 +309,16 @@ function scheduleInspectTarget(target) {
 
 function syncSecretGuardState(enabled) {
     if (!enabled) {
+        if (secretGuardScanTimer) {
+            clearTimeout(secretGuardScanTimer);
+            secretGuardScanTimer = null;
+        }
         secretGuardDismissedSnapshot = '';
         hideSecretBanner();
+        if (typeof document !== 'undefined') {
+            const st = document.getElementById('antigravity-ru-secret-style');
+            if (st && typeof st.remove === 'function') st.remove();
+        }
     }
 }
 

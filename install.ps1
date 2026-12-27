@@ -101,8 +101,10 @@ try {
         @{ Key = "build.cjs";          Path = (Join-Path $SourceRoot "build.cjs") },
         @{ Key = "launch.cjs";         Path = (Join-Path $SourceRoot "launch.cjs") }
     )
-    if ($ExpectedHashes.ContainsKey("update.cjs") -and (Test-Path -LiteralPath (Join-Path $SourceRoot "update.cjs"))) {
-        $FilesToVerify += @{ Key = "update.cjs"; Path = (Join-Path $SourceRoot "update.cjs") }
+    foreach ($optFile in @("update.cjs", "launch.vbs", "package.json", "package-lock.json", "install.ps1", "install.sh")) {
+        if ($ExpectedHashes.ContainsKey($optFile)) {
+            $FilesToVerify += @{ Key = $optFile; Path = (Join-Path $SourceRoot $optFile) }
+        }
     }
 
     Write-Info "Verifying SHA-256 checksums against SHA256SUMS.txt..."
@@ -123,7 +125,13 @@ try {
         Write-Ok "  SHA-256 OK: $key"
     }
 
-    # 4. Copy verified release files into $InstallDir (preserving user src/custom-dict.json)
+    # 4. Copy allowlisted release files into $InstallDir (preserving user src/custom-dict.json)
+    $AllowedEntries = @(
+        "dist", "src", "locales", "docs", "assets",
+        "patcher.cjs", "build.cjs", "launch.cjs", "launch.vbs", "update.cjs", "lint-dict.cjs", "test.cjs",
+        "install.ps1", "install.sh", "package.json", "package-lock.json",
+        "LICENSE", "CHANGELOG.md", "README.md"
+    )
     Write-Info "Installing files into $InstallDir..."
     New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
     $customDictBackup = $null
@@ -131,7 +139,8 @@ try {
     if (Test-Path -LiteralPath $customDictFile) {
         $customDictBackup = [System.IO.File]::ReadAllBytes($customDictFile)
     }
-    Get-ChildItem -Path $SourceRoot -Force | ForEach-Object {
+    Get-ChildItem -Path $SourceRoot -Force | Where-Object { $AllowedEntries -contains $_.Name } | ForEach-Object {
+        if ($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint) { return }
         $dest = Join-Path $InstallDir $_.Name
         if ($_.PSIsContainer) {
             if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }

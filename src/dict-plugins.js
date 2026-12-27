@@ -4106,5 +4106,7 @@ const dictPlugins = {
     "to your project's": "в файл вашего проекта",
     "(commit it to opt out your whole team) or to": "(закоммитьте его, чтобы отключить телеметрию для всей команды) или в",
     "source repository (": "исходном репозитории (",
-    "specifications.": "спецификаций."
+    "specifications.": "спецификаций.",
+    "preview release": "предварительный релиз (preview)",
+    "welcome contributions or feedback on github": "будем рады вашему вкладу и отзывам на GitHub"
 };

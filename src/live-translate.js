@@ -277,7 +277,7 @@ function openLiveTranslatePopover(el) {
     const pop = agyLiveTrState.popEl;
     while (pop.firstChild) pop.removeChild(pop.firstChild);
 
-    const isRu = typeof isEnglishMode === 'function' ? !isEnglishMode() : true;
+    const isRu = typeof isRussianMode === 'function' ? isRussianMode() : (typeof isEnglishMode === 'function' ? !isEnglishMode() : true);
     const keyLower = info.originalEn.toLowerCase();
     const hasOverride = Object.prototype.hasOwnProperty.call(agyLiveTrState.overrides, keyLower);
     agyLiveTrState.activeKey = keyLower;

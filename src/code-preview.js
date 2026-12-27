@@ -235,13 +235,15 @@ pre[data-agy-ru-code-foldable="1"] > .agy-ru-preview-trigger {
 function buildSandboxedSrcdoc(kind, rawCode, darkCanvas) {
     const bg = darkCanvas ? '#0d1117' : '#ffffff';
     const fg = darkCanvas ? '#e6edf3' : '#111827';
-    const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:;">`;
+    const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; media-src data:; connect-src 'none'; form-action 'none';">`;
     const baseStyle = `<style>html,body{margin:0;padding:12px;background:${bg};color:${fg};font-family:system-ui,-apple-system,sans-serif;box-sizing:border-box;}svg{max-width:100%;height:auto;display:block;margin:0 auto;}</style>`;
     if (kind === 'svg') {
         return `<!doctype html><html><head><meta charset="utf-8">${csp}${baseStyle}</head><body>${rawCode}</body></html>`;
     }
-    if (/<head[\s>]/i.test(rawCode)) {
-        return rawCode.replace(/<head([^>]*)>/i, `<head$1>${csp}`);
+    const stripped = String(rawCode || '').replace(/^\s*<!doctype[^>]*>/i, '');
+    if (/<(?:html|head|body)[\s>]/i.test(stripped)) {
+        // Prepend CSP unconditionally before any user markup/comments so <!--<head>--> can never swallow CSP
+        return `<!doctype html><head><meta charset="utf-8">${csp}</head>${stripped}`;
     }
     return `<!doctype html><html><head><meta charset="utf-8">${csp}${baseStyle}</head><body>${rawCode}</body></html>`;
 }
@@ -438,7 +440,7 @@ function toggleCodeBlockPreview(preEl, kind, btnEl) {
 
     const codeEl = (preEl.querySelector && preEl.querySelector('code')) || preEl;
     const rawCode = extractPreviewCodeText(codeEl).trim();
-    const isRu = typeof isEnglishMode === 'function' ? !isEnglishMode() : true;
+    const isRu = typeof isRussianMode === 'function' ? isRussianMode() : (typeof isEnglishMode === 'function' ? !isEnglishMode() : true);
 
     const isLightTheme = typeof document !== 'undefined' && document.documentElement &&
         typeof document.documentElement.getAttribute === 'function' &&
@@ -528,14 +530,19 @@ function clearCodePreviewControls() {
     }
     const pres = document.querySelectorAll('[data-agy-ru-previewable]');
     for (let i = 0; i < pres.length; i++) {
-        pres[i].removeAttribute('data-agy-ru-previewable');
+        const pre = pres[i];
+        pre.removeAttribute('data-agy-ru-previewable');
+        if (pre.getAttribute && pre.getAttribute('data-agy-ru-preview-pos') === '1') {
+            pre.removeAttribute('data-agy-ru-preview-pos');
+            if (pre.style && pre.style.position === 'relative') pre.style.position = '';
+        }
     }
 }
 
 function scanPreviewableCodeBlocks() {
     if (!agyPreviewState.enabled || typeof document === 'undefined' || !document.querySelectorAll) return;
     const pres = document.querySelectorAll('pre');
-    const isRu = typeof isEnglishMode === 'function' ? !isEnglishMode() : true;
+    const isRu = typeof isRussianMode === 'function' ? isRussianMode() : (typeof isEnglishMode === 'function' ? !isEnglishMode() : true);
     for (let i = 0; i < pres.length; i++) {
         const pre = pres[i];
         if (!pre || pre.nodeType !== 1) continue;
@@ -563,7 +570,10 @@ function scanPreviewableCodeBlocks() {
             continue;
         }
 
-        if (pre.style && !pre.style.position) pre.style.position = 'relative';
+        if (pre.style && !pre.style.position) {
+            pre.style.position = 'relative';
+            pre.setAttribute('data-agy-ru-preview-pos', '1');
+        }
 
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -607,6 +617,8 @@ function syncCodePreviewState(enabled) {
             agyPreviewState.scanTimer = 0;
         }
         clearCodePreviewControls();
+        const st = document.getElementById('antigravity-ru-preview-style');
+        if (st && typeof st.remove === 'function') st.remove();
         return;
     }
 

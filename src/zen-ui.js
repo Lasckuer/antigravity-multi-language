@@ -16,6 +16,7 @@ const CODE_FOLD_MIN_LINES = 48;
 let zenUiObserver = null;
 let zenUiScanTimer = null;
 let zenUiClickBound = false;
+let zenUiClickHandler = null;
 let turnNavHotkeyBound = false;
 let lastTurnNavIndex = -1;
 let turnFocusTimer = null;
@@ -58,8 +59,7 @@ function markChatWidthAncestors(enabled) {
             if (role === 'dialog' || role === 'menu' || role === 'listbox' || role === 'navigation') break;
 
             if (el.getAttribute && el.getAttribute('data-agy-ru-wide') === '1') {
-                el = el.parentElement;
-                continue;
+                break;
             }
 
             let isConstrainedColumn = false;
@@ -174,7 +174,7 @@ function countCodeLines(preEl) {
 }
 
 function updateCodeFoldButtonLabel(btn, folded, lineCount) {
-    const isRu = typeof isEnglishMode === 'function' ? !isEnglishMode() : true;
+    const isRu = typeof isRussianMode === 'function' ? isRussianMode() : (typeof isEnglishMode === 'function' ? !isEnglishMode() : true);
     if (isRu) {
         const unit = typeof pluralizeRu === 'function' ? pluralizeRu(lineCount, 'строка', 'строки', 'строк') : 'строк';
         btn.textContent = folded ? `▸ Развернуть код (${lineCount} ${unit})` : `▾ Свернуть код (${lineCount} ${unit})`;
@@ -399,17 +399,24 @@ function syncZenUiObserver(needsObserver) {
             clearTimeout(zenUiScanTimer);
             zenUiScanTimer = null;
         }
+        if (zenUiClickBound && zenUiClickHandler && typeof document.removeEventListener === 'function') {
+            document.removeEventListener('click', zenUiClickHandler, true);
+            zenUiClickBound = false;
+        }
         return;
     }
 
     if (!zenUiClickBound) {
         zenUiClickBound = true;
-        document.addEventListener('click', () => {
-            const cfg = typeof getAgySettings === 'function' ? getAgySettings() : {};
-            if (cfg.hideUpgradeBanner || cfg.chatWidth === 'wide' || cfg.chatWidth === 'full' || cfg.codeFolding !== false) {
-                scheduleZenUiPass(60);
-            }
-        }, true);
+        if (!zenUiClickHandler) {
+            zenUiClickHandler = () => {
+                const cfg = typeof getAgySettings === 'function' ? getAgySettings() : {};
+                if (cfg.hideUpgradeBanner || cfg.chatWidth === 'wide' || cfg.chatWidth === 'full' || cfg.codeFolding !== false) {
+                    scheduleZenUiPass(60);
+                }
+            };
+        }
+        document.addEventListener('click', zenUiClickHandler, true);
     }
 
     if (!zenUiObserver && typeof MutationObserver !== 'undefined') {

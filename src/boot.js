@@ -18,8 +18,12 @@
         }
     };
 
+    let bootStarted = false;
+    let waitTimer = 0;
+
     const start = () => {
-        if (!document.body) return false;
+        if (bootStarted || !document.body) return false;
+        bootStarted = true;
         safeRun('settings', () => { if (typeof loadAgySettings === 'function') loadAgySettings(); });
         safeRun('lang', () => { if (typeof readStoredLanguage === 'function') currentUiLang = readStoredLanguage(); });
         safeRun('zen-ui', () => { if (typeof applyZenUiStyles === 'function') applyZenUiStyles(); });
@@ -51,17 +55,24 @@
 
     if (start()) return;
 
-    const onReady = () => {
-        if (start()) {
-            document.removeEventListener('DOMContentLoaded', onReady);
+    const cleanupBootWaiters = () => {
+        if (waitTimer) {
+            clearInterval(waitTimer);
+            waitTimer = 0;
         }
+        document.removeEventListener('DOMContentLoaded', onReady);
     };
+
+    function onReady() {
+        if (start() || bootStarted) {
+            cleanupBootWaiters();
+        }
+    }
     document.addEventListener('DOMContentLoaded', onReady);
 
-    const waitTimer = setInterval(() => {
-        if (start()) {
-            clearInterval(waitTimer);
-            document.removeEventListener('DOMContentLoaded', onReady);
+    waitTimer = setInterval(() => {
+        if (start() || bootStarted) {
+            cleanupBootWaiters();
         }
     }, 100);
 })();
