@@ -8,6 +8,36 @@
 
 ---
 
+## [2.2.4] — 2027-01-02 (Финальный релиз · Final Release)
+
+> **Проект завершён / Project Discontinued — переходите на [Antigravity Studio](https://github.com/Lasckuer/antigravity-studio)**
+
+### 🏁 Завершение проекта `antigravity-multi-language`
+- В **Google Antigravity** вышла **официальная встроенная локализация**, поэтому дальнейшая поддержка стороннего переводчика интерфейса потеряла смысл. Этот релиз — **финальный** для `antigravity-multi-language`.
+- **Спасибо всем**, кто пользовался проектом, ставил ⭐ звёзды, делился отзывами и помогал находить баги!
+
+### ✨ Новый проект — [Antigravity Studio](https://github.com/Lasckuer/antigravity-studio)
+Если вам нравились **темы, живые фоны, 0-CDP кокпит контекста и токенов, Секрет-щит, Шторка приватности, Миникарта чата, Живое превью кода, Быстрые чипы и Нативные настройки** — вся эта основа переехала в новый отдельный проект:
+
+👉 **https://github.com/Lasckuer/antigravity-studio**
+
+- **Никакого лишнего переводчика и словарей** — полная нативная совместимость со всеми официальными языками Google Antigravity, лёгкий бандл (~467 КБ вместо 4+ МБ) и минимальный патч всего 3 файлов `app.asar`.
+- **Активное развитие:** именно `antigravity-studio` будет регулярно обновляться и пополняться новым полезным функционалом.
+
+#### Как перейти на Antigravity Studio
+1. *(Опционально)* Верните заводской `app.asar` от старого переводчика:
+   - Windows: `node "$env:USERPROFILE\.antigravity-ru\patcher.cjs" --unpatch`
+   - macOS / Linux: `node ~/.antigravity-ru/patcher.cjs --unpatch`
+2. Установите **Antigravity Studio** одной командой:
+   - Windows (PowerShell): `irm https://github.com/Lasckuer/antigravity-studio/releases/latest/download/install.ps1 | iex`
+   - macOS / Linux: `curl -fsSL https://github.com/Lasckuer/antigravity-studio/releases/latest/download/install.sh | bash`
+
+### 🏁 English Summary — Project Discontinued
+- **Google Antigravity now ships with official built-in localization**, so a standalone third-party translator is no longer needed. `v2.2.4` is the **final release** of `antigravity-multi-language`.
+- If you loved the **themes, live backdrops, 0-CDP Context & Token Cockpit, Secret Guard, Privacy Curtain, Turn Minimap, Live Code Preview, Quick Chips, and Native Settings**, all of them now live in our new actively maintained project: 👉 **[Lasckuer/antigravity-studio](https://github.com/Lasckuer/antigravity-studio)** (no translator bloat, ~10× smaller bundle, continuous updates and new features).
+
+---
+
 ## [2.2.3] — 2026-12-27
 
 ### Производительность и размер бандла

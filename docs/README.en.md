@@ -4,7 +4,12 @@
 
 # Antigravity Multi-Language
 
-<sub><i>Formerly <code>antigravity-ru</code> — expanded into a 19-language native suite for Google Antigravity</i></sub>
+> [!IMPORTANT]
+> **Project Discontinued (End of Life).** Google Antigravity now includes official built-in localization, so maintaining a third-party UI translator is no longer necessary.
+>
+> **If you loved the themes, live backdrops, 0-CDP Context & Token Cockpit, Secret Guard, Privacy Curtain, Turn Minimap, Live Code Preview, and Native Settings**, switch to my new actively maintained project 👉 **[Lasckuer/antigravity-studio](https://github.com/Lasckuer/antigravity-studio)** — zero translator bloat, ~10× smaller bundle, full compatibility with Antigravity's official languages, and ongoing updates with new features.
+
+<sub><i>Formerly <code>antigravity-ru</code> — archived 19-language suite for Google Antigravity</i></sub>
 
 **19-language localization, native Settings integration, optical themes, live wallpapers, 0-CDP telemetry & local security suite for Google Antigravity 2.0**
 

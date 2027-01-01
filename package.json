@@ -1,7 +1,7 @@
 {
   "name": "antigravity-multi-language",
-  "version": "2.2.3",
-  "description": "Multi-language localization (19 languages), native Settings & UX suite for Google Antigravity 2.x (formerly antigravity-ru) | Мультиязычность и UX-набор для Google Antigravity",
+  "version": "2.2.4",
+  "description": "[Discontinued — moved to antigravity-studio] Archived 19-language localization & UX suite for Google Antigravity 2.x. For themes, context cockpit & UX without translator, see https://github.com/Lasckuer/antigravity-studio",
   "keywords": [
     "antigravity",
     "antigravity-2",
