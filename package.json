@@ -52,5 +52,10 @@
   },
   "dependencies": {
     "@electron/asar": "^4.3.0"
+  },
+  "overrides": {
+    "glob": "^15.0.14",
+    "minimatch": "^11.0.25",
+    "@isaacs/nonrecursive-glob-match": "^1.1.11"
   }
 }
